@@ -196,11 +196,70 @@ def get_sources_for_module(entry_id: str) -> dict[str, Any]:
     }
 
 
+def get_citation_audit_summary(tables_dir: Path | None = None) -> dict[str, Any]:
+    """Load CrossRef/OpenAlex 101-source citation & full-text claim audit summary."""
+    base_dir = Path(tables_dir) if tables_dir is not None else DATA_DIR
+    path = base_dir / "citation_audit_summary.json"
+    if not path.exists():
+        path = DATA_DIR / "citation_audit_summary.json"
+    if not path.exists():
+        return {
+            "audit_date": "",
+            "tool": "",
+            "total_sources": 0,
+            "total_claims_checked": 0,
+            "metadata_status_counts": {},
+            "claim_verdict_counts": {},
+            "fulltext_pdfs_retrieved": 0,
+            "metadata_fixes_applied": [],
+            "note": "",
+            "entries": [],
+        }
+    with open(path, "r", encoding="utf-8") as fh:
+        payload = json.load(fh)
+    return {
+        "audit_date": str(payload.get("audit_date", "")),
+        "tool": str(payload.get("tool", "")),
+        "total_sources": int(payload.get("total_sources", 0)),
+        "total_claims_checked": int(payload.get("total_claims_checked", 0)),
+        "metadata_status_counts": dict(payload.get("metadata_status_counts", {})),
+        "claim_verdict_counts": dict(payload.get("claim_verdict_counts", {})),
+        "fulltext_pdfs_retrieved": int(payload.get("fulltext_pdfs_retrieved", 0)),
+        "metadata_fixes_applied": list(payload.get("metadata_fixes_applied", [])),
+        "note": str(payload.get("note", "")),
+        "entries": [dict(e) for e in payload.get("entries", [])],
+    }
+
+
+def get_flagged_formula_resolutions(tables_dir: Path | None = None) -> dict[str, Any]:
+    """Load verified primary-source resolutions for flagged formulas (TB-12, TF-12, TP-01)."""
+    base_dir = Path(tables_dir) if tables_dir is not None else DATA_DIR
+    path = base_dir / "flagged_formula_audit.json"
+    if not path.exists():
+        path = DATA_DIR / "flagged_formula_audit.json"
+    if not path.exists():
+        return {"audit_date": "", "scope_note": "", "resolutions": []}
+    with open(path, "r", encoding="utf-8") as fh:
+        payload = json.load(fh)
+    return {
+        "audit_date": str(payload.get("audit_date", "")),
+        "scope_note": str(payload.get("scope_note", "")),
+        "resolutions": [dict(r) for r in payload.get("resolutions", [])],
+    }
+
+
 def build_literature_audit_summary() -> dict[str, Any]:
     """Build executive summary metrics and category distributions over the Literature & Provenance KB."""
     kb = get_kb()
     catalog = get_literature_catalog()
     prov_map = get_provenance_map()
+    cit_audit = get_citation_audit_summary()
+    flag_audit = get_flagged_formula_resolutions()
+    priors_path = DATA_DIR / "curated_empirical_priors.json"
+    priors_count = 0
+    if priors_path.exists():
+        with open(priors_path, "r", encoding="utf-8") as fh:
+            priors_count = len(json.load(fh).get("records", []))
 
     cat_counts: dict[str, int] = {}
     type_counts: dict[str, int] = {}
@@ -215,6 +274,7 @@ def build_literature_audit_summary() -> dict[str, Any]:
         if any(k in r["type"].lower() for k in ("standard", "regulation", "manual", "circular", "treaty", "criteria"))
     )
     flagged_formulas = [f["formula_id"] for f in kb.formulas if f.get("is_flagged")]
+    resolutions = flag_audit.get("resolutions", [])
     all_source_ids = set(kb.sources_by_id.keys())
     referenced_by_formula_or_mod = {
         sid for r in catalog if (r["linked_formula_count"] > 0 or r["linked_module_count"] > 0) for sid in [r["source_id"]]
@@ -228,8 +288,20 @@ def build_literature_audit_summary() -> dict[str, Any]:
         "total_formulas": len(kb.formulas),
         "flagged_formula_count": len(flagged_formulas),
         "flagged_formula_ids": flagged_formulas,
+        "flagged_resolutions_count": len(resolutions),
+        "flagged_resolution_ids": [str(r.get("formula_id", "")) for r in resolutions],
         "mapped_modules": len(prov_map),
         "data_tables_documented": len(get_data_table_provenance()),
+        "curated_empirical_priors_count": priors_count,
+        "citation_audit": {
+            "audit_date": cit_audit["audit_date"],
+            "total_sources": cit_audit["total_sources"],
+            "total_claims_checked": cit_audit["total_claims_checked"],
+            "metadata_status_counts": cit_audit["metadata_status_counts"],
+            "claim_verdict_counts": cit_audit["claim_verdict_counts"],
+            "fulltext_pdfs_retrieved": cit_audit["fulltext_pdfs_retrieved"],
+            "metadata_fixes_applied": cit_audit["metadata_fixes_applied"],
+        },
         "linked_source_coverage_pct": round(100.0 * len(referenced_by_formula_or_mod) / max(len(all_source_ids), 1), 1),
         "category_counts": dict(sorted(cat_counts.items(), key=lambda kv: (-kv[1], kv[0]))),
         "type_counts": dict(sorted(type_counts.items(), key=lambda kv: (-kv[1], kv[0]))),

@@ -1568,6 +1568,33 @@ def get_cuas_empirical_anchors() -> dict[str, Any]:
     return _to_json_safe({"total": len(anchors), "anchors": anchors})
 
 
+@app.get("/cuas/curated-priors", tags=["Validation", "Literature"], dependencies=[Depends(_verify_api_auth)])
+def get_cuas_curated_priors(
+    domain: Optional[str] = Query(None, description="Optional domain filter: uas_rcs_sensor, sphere_drag, v50_cfrp, cuas_ballistics_dispersion."),
+) -> dict[str, Any]:
+    """Return deterministically verified, paper-grounded empirical priors across 4 C-UAS domains."""
+    from ammo_mc.cuas_rigor import get_curated_empirical_priors
+
+    records = get_curated_empirical_priors(domain=domain)
+    return _to_json_safe({"total": len(records), "domain": domain or "all", "records": records})
+
+
+@app.get("/literature/citation-audit", tags=["Literature", "Validation"], dependencies=[Depends(_verify_api_auth)])
+def get_api_literature_citation_audit() -> dict[str, Any]:
+    """Return CrossRef/OpenAlex 101-source citation & full-text claim verification audit summary."""
+    from ammo_mc.literature import get_citation_audit_summary
+
+    return _to_json_safe(get_citation_audit_summary())
+
+
+@app.get("/literature/flagged-resolutions", tags=["Literature", "Validation"], dependencies=[Depends(_verify_api_auth)])
+def get_api_literature_flagged_resolutions() -> dict[str, Any]:
+    """Return primary-source equation/unit resolutions for flagged formulas TB-12, TF-12, TP-01."""
+    from ammo_mc.literature import get_flagged_formula_resolutions
+
+    return _to_json_safe(get_flagged_formula_resolutions())
+
+
 class EpistemicSensitivityRequest(BaseModel):
     ammo_preset: str = Field(default="12G_TSS_NO2_C_UAS")
     choke: str = Field(default="Modified")

@@ -538,6 +538,33 @@ def tab_validation() -> None:
             st.markdown("##### 🎯 Published & Empirical Calibration Anchors (`VC-111`–`VC-122`, Indicative Only)")
             st.caption("⚠️ These 12 benchmarks carry Evidence Grades **B**, **C**, or **D** and represent calibration reference targets, not deterministic pass/fail assertions.")
             st.dataframe(pd.DataFrame(anchors_list), width="stretch", hide_index=True)
+        curated_priors = wb_vv.get("curated_empirical_priors", [])
+        if curated_priors:
+            st.markdown("##### 📄 Paper-Grounded Curated Empirical Priors (`EP-01`–`EP-25`, Deterministically Verified)")
+            dom_choices = ["All"] + sorted({str(p["domain"]) for p in curated_priors})
+            sel_prior_dom = st.selectbox("Filter Empirical Priors by Domain", dom_choices, key="val_curated_priors_domain")
+            shown_priors = curated_priors if sel_prior_dom == "All" else [p for p in curated_priors if p["domain"] == sel_prior_dom]
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "ID": p["record_id"],
+                            "Domain": p["domain"],
+                            "Citation": p["citation_short"],
+                            "Subject": p["subject"],
+                            "Metric": p["metric"],
+                            "Value": str(p["value"]),
+                            "Unit": p["unit"],
+                            "Page": p["page_number"],
+                            "Verbatim Quote": p["verbatim_quote"],
+                            "Paper URL": p["paper_url"],
+                        }
+                        for p in shown_priors
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
         st.download_button(
             "📥 Download C-UAS Workbook V&V Matrix (.csv)",
             wb_cases_df.to_csv(index=False).encode("utf-8"),

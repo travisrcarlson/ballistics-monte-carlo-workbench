@@ -1354,6 +1354,23 @@ def cmd_cuas_manifest(
         typer.echo(text)
 
 
+@cuas_app.command("curated-priors")
+def cmd_cuas_curated_priors(
+    domain: Optional[str] = typer.Option(None, "--domain", "-d", help="Filter by domain: uas_rcs_sensor, sphere_drag, v50_cfrp, cuas_ballistics_dispersion."),
+    as_json: bool = typer.Option(False, "--json", help="Output curated empirical priors as JSON."),
+) -> None:
+    """List deterministically verified, paper-grounded empirical priors across 4 C-UAS domains."""
+    from ammo_mc.cuas_rigor import get_curated_empirical_priors
+
+    records = get_curated_empirical_priors(domain=domain)
+    if as_json:
+        typer.echo(json.dumps({"total": len(records), "domain": domain or "all", "records": records}, indent=2))
+        return
+    typer.echo(f"Curated Empirical Priors ({len(records)} records, domain={domain or 'all'}):")
+    for r in records:
+        typer.echo(f"  [{r['record_id']}] ({r['domain']}) {r['subject']} | {r['metric']} = {r['value']} {r['unit']} [p.{r['page_number']}, {r['citation_short']}]")
+
+
 @app.command("literature")
 def cmd_literature(
     query: str = typer.Option("", "--query", "-q", help="Filter sources by keyword, author, DOI, or formula."),
@@ -1374,6 +1391,26 @@ def cmd_literature(
     )
     for r in rows[:20]:
         typer.echo(f"  [{r['source_id']}] ({r['year'] or 'n/a'}) {r['title'][:75]} [{r['category']}]")
+
+
+@app.command("literature-audit")
+def cmd_literature_audit(
+    as_json: bool = typer.Option(False, "--json", help="Output CrossRef/OpenAlex citation audit & flagged formula resolutions as JSON."),
+) -> None:
+    """Inspect the 101-source CrossRef/OpenAlex citation audit and TB-12/TF-12/TP-01 formula resolutions."""
+    from ammo_mc.literature import get_citation_audit_summary, get_flagged_formula_resolutions
+
+    cit_audit = get_citation_audit_summary()
+    flag_res = get_flagged_formula_resolutions()
+    if as_json:
+        typer.echo(json.dumps({"citation_audit": cit_audit, "flagged_resolutions": flag_res}, indent=2))
+        return
+    typer.echo(
+        f"Citation Audit ({cit_audit['audit_date']}): {cit_audit['total_sources']} sources | "
+        f"{cit_audit['fulltext_pdfs_retrieved']} OA PDFs | fixes={cit_audit['metadata_fixes_applied']}"
+    )
+    for r in flag_res.get("resolutions", []):
+        typer.echo(f"  [{r['formula_id']}] {r['resolution_status']} — {r['unit_verification']}")
 
 
 if __name__ == "__main__":

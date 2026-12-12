@@ -1269,6 +1269,22 @@ def get_empirical_calibration_anchors() -> list[dict[str, Any]]:
     return [dict(item) for item in EMPIRICAL_CALIBRATION_ANCHORS]
 
 
+def get_curated_empirical_priors(domain: str | None = None) -> list[dict[str, Any]]:
+    """Return deterministically curated, paper-grounded empirical priors (`curated_empirical_priors.json`)."""
+    import json
+    from ammo_mc.data import DATA_DIR
+
+    path = DATA_DIR / "curated_empirical_priors.json"
+    if not path.exists():
+        return []
+    with open(path, "r", encoding="utf-8") as fh:
+        records = [dict(r) for r in json.load(fh).get("records", [])]
+    if domain and str(domain).strip().lower() not in ("all", "*"):
+        target = str(domain).strip().lower()
+        records = [r for r in records if str(r.get("domain", "")).strip().lower() == target]
+    return records
+
+
 # -------------------------------------------------------------------------
 # 6. DETERMINISTIC WORKBOOK V&V REGRESSION MATRIX (110/110 CANONICAL + 6 EXTRA)
 # -------------------------------------------------------------------------
@@ -1570,6 +1586,7 @@ def run_workbook_validation_cases(tier: str = "fast") -> dict[str, Any]:
         if c["passed"]:
             g["passed"] += 1
 
+    priors = get_curated_empirical_priors()
     return {
         "summary": {
             "total": total,
@@ -1579,9 +1596,11 @@ def run_workbook_validation_cases(tier: str = "fast") -> dict[str, Any]:
             "canonical_vc_total": len(canon_cases),
             "canonical_vc_passed": canon_pass,
             "empirical_anchors_count": len(EMPIRICAL_CALIBRATION_ANCHORS),
+            "curated_empirical_priors_count": len(priors),
             "tier": tier_norm,
             "groups": [{"group": k, **v} for k, v in groups.items()],
         },
         "cases": cases,
         "empirical_anchors": get_empirical_calibration_anchors(),
+        "curated_empirical_priors": priors,
     }

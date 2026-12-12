@@ -8,11 +8,14 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from ammo_mc.data import get_kb
+from ammo_mc.cuas_rigor import get_curated_empirical_priors
 from ammo_mc.literature import (
     build_literature_audit_summary,
     export_literature_bibtex,
     export_literature_csv,
+    get_citation_audit_summary,
     get_data_table_provenance,
+    get_flagged_formula_resolutions,
     get_literature_catalog,
     get_provenance_map,
     get_sources_for_module,
@@ -294,6 +297,28 @@ def tab_literature() -> None:
         )
         st.dataframe(f_df, width="stretch", height=420)
 
+        flag_res = get_flagged_formula_resolutions()
+        resolutions = flag_res.get("resolutions", [])
+        if resolutions:
+            st.markdown("#### 🔍 Flagged Formula Primary-Source Resolutions (`TB-12`, `TF-12`, `TP-01`)")
+            st.caption(flag_res.get("scope_note", ""))
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "Formula ID": r["formula_id"],
+                            "Status": r["resolution_status"],
+                            "Workbook Flag": r["workbook_flag"],
+                            "Unit Verification": r["unit_verification"],
+                            "Primary-Source Finding": r["code_vs_source_finding"],
+                        }
+                        for r in resolutions
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
+
     # ------------------------------------------------------------------
     # TAB 4: EMPIRICAL DATA TABLES & CATALOGS
     # ------------------------------------------------------------------
@@ -312,6 +337,46 @@ def tab_literature() -> None:
             ]
         )
         st.dataframe(dt_df, width="stretch", height=380)
+
+        cit_audit = get_citation_audit_summary()
+        if cit_audit.get("total_sources", 0) > 0:
+            st.markdown("#### 🧾 CrossRef / OpenAlex 101-Source Citation & Full-Text Claim Audit")
+            mc = cit_audit.get("metadata_status_counts", {})
+            cc = cit_audit.get("claim_verdict_counts", {})
+            a1, a2, a3, a4 = st.columns(4)
+            a1.metric("Sources Audited", f"{cit_audit['total_sources']}", f"{cit_audit.get('fulltext_pdfs_retrieved', 0)} OA PDFs")
+            a2.metric("CrossRef/OA Matched", f"{mc.get('CORRECT', 0) + mc.get('MINOR_INCONSISTENCY', 0)}", f"{mc.get('CORRECT', 0)} exact / {mc.get('MINOR_INCONSISTENCY', 0)} minor")
+            a3.metric("Claims Verified", f"{cc.get('SUPPORTED', 0)}", f"{cit_audit.get('total_claims_checked', 0)} claims scanned")
+            a4.metric("Catalog Metadata Fixes", f"{len(cit_audit.get('metadata_fixes_applied', []))}", ", ".join(cit_audit.get("metadata_fixes_applied", [])))
+            st.caption(cit_audit.get("note", ""))
+
+        priors = get_curated_empirical_priors()
+        if priors:
+            st.markdown("#### 📄 Paper-Grounded Curated Empirical Priors (v2.2 Provenance-Verified)")
+            dom_opts = ["All"] + sorted({str(p["domain"]) for p in priors})
+            sel_dom = st.selectbox("Filter Curated Priors by Domain", dom_opts, key="lit_curated_prior_domain")
+            vis_priors = priors if sel_dom == "All" else [p for p in priors if p["domain"] == sel_dom]
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {
+                            "ID": p["record_id"],
+                            "Domain": p["domain"],
+                            "Citation": p["citation_short"],
+                            "Page": p["page_number"],
+                            "Subject": p["subject"],
+                            "Metric": p["metric"],
+                            "Value": str(p["value"]),
+                            "Unit": p["unit"],
+                            "Verbatim Quote": p["verbatim_quote"],
+                            "Paper URL": p["paper_url"],
+                        }
+                        for p in vis_priors
+                    ]
+                ),
+                width="stretch",
+                hide_index=True,
+            )
 
         with st.expander("🔍 Inspect Raw Knowledge Base Empirical Samples", expanded=False):
             sample_choice = st.selectbox(

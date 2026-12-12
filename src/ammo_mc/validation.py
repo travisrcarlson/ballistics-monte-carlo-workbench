@@ -818,6 +818,32 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
             f"{w['rel_err_vs_excel']:.2e} | {w['status']} | {w['case']} |"
         )
 
+    from ammo_mc.literature import get_citation_audit_summary, get_flagged_formula_resolutions
+
+    cit_audit = get_citation_audit_summary()
+    flag_res = get_flagged_formula_resolutions()
+    meta_counts = cit_audit.get("metadata_status_counts", {})
+    claim_counts = cit_audit.get("claim_verdict_counts", {})
+    lines.extend([
+        "",
+        "## CrossRef / OpenAlex Citation & Claim Audit",
+        "",
+        f"- **Audit Date:** `{cit_audit.get('audit_date', '')}` | **Sources Audited:** `{cit_audit.get('total_sources', 0)}` | **Claims Checked:** `{cit_audit.get('total_claims_checked', 0)}` | **OA Full-Text PDFs:** `{cit_audit.get('fulltext_pdfs_retrieved', 0)}`",
+        f"- **Metadata Statuses:** `CORRECT={meta_counts.get('CORRECT', 0)}`, `MINOR_INCONSISTENCY={meta_counts.get('MINOR_INCONSISTENCY', 0)}`, `SKIPPED={meta_counts.get('SKIPPED', 0)}`, `MAJOR_INCONSISTENCY={meta_counts.get('MAJOR_INCONSISTENCY', 0)}`",
+        f"- **Full-Text Claim Verdicts:** `SUPPORTED={claim_counts.get('SUPPORTED', 0)}`, `INCONCLUSIVE={claim_counts.get('INCONCLUSIVE', 0)}`, `NO_FULLTEXT={claim_counts.get('NO_FULLTEXT', 0)}`",
+        f"- **Catalog Metadata Fixes Applied:** `{', '.join(cit_audit.get('metadata_fixes_applied', [])) or 'None'}`",
+        "",
+        "## Flagged Formula Resolutions (`TB-12`, `TF-12`, `TP-01`)",
+        "",
+        "| Formula ID | Resolution Status | Unit Verification | Primary-Source Finding |",
+        "| --- | --- | --- | --- |",
+    ])
+    for res in flag_res.get("resolutions", []):
+        lines.append(
+            f"| `{res.get('formula_id', '')}` | {res.get('resolution_status', '')} | "
+            f"{res.get('unit_verification', '')} | {res.get('code_vs_source_finding', '')} |"
+        )
+
     lines.append("")
     return "\n".join(lines)
 
@@ -856,6 +882,21 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
             f"<td class='num'>{b['utilization_pct']:.2f}%</td>"
             f"<td><span class='pill {st_cls}'>{html.escape(b['status'])}</span></td>"
             f"<td>{html.escape(', '.join(b.get('source_ids', [])))}</td></tr>"
+        )
+
+    from ammo_mc.literature import get_citation_audit_summary, get_flagged_formula_resolutions
+
+    cit_audit = get_citation_audit_summary()
+    flag_res = get_flagged_formula_resolutions()
+    meta_counts = cit_audit.get("metadata_status_counts", {})
+    claim_counts = cit_audit.get("claim_verdict_counts", {})
+    res_rows_html = []
+    for res in flag_res.get("resolutions", []):
+        res_rows_html.append(
+            f"<tr><td><code>{html.escape(str(res.get('formula_id', '')))}</code></td>"
+            f"<td><span class='pill pill-pass'>{html.escape(str(res.get('resolution_status', '')))}</span></td>"
+            f"<td>{html.escape(str(res.get('unit_verification', '')))}</td>"
+            f"<td>{html.escape(str(res.get('code_vs_source_finding', '')))}</td></tr>"
         )
 
     wb_rows_html = []
@@ -954,6 +995,22 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
     <table>
       <thead><tr><th>Test ID</th><th>Formula</th><th>Case Description</th><th class="num">Computed</th><th class="num">Excel Val</th><th class="num">Expected</th><th class="num">Rel Err (Excel)</th><th>Status</th></tr></thead>
       <tbody>{"".join(wb_rows_html)}</tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>CrossRef / OpenAlex Citation Audit &amp; Flagged Formula Resolutions (TB-12, TF-12, TP-01)</h2>
+    <p class="subnote">
+      <strong>Citation Audit ({html.escape(str(cit_audit.get('audit_date', '')))}):</strong>
+      {cit_audit.get('total_sources', 0)} sources checked &middot;
+      CORRECT={meta_counts.get('CORRECT', 0)}, MINOR={meta_counts.get('MINOR_INCONSISTENCY', 0)},
+      SKIPPED={meta_counts.get('SKIPPED', 0)}, MAJOR={meta_counts.get('MAJOR_INCONSISTENCY', 0)} &middot;
+      Claims: SUPPORTED={claim_counts.get('SUPPORTED', 0)}, INCONCLUSIVE={claim_counts.get('INCONCLUSIVE', 0)}, NO_FULLTEXT={claim_counts.get('NO_FULLTEXT', 0)} &middot;
+      Metadata fixes applied: <code>{html.escape(', '.join(cit_audit.get('metadata_fixes_applied', [])) or 'None')}</code>
+    </p>
+    <table>
+      <thead><tr><th>Formula ID</th><th>Resolution Status</th><th>Unit Verification</th><th>Primary-Source Finding</th></tr></thead>
+      <tbody>{"".join(res_rows_html)}</tbody>
     </table>
   </div>
 </div>

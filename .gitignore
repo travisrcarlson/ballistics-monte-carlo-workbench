@@ -23,3 +23,9 @@ venv/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Scientific Literature Downloads, Licenses & Curation Scratch
+.licenses/
+data/downloads/
+paper_ids.txt
+curation_outputs/

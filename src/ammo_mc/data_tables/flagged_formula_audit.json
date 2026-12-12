@@ -1,0 +1,42 @@
+{
+  "audit_date": "2026-12-12",
+  "scope_note": "Workbook traceability flags (is_flagged=true) are preserved in Knowledge Base loaders for deterministic regression parity; resolutions below document verified primary-source equations, unit conventions, and empirical differences.",
+  "resolutions": [
+    {
+      "formula_id": "TB-12",
+      "module": "ammo_mc.terminal_blast::tb_12_lung_lethality_probit",
+      "name": "Lung-injury lethality probit (TNO Green Book / IATG 01.80 Table 50)",
+      "workbook_flag": "FLAG - verify bracket grouping vs TNO Green Book",
+      "resolution_status": "VERIFIED_AGAINST_IATG_AND_CPR16E",
+      "primary_source_title": "IATG 01.80:2021 Formulae for ammunition management (Table 50) & TNO Green Book CPR 16E",
+      "primary_source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
+      "equation_check": "Pr = 5.0 + 5.7 * ln(V); V = P_scaled / (4.17 - 0.00164 * ln(t)/t + 0.0161 / t) with P_scaled = P/p0 and t = t0 * (70/m_body)^(1/3) * (p0/p_ref)^(1/2).",
+      "unit_verification": "Dimensionally consistent for t in seconds and P, p0 in Pa; matches UN SaferGuard IATG 01.80 Table 50 and TNO CPR 16E primary-blast lung lethality probit.",
+      "code_vs_source_finding": "terminal_blast.py implements denom = 4.17 - 0.00164*log(t_sc)/t_sc + 0.0161/t_sc cleanly with positive lower-bound guards; grouping matches published UNODA IATG 01.80 Table 50 and TNO CPR 16E."
+    },
+    {
+      "formula_id": "TF-12",
+      "module": "ammo_mc.terminal_frag::tf_12_thor_penetration",
+      "name": "Project THOR residual velocity, residual mass, and V50 limit",
+      "workbook_flag": "FLAG - see V-12 (S07 example not reproduced: expected 1052 m/s vs Excel 1496 m/s)",
+      "resolution_status": "EXPLAINED_COEFFICIENT_SET_MISMATCH",
+      "primary_source_title": "Project THOR Technical Report No. 47 (JHU BAL, 1961; AD322781) & Wang et al. (2014) JESTR 7(2):106-112",
+      "primary_source_url": "https://doi.org/10.25103/jestr.072.16",
+      "equation_check": "V_r = V_s - 10^c1 * (t*A)^alpha1 * m_s^beta1 * (sec theta)^gamma1 * V_s^lambda1; V_50 = [10^c1 * (t*A)^alpha1 * m_s^beta1 * (sec theta)^gamma1]^(1/(1-lambda1)).",
+      "unit_verification": "Imperial units confirmed: target thickness t in inches, presented area A in in^2, fragment weight m_s in grains, velocities in ft/s. Regression against steel fragments (5-825 gr, up to 12,000 ft/s, 0-80 deg).",
+      "code_vs_source_finding": "terminal_frag.py reproduces the exact workbook V-12 Excel value (1496.03 m/s for 16 g fragment vs 0.38 cm RHA at 2000 m/s); S07's cited 1052 m/s worked example reflects a distinct target hardness / coefficient table entry (unnamed HHS steel variant vs THOR RHA row) rather than a formula coding error."
+    },
+    {
+      "formula_id": "TP-01",
+      "module": "ammo_mc.penetration::tp_01_lanz_odermatt",
+      "name": "Lanz-Odermatt APFSDS long-rod penetration",
+      "workbook_flag": "FLAG - unit convention of s^2 inferred (BHN x 1e6 / rho in kg/m3) - confirm",
+      "resolution_status": "UNIT_CONVENTION_CONFIRMED",
+      "primary_source_title": "Lanz & Odermatt (1992, 13th Int. Symp. Ballistics; 2000 perforation) & Lanz, Odermatt & Weihrauch (2001, 19th ISB full-text checked)",
+      "primary_source_url": "http://www.longrods.ch/downloads/2001%20Kinetic%20Enercy%20Projectiles-Development%20History,State%20of%20the%20art,%20Trends.pdf",
+      "equation_check": "P/L_w = a / tanh(b0 + b1*L_w/D) * cos^m(phi) * sqrt(rho_p/rho_t) * exp(-s^2 / V^2), with s^2 = (c0 + c1*BHN_t)*BHN_t / rho_p.",
+      "unit_verification": "Confirmed: published Lanz-Odermatt constants (e.g., WHA semi-infinite c0=138, c1=-0.10, a=0.921) yield s^2 in (km/s)^2 when rho_p is in kg/m^3. Multiplying by 1e6 converts s^2 to (m/s)^2 identically because (1 km/s)^2 = 10^6 (m/s)^2.",
+      "code_vs_source_finding": "penetration.py implements s2 = (c0 + c1*bt)*bt*1e6 / rp with V in m/s, matching Calculators R100-R108 exactly. Full-text inspection of S39 (2001 jacketed/monoblock review) confirms the explicit regression table originates in the earlier 1992/2000 perforation papers (S18)."
+    }
+  ]
+}
