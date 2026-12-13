@@ -81,8 +81,90 @@ def get_default_nominal_twin() -> dict[str, Any]:
         "measured_shot_string_length_m": None,
         "lot_number": "",
         "barrel_serial": "",
+        "prior_preset": None,
+        "prior_record_ids": [],
         "history": [],
     }
+
+
+LITERATURE_TWIN_PRIOR_PRESETS: dict[str, dict[str, Any]] = {
+    "balla_2026_buckshot_micro_uav": {
+        "label": "Balla & Popelinsky (2026) #4 Buckshot vs Class I Micro-UAV",
+        "paper_url": "https://doi.org/10.2478/msr-2026-0012",
+        "prior_record_ids": ["EP-22", "EP-23", "EP-24", "EP-25"],
+        "summary": "12/76 #4 Buckshot (370 m/s, 45 mrad Benelli M3T dispersion, 0.25 m^2 Class I area, 20% single-rotor kill).",
+        "updates": {
+            "spread_factor": 1.18,
+            "spread_factor_se": 0.07,
+            "mv_scale": 0.92,
+            "mv_scale_se": 0.025,
+            "drone_avuln_scale": 1.10,
+            "drone_avuln_scale_se": 0.10,
+            "lot_number": "LIT-BALLA2026-4BUCK",
+            "prior_preset": "balla_2026_buckshot_micro_uav",
+            "prior_record_ids": ["EP-22", "EP-23", "EP-24", "EP-25"],
+        },
+    },
+    "phan_2025_cfrp_laminate": {
+        "label": "Phan et al. (2025) CFRP Composite Laminate Ballistic Limit",
+        "paper_url": "https://doi.org/10.1007/s10443-025-10344-2",
+        "prior_record_ids": ["EP-19", "EP-20", "EP-21"],
+        "summary": "Carbon/epoxy density 1550 kg/m^3; 2.5 mm (43.7 m/s) and 6.6 mm (81.7 m/s) experimental V50 limits.",
+        "updates": {
+            "drone_ecrit_scale": 1.08,
+            "drone_ecrit_scale_se": 0.09,
+            "lot_number": "LIT-PHAN2025-CFRP",
+            "prior_preset": "phan_2025_cfrp_laminate",
+            "prior_record_ids": ["EP-19", "EP-20", "EP-21"],
+        },
+    },
+    "singh_2020_universal_drag": {
+        "label": "Singh et al. (2020) Universal Compressible Sphere Drag",
+        "paper_url": "https://arxiv.org/abs/2012.04813",
+        "prior_record_ids": ["EP-13", "EP-14", "EP-15", "EP-16"],
+        "summary": "Reduced global Cd error prior (L2=7.6 vs Loth 12.1) with tighter drag uncertainty SE=0.04.",
+        "updates": {
+            "pellet_cd_scale": 1.02,
+            "pellet_cd_scale_se": 0.04,
+            "lot_number": "LIT-SINGH2020-DRAG",
+            "prior_preset": "singh_2020_universal_drag",
+            "prior_record_ids": ["EP-13", "EP-14", "EP-15", "EP-16"],
+        },
+    },
+}
+
+
+def get_literature_twin_prior_presets() -> dict[str, dict[str, Any]]:
+    """Return paper-grounded Bayesian calibration prior presets enriched with provenance records."""
+    from ammo_mc.cuas_rigor import get_curated_empirical_priors
+
+    priors_by_id = {p["record_id"]: p for p in get_curated_empirical_priors()}
+    out: dict[str, dict[str, Any]] = {}
+    for key, spec in LITERATURE_TWIN_PRIOR_PRESETS.items():
+        rec_ids = list(spec.get("prior_record_ids", []))
+        out[key] = {
+            **spec,
+            "key": key,
+            "evidence_records": [priors_by_id[rid] for rid in rec_ids if rid in priors_by_id],
+        }
+    return out
+
+
+def build_literature_informed_twin(
+    preset_key: str = "balla_2026_buckshot_micro_uav",
+    base_twin: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Initialize or update a Digital Twin from verified paper-grounded empirical priors."""
+    presets = get_literature_twin_prior_presets()
+    if preset_key not in presets:
+        raise KeyError(f"Unknown literature twin prior preset '{preset_key}'. Choices: {list(presets)}")
+    spec = presets[preset_key]
+    return merge_twin_updates(
+        base_twin,
+        dict(spec["updates"]),
+        domain="literature_prior",
+        summary=f"Initialized twin prior from {spec['label']} ({', '.join(spec['prior_record_ids'])})",
+    )
 
 
 def merge_twin_updates(

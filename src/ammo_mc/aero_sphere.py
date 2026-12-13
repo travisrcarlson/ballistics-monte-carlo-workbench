@@ -194,3 +194,140 @@ def didion_crosswind_drift_m(
     v0 = max(1e-3, float(v0_mps))
     lag_s = max(0.0, float(tof_s) - max(0.0, float(range_m)) / v0)
     return float(crosswind_mps) * lag_s
+
+
+def sphere_drag_singh_2020(
+    re: float,
+    mach: float,
+    gamma: float = 1.4,
+    omega: float = 0.74,
+    tp_tinf: float = 1.0,
+) -> float:
+    """Return generalized sphere drag coefficient Cd(Re, M) via Singh et al. (2020, arXiv:2012.04813).
+
+    Implements Appendix C (Eqs. C1-C12) with Table 1 constants:
+      delta0=9.4, alpha0=0.356, A=(2.514, 0.8, 0.55), eta=1.8, alpha_hoc=1.27, Cd_inf=0.9.
+    """
+    delta0 = 9.4
+    c0 = 24.0 / (delta0 ** 2)
+    alpha0 = 0.356
+    a1, a2, a3 = 2.514, 0.8, 0.55
+    eta = 1.8
+    alpha_hoc = 1.27
+    cd_inf = 0.9
+
+    re_safe = max(float(re), 1e-3)
+    m_safe = max(float(mach), 0.0)
+    gam = max(float(gamma), 1.01)
+    om = float(omega)
+    tp = max(float(tp_tinf), 0.05)
+
+    # Pure incompressible continuum limit avoids 0/0 in free-molecular s -> 0
+    if m_safe <= 1e-5:
+        return float(c0 * ((1.0 + delta0 / math.sqrt(re_safe)) ** 2))
+
+    def _theta(m_val: float) -> float:
+        return (1.0 + 0.5 * (gam - 1.0) * m_val * m_val) ** (gam / (gam - 1.0))
+
+    exp_th = (gam + 1.0) / (2.0 * gam) - ((gam - 1.0) / gam) * om
+    if m_safe <= 1.0:
+        th = _theta(m_safe)
+        re_t = re_safe * (th ** exp_th)
+        cd_c = c0 * th * ((1.0 + delta0 / math.sqrt(re_t)) ** 2)
+        ts_tinf = 1.0
+    else:
+        m2 = m_safe * m_safe
+        ts_tinf = (((gam - 1.0) * m2 + 2.0) * (2.0 * gam * m2 - (gam - 1.0))) / (((gam + 1.0) ** 2) * m2)
+        us_uinf = (2.0 + (gam - 1.0) * m2) / ((gam + 1.0) * m2)
+        ms = math.sqrt(((gam - 1.0) * m2 + 2.0) / (2.0 * gam * m2 - (gam - 1.0)))
+        alpha = 1.0 / (alpha0 * m_safe + 1.0 - alpha0)
+        th_s = _theta(ms)
+        re_s = re_safe * (((1.0 / (alpha * alpha)) * (1.0 / ts_tinf)) ** om) * (th_s ** exp_th)
+        th_hyp = (1.0 + ((gam - 1.0) ** 2) / (4.0 * gam)) ** (gam / (gam - 1.0))
+        denom_c1 = 1.0 - (1.0 / (alpha0 * m_safe)) * ((gam - 1.0) / (gam + 1.0))
+        c1 = (cd_inf - c0 * th_hyp) / max(abs(denom_c1), 1e-6)
+        cd_c = c1 * (1.0 - alpha * us_uinf) + c0 * th_s * ((1.0 + delta0 / math.sqrt(re_s)) ** 2)
+
+    kn = (m_safe / re_safe) * math.sqrt(math.pi * gam / 2.0)
+    wr = (m_safe ** (2.0 * om)) / re_safe
+    temp_fac = ((1.0 + tp / ts_tinf) ** om) if m_safe > 1.0 else 1.0
+    wr_t = wr * temp_fac
+    br = (kn * math.sqrt(2.0 / (math.pi * gam))) * temp_fac * ((m_safe ** (2.0 * om - 1.0)) + 1.0)
+    f_kn = (1.0 / (1.0 + kn * (a1 + a2 * math.exp(-a3 / max(kn, 1e-12))))) * (1.0 / (1.0 + alpha_hoc * wr_t))
+
+    s = m_safe * math.sqrt(gam / 2.0)
+    if s < 1e-3:
+        cd_fm = (16.0 / (3.0 * math.sqrt(math.pi) * s)) + (2.0 / (3.0 * s)) * math.sqrt(math.pi * tp)
+    else:
+        cd_fm = (
+            ((1.0 + 2.0 * s * s) * math.exp(-s * s)) / ((s ** 3) * math.sqrt(math.pi))
+            + ((4.0 * (s ** 4) + 4.0 * s * s - 1.0) * math.erf(s)) / (2.0 * (s ** 4))
+            + (2.0 / (3.0 * s)) * math.sqrt(math.pi * tp)
+        )
+    br_eta = br ** eta
+    return float(cd_c * f_kn / (1.0 + br_eta) + cd_fm * br_eta / (1.0 + br_eta))
+
+
+def sphere_drag_singh_2020_array(
+    re: Iterable[float],
+    mach: Iterable[float],
+    gamma: float = 1.4,
+    omega: float = 0.74,
+    tp_tinf: float = 1.0,
+) -> np.ndarray:
+    """Vectorized evaluation of sphere_drag_singh_2020 over broadcast Re and Mach arrays."""
+    re_b, m_b = np.broadcast_arrays(np.asarray(re, dtype=np.float64), np.asarray(mach, dtype=np.float64))
+    flat_out = np.fromiter(
+        (sphere_drag_singh_2020(float(r), float(m), gamma=gamma, omega=omega, tp_tinf=tp_tinf) for r, m in zip(re_b.ravel(), m_b.ravel())),
+        dtype=np.float64,
+        count=re_b.size,
+    )
+    return flat_out.reshape(re_b.shape)
+
+
+def compare_sphere_drag_models(
+    re: float = 10_000.0,
+    mach_grid: Iterable[float] | None = None,
+) -> dict[str, object]:
+    """Compare Singh 2020, Loth 2008, Walsh 1976, Compressible & Incompressible Morrison Cd curves."""
+    from ammo_mc.cuas_ballistics_v2 import sphere_drag_loth_2008_array, sphere_drag_walsh_1976_array
+
+    m_arr = (
+        np.asarray(list(mach_grid), dtype=np.float64)
+        if mach_grid is not None
+        else np.array([0.2, 0.4, 0.6, 0.8, 0.95, 1.05, 1.2, 1.5, 2.0, 3.0], dtype=np.float64)
+    )
+    re_val = max(float(re), 1.0)
+    re_arr = np.full_like(m_arr, re_val, dtype=np.float64)
+
+    cd_singh = sphere_drag_singh_2020_array(re_arr, m_arr)
+    cd_loth = sphere_drag_loth_2008_array(m_arr, re_arr)
+    cd_walsh = sphere_drag_walsh_1976_array(m_arr)
+    cd_morr_comp = sphere_drag_compressible_array(re_arr, m_arr)
+    cd_morr_inc = sphere_drag_incompressible_morrison_array(re_arr)
+
+    rows = [
+        {
+            "mach": round(float(m_arr[i]), 3),
+            "singh_2020": round(float(cd_singh[i]), 4),
+            "loth_2008": round(float(cd_loth[i]), 4),
+            "walsh_1976": round(float(cd_walsh[i]), 4),
+            "morrison_compressible": round(float(cd_morr_comp[i]), 4),
+            "morrison_incompressible": round(float(cd_morr_inc[i]), 4),
+        }
+        for i in range(len(m_arr))
+    ]
+    return {
+        "reynolds": re_val,
+        "paper_reference": {
+            "citation": "Singh et al. (2020)",
+            "url": "https://arxiv.org/abs/2012.04813",
+            "global_l2_error": {"singh_2020": 7.6, "loth_2008": 12.1, "henderson_1976": 15.8},
+        },
+        "mach": [float(x) for x in m_arr],
+        "singh_2020": [float(x) for x in cd_singh],
+        "loth_2008": [float(x) for x in cd_loth],
+        "walsh_1976": [float(x) for x in cd_walsh],
+        "morrison_compressible": [float(x) for x in cd_morr_comp],
+        "rows": rows,
+    }

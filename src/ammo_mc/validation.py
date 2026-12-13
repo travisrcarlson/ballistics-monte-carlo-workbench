@@ -688,6 +688,71 @@ def _run_physics_benchmarks_b01_b18(seed: int = 42) -> tuple[list[dict[str, Any]
         notes=f"{wb_vv['summary']['passed']}/{wb_vv['summary']['total']} oracles pass",
     ))
 
+    # B-23..B-25: v2.3 Paper-Grounded Priors & Explainer Physics Oracles
+    from ammo_mc.aero_sphere import sphere_drag_singh_2020
+    from ammo_mc.cuas_ballistics_v2 import integrate_pellet_trajectory_rk4, wen_2000_frp_ballistic_limit
+    from ammo_mc.cuas_rigor import get_curated_empirical_priors
+    from ammo_mc.physics_explainer import run_eotvos_duel_explainer
+
+    cd_singh_sup = sphere_drag_singh_2020(1000.0, 2.0)
+    cd_singh_m099 = sphere_drag_singh_2020(1000.0, 0.99)
+    cd_singh_m101 = sphere_drag_singh_2020(1000.0, 1.01)
+    cd_singh_stokes = sphere_drag_singh_2020(0.1, 1e-5)
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-23",
+        domain="C-UAS Exterior Ballistics",
+        title="Singh et al. (2020) generalized sphere Cd(Re, M) supersonic & Stokes limits",
+        module="ammo_mc.aero_sphere",
+        source_ids=["S88"],
+        unit="Cd",
+        computed=cd_singh_sup,
+        reference=1.1006,
+        tolerance=2e-3,
+        extra_passed=(abs(cd_singh_m101 - cd_singh_m099) < 0.03 and 210.0 <= cd_singh_stokes <= 275.0),
+        notes=f"Re=1000 M=2.0 -> {cd_singh_sup:.4f}, M=0.99/1.01 step={abs(cd_singh_m101 - cd_singh_m099):.4f}, Stokes(Re=0.1)={cd_singh_stokes:.1f}",
+    ))
+
+    v25_wen = wen_2000_frp_ballistic_limit(0.030, 0.0127, 0.0025, rho_target_kg_m3=1550.0)["v_bl_mps"]
+    v66_wen = wen_2000_frp_ballistic_limit(0.030, 0.0127, 0.0066, rho_target_kg_m3=1550.0)["v_bl_mps"]
+    wen_ratio = v66_wen / max(v25_wen, 1e-6)
+    cfrp_priors = get_curated_empirical_priors("v50_cfrp")
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-24",
+        domain="Terminal Vulnerability",
+        title="Phan et al. (2025) CFRP V50 thickness scaling ratio (6.6 mm / 2.5 mm)",
+        module="ammo_mc.cuas_ballistics_v2",
+        source_ids=["S100"],
+        unit="ratio",
+        computed=wen_ratio,
+        reference=81.7 / 43.7,
+        tolerance=0.25,
+        extra_passed=any(p["record_id"] in ("EP-20", "EP-21") for p in cfrp_priors),
+        notes=f"Wen scaling={wen_ratio:.3f} vs Phan Table 6 exp {81.7 / 43.7:.3f} (81.7 / 43.7 m/s)",
+    ))
+
+    buck_50 = integrate_pellet_trajectory_rk4(
+        v0_mps=370.0,
+        diam_mm=6.09,
+        density_kg_m3=11200.0,
+        range_m=50.0,
+        drag_law="singh_2020",
+        pellet_mass_g=1.32,
+    )
+    eot_exp = run_eotvos_duel_explainer(v0_mps=850.0, elev_deg=20.0, latitude_deg=45.0, visual_exaggeration=10.0)
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-25",
+        domain="C-UAS Exterior Ballistics",
+        title="Balla (2026) #4 Buckshot 50 m TOF (Singh Cd) & Eotvos East>West physics sign",
+        module="ammo_mc.physics_explainer",
+        source_ids=["S94", "S14"],
+        unit="s",
+        computed=float(buck_50["tof_s"]),
+        reference=0.14,
+        tolerance=0.18,
+        extra_passed=eot_exp["metrics"]["east_minus_west_range_m"] > 0.0,
+        notes=f"50m TOF={buck_50['tof_s']:.4f}s (Vret={buck_50['v_retained_mps']:.1f} m/s); Eotvos E-W={eot_exp['metrics']['east_minus_west_range_m']:+.2f} m",
+    ))
+
     return rows, lit_summary
 
 
@@ -729,7 +794,7 @@ def run_extended_vv_benchmarks(seed: int = 42, n_mc_v08: int = 50_000) -> dict[s
     phys_total = len(physics_benchmarks)
 
     return {
-        "version": "2.1.0",
+        "version": "2.3.0",
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seed": int(seed),
         "n_mc_v08": int(n_mc_v08),
@@ -764,7 +829,7 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
     summary = report["summary"]
     lit = summary["literature"]
     lines = [
-        f"# Ammunition Monte Carlo (`ammo-mc`) v{report.get('version', '2.1.0')} — Verification & Validation Audit Certificate",
+        f"# Ammunition Monte Carlo (`ammo-mc`) v{report.get('version', '2.3.0')} — Verification & Validation Audit Certificate",
         "",
         f"- **Generated (UTC):** `{report.get('generated_utc', '')}`",
         f"- **RNG Seed:** `{report.get('seed', 42)}` | **V-08 MC Samples:** `{report.get('n_mc_v08', 50_000):,}` | **Runtime:** `{report.get('elapsed_s', 0.0):.3f} s`",
@@ -774,12 +839,12 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
         "",
         "| Metric | Passed / Observed | Total / Target | Status |",
         "| --- | ---: | ---: | --- |",
-        f"| Extended Physics V&V Benchmarks (`B-01..B-18`) | {summary['physics_passed']} | {summary['physics_total']} | {'PASS' if summary['physics_passed'] == summary['physics_total'] else 'FAIL'} ({summary['overall_physics_pass_rate_pct']:.1f}%) |",
+        f"| Extended Physics V&V Benchmarks (`B-01..B-25`) | {summary['physics_passed']} | {summary['physics_total']} | {'PASS' if summary['physics_passed'] == summary['physics_total'] else 'FAIL'} ({summary['overall_physics_pass_rate_pct']:.1f}%) |",
         f"| Workbook Regression Cases (`V-01a..V-12` Excel Match) | {summary['workbook_excel_passed']} | {summary['workbook_total']} | {'PASS' if summary['workbook_excel_passed'] == summary['workbook_total'] else 'FAIL'} |",
         f"| Workbook Source Tolerances | {summary['workbook_source_passed']} | {summary['workbook_total']} | Open Governed Issue: {', '.join(summary['workbook_flagged_open_ids']) or 'None'} |",
         f"| Authoritative Literature Linkage | {lit['total_sources']} sources ({lit['linked_source_coverage_pct']:.1f}%) | {lit['mapped_modules']} modules / {lit['total_formulas']} formulas | GOVERNED ({', '.join(lit['flagged_formula_ids'])}) |",
         "",
-        "## Domain Breakdown (`B-01..B-18`)",
+        "## Domain Breakdown (`B-01..B-25`)",
         "",
         "| Domain | Passed | Total | Pass Rate | Max Tolerance Utilization |",
         "| --- | ---: | ---: | ---: | ---: |",
@@ -791,7 +856,7 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
 
     lines.extend([
         "",
-        "## Extended Physics & Standards Benchmarks (`B-01..B-18`)",
+        "## Extended Physics & Standards Benchmarks (`B-01..B-25`)",
         "",
         "| ID | Domain | Benchmark | Computed | Reference | Rel Error | Tol | Util % | Status | Sources |",
         "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
@@ -921,7 +986,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ammo-mc v{html.escape(str(report.get('version', '2.1.0')))} V&amp;V Audit Certificate</title>
+<title>ammo-mc v{html.escape(str(report.get('version', '2.3.0')))} V&amp;V Audit Certificate</title>
 <style>
   :root {{ --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --accent:#0f4c81; }}
   body {{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); margin:0; padding:28px; line-height:1.45; }}
@@ -954,14 +1019,14 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>Ammunition Monte Carlo (ammo-mc) v{html.escape(str(report.get('version', '2.1.0')))} — V&amp;V Audit Certificate</h1>
+      <h1>Ammunition Monte Carlo (ammo-mc) v{html.escape(str(report.get('version', '2.3.0')))} — V&amp;V Audit Certificate</h1>
       <p>Generated UTC: {html.escape(str(report.get('generated_utc', '')))} &middot; Seed: {report.get('seed', 42)} &middot; V-08 MC: {report.get('n_mc_v08', 50000):,} &middot; Runtime: {report.get('elapsed_s', 0.0):.3f} s</p>
     </div>
     <div class="status-badge">{badge_txt}</div>
   </div>
 
   <div class="kpis">
-    <div class="kpi"><div class="lbl">Extended Physics Benchmarks</div><div class="val">{summary['physics_passed']} / {summary['physics_total']}</div><div class="sub">{summary['overall_physics_pass_rate_pct']:.1f}% Pass Rate (B-01..B-18)</div></div>
+    <div class="kpi"><div class="lbl">Extended Physics Benchmarks</div><div class="val">{summary['physics_passed']} / {summary['physics_total']}</div><div class="sub">{summary['overall_physics_pass_rate_pct']:.1f}% Pass Rate (B-01..B-25)</div></div>
     <div class="kpi"><div class="lbl">Workbook Excel Match</div><div class="val">{summary['workbook_excel_passed']} / {summary['workbook_total']}</div><div class="sub">Source Tolerance Passed: {summary['workbook_source_passed']} / {summary['workbook_total']}</div></div>
     <div class="kpi"><div class="lbl">Literature Provenance</div><div class="val">{lit['linked_source_coverage_pct']:.1f}%</div><div class="sub">{lit['total_sources']} Primary Sources &middot; {lit['mapped_modules']} Mapped Modules</div></div>
     <div class="kpi"><div class="lbl">Formula Registry Governance</div><div class="val">{lit['total_formulas']} Formulas</div><div class="sub">Flagged Open Issues: {html.escape(', '.join(lit['flagged_formula_ids']))}</div></div>
@@ -975,7 +1040,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
   <br/>
 
   <div class="card">
-    <h2>Domain Summary Scorecard (B-01..B-18)</h2>
+    <h2>Domain Summary Scorecard (B-01..B-25)</h2>
     <table>
       <thead><tr><th>Physics / Engineering Domain</th><th>Passed / Total</th><th>Pass Rate</th><th>Max Tolerance Utilization</th></tr></thead>
       <tbody>{"".join(dom_rows_html)}</tbody>
@@ -983,7 +1048,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <h2>Extended Physics &amp; Standards Benchmarks (B-01..B-18)</h2>
+    <h2>Extended Physics &amp; Standards Benchmarks (B-01..B-25)</h2>
     <table>
       <thead><tr><th>ID</th><th>Domain</th><th>Benchmark &amp; Notes</th><th class="num">Computed</th><th class="num">Reference</th><th class="num">Rel Error</th><th class="num">Tolerance</th><th class="num">Util %</th><th>Status</th><th>Sources</th></tr></thead>
       <tbody>{"".join(bench_rows_html)}</tbody>

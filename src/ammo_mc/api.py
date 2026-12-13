@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.1.0",
+    version="2.3.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.1.0"
+    version: str = "2.3.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.1.0",
+        version="2.3.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -1754,3 +1754,59 @@ def post_cuas_manifest_validate(req: ScenarioManifestValidateRequest) -> dict[st
 
     ok, manifest, msg = load_cuas_scenario_manifest(req.payload)
     return _to_json_safe({"valid": bool(ok), "message": msg, "manifest": manifest})
+
+
+@app.get("/physics/explainer/{mode}", tags=["Physics & Explainers"], dependencies=[Depends(_verify_api_auth)])
+def get_physics_explainer(
+    mode: str,
+    format: str = Query("json", description="Response format: json, html, or gif."),
+    aspect: str = Query("16:9", description="Storyboard aspect ratio: 16:9 or 9:16."),
+    latitude_deg: float = Query(45.0, ge=-85.0, le=85.0),
+    visual_exaggeration: float = Query(12.0, ge=1.0, le=30.0),
+) -> Any:
+    """Run solver-backed Monochrome+Crimson visual physics explainer (json, offline html5, or animated gif)."""
+    from ammo_mc.physics_explainer import (
+        EXPLAINER_MODES,
+        export_explainer_gif,
+        export_explainer_html,
+        run_physics_explainer,
+    )
+
+    m_key = str(mode).strip().lower()
+    if m_key not in EXPLAINER_MODES:
+        raise HTTPException(status_code=400, detail=f"Invalid explainer mode '{mode}'. Valid: {EXPLAINER_MODES}")
+
+    kwargs: dict[str, Any] = {}
+    if m_key in ("eotvos", "coriolis", "magnus"):
+        kwargs = {"latitude_deg": latitude_deg, "visual_exaggeration": visual_exaggeration}
+    res = run_physics_explainer(m_key, **kwargs)
+    fmt = str(format).strip().lower()
+    if fmt == "json":
+        return _to_json_safe(res)
+    if fmt == "html":
+        return HTMLResponse(content=export_explainer_html(res, aspect=aspect))
+    if fmt == "gif":
+        return Response(content=export_explainer_gif(res, aspect=aspect, n_frames=16, fps=10), media_type="image/gif")
+    raise HTTPException(status_code=400, detail=f"Invalid explainer format '{format}'. Use json, html, or gif.")
+
+
+@app.get("/aero/sphere-drag-compare", tags=["Aerodynamics"], dependencies=[Depends(_verify_api_auth)])
+def get_sphere_drag_compare(
+    re: float = Query(10_000.0, ge=1.0, le=5_000_000.0, description="Reynolds number for sphere Cd(M) comparison."),
+) -> dict[str, Any]:
+    """Compare Singh 2020 (arXiv:2012.04813), Loth 2008, Walsh 1976, and Morrison sphere drag models."""
+    from ammo_mc.aero_sphere import compare_sphere_drag_models
+
+    return _to_json_safe(compare_sphere_drag_models(re=re))
+
+
+@app.get("/cuas/paper-presets", tags=["C-UAS", "Literature"], dependencies=[Depends(_verify_api_auth)])
+def get_cuas_paper_presets() -> dict[str, Any]:
+    """Return literature-grounded C-UAS sensor/RCS presets and Bayesian twin prior initializers."""
+    from ammo_mc.cuas_calibration_twin import get_literature_twin_prior_presets
+    from ammo_mc.cuas_mission import get_paper_grounded_sensor_presets
+
+    return _to_json_safe({
+        "sensor_presets": get_paper_grounded_sensor_presets(),
+        "twin_prior_presets": get_literature_twin_prior_presets(),
+    })

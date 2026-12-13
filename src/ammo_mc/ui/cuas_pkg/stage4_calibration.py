@@ -21,6 +21,7 @@ from ammo_mc.calibration import (
 )
 from ammo_mc.cuas_calibration_twin import (
     CalibrationProfileStore,
+    build_literature_informed_twin,
     calibrate_hardware_bench_tests,
     calibrate_livefire_drone_lethality,
     calibrate_multirange_pattern_and_drag,
@@ -37,6 +38,7 @@ from ammo_mc.cuas_calibration_twin import (
     generate_skewed_pattern_board_png_with_corners,
     generate_synthetic_pattern_board_png,
     get_default_nominal_twin,
+    get_literature_twin_prior_presets,
     merge_twin_updates,
 )
 from ammo_mc.cuas_defense import get_cuas_sensor_presets
@@ -714,6 +716,25 @@ def _render_pillar_tracks_lethality(drone_specs_18: dict[str, Any]) -> None:
 def _render_pillar_twin_manager(drone_specs_18: dict[str, Any]) -> None:
     st.markdown("##### 🧬 Persistent Digital Twin Manager, Design Drift & Active Test Planner")
     with st.container():
+        twin_priors = get_literature_twin_prior_presets()
+        tp1, tp2 = st.columns([2.2, 1.0])
+        with tp1:
+            sel_tp = st.selectbox(
+                "📄 Verified Paper-Grounded Twin Prior Preset (v2.3)",
+                list(twin_priors.keys()),
+                format_func=lambda k: f"{twin_priors[k]['label']} ({', '.join(twin_priors[k]['prior_record_ids'])})",
+                key="cal_twin_prior_preset",
+            )
+        with tp2:
+            st.write("")
+            if st.button("🧬 Initialize Twin from Paper Prior", key="cal_twin_prior_init_btn", width="stretch"):
+                st.session_state["_calibrated_digital_twin"] = build_literature_informed_twin(
+                    preset_key=str(sel_tp),
+                    base_twin=st.session_state.get("_calibrated_digital_twin"),
+                )
+                st.session_state["_digital_twin_pending_enable"] = True
+                st.success(f"Initialized Calibrated Digital Twin from `{sel_tp}` ({twin_priors[sel_tp]['paper_url']})!")
+
         active_twin = merge_twin_updates(None, st.session_state.get("_calibrated_digital_twin") or {})
         prof_s1 = dict(st.session_state.get("_active_cuas_profile") or {})
 

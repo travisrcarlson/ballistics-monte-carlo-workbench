@@ -1371,6 +1371,34 @@ def cmd_cuas_curated_priors(
         typer.echo(f"  [{r['record_id']}] ({r['domain']}) {r['subject']} | {r['metric']} = {r['value']} {r['unit']} [p.{r['page_number']}, {r['citation_short']}]")
 
 
+@cuas_app.command("paper-priors")
+def cmd_cuas_paper_priors(
+    preset: Optional[str] = typer.Option(None, "--preset", help="Apply paper-grounded sensor/RCS preset key."),
+    twin_prior: Optional[str] = typer.Option(None, "--twin-prior", help="Initialize Digital Twin from paper prior preset key."),
+    as_json: bool = typer.Option(False, "--json", help="Output presets and resolved configuration as JSON."),
+) -> None:
+    """List or apply v2.3 paper-grounded C-UAS sensor presets and Bayesian twin prior initializers."""
+    from ammo_mc.cuas_calibration_twin import build_literature_informed_twin, get_literature_twin_prior_presets
+    from ammo_mc.cuas_mission import apply_paper_grounded_sensor_preset, get_paper_grounded_sensor_presets
+
+    sensor_presets = get_paper_grounded_sensor_presets()
+    twin_presets = get_literature_twin_prior_presets()
+    payload: dict[str, Any] = {
+        "sensor_presets": list(sensor_presets.keys()),
+        "twin_prior_presets": list(twin_presets.keys()),
+    }
+    if preset:
+        payload["applied_sensor_preset"] = apply_paper_grounded_sensor_preset(preset)
+    if twin_prior:
+        payload["initialized_twin"] = build_literature_informed_twin(twin_prior)
+
+    if as_json:
+        typer.echo(json.dumps(payload, indent=2))
+        return
+    typer.echo(f"Paper Sensor Presets ({len(sensor_presets)}): {', '.join(sensor_presets.keys())}")
+    typer.echo(f"Twin Prior Presets ({len(twin_presets)}): {', '.join(twin_presets.keys())}")
+
+
 @app.command("literature")
 def cmd_literature(
     query: str = typer.Option("", "--query", "-q", help="Filter sources by keyword, author, DOI, or formula."),
@@ -1411,6 +1439,36 @@ def cmd_literature_audit(
     )
     for r in flag_res.get("resolutions", []):
         typer.echo(f"  [{r['formula_id']}] {r['resolution_status']} — {r['unit_verification']}")
+
+
+@app.command("explainer")
+def cmd_explainer(
+    mode: str = typer.Option("eotvos", "--mode", "-m", help="Explainer mode: eotvos, coriolis, magnus, or cuas_lead."),
+    aspect: str = typer.Option("16:9", "--aspect", help="Storyboard aspect ratio: 16:9 or 9:16."),
+    latitude: float = typer.Option(45.0, "--latitude", help="Launch latitude (deg) for Eotvos/Coriolis/Magnus."),
+    exaggeration: float = typer.Option(12.0, "--exaggeration", help="Visual delta exaggeration multiplier."),
+    out_html: Optional[Path] = typer.Option(None, "--out-html", help="Export offline interactive HTML5 animation."),
+    out_gif: Optional[Path] = typer.Option(None, "--out-gif", help="Export looping animated GIF storyboard."),
+    as_json: bool = typer.Option(False, "--json", help="Print explainer JSON result."),
+) -> None:
+    """Run solver-backed Monochrome+Crimson visual physics explainer and optionally export HTML5/GIF."""
+    from ammo_mc.physics_explainer import export_explainer_gif, export_explainer_html, run_physics_explainer
+
+    kwargs: dict[str, Any] = {}
+    if mode.strip().lower() in ("eotvos", "coriolis", "magnus"):
+        kwargs = {"latitude_deg": latitude, "visual_exaggeration": exaggeration}
+    res = run_physics_explainer(mode, **kwargs)
+    if out_html is not None:
+        out_html.write_text(export_explainer_html(res, aspect=aspect), encoding="utf-8")
+        typer.echo(f"HTML5 explainer written to {out_html}")
+    if out_gif is not None:
+        out_gif.write_bytes(export_explainer_gif(res, aspect=aspect, n_frames=16, fps=10))
+        typer.echo(f"Animated GIF written to {out_gif}")
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    if out_html is None and out_gif is None:
+        typer.echo(f"{res['title']} -> metrics={res['metrics']}")
 
 
 if __name__ == "__main__":

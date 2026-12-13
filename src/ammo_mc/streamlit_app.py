@@ -30,6 +30,7 @@ from ammo_mc.ui.common import (  # noqa: E402,F401
     sync_query_params,
 )
 from ammo_mc.ui.cuas import tab_cuas_and_small_arms  # noqa: E402
+from ammo_mc.ui.explainer import tab_explainer  # noqa: E402
 from ammo_mc.ui.firing_tables import tab_firing_tables  # noqa: E402
 from ammo_mc.ui.home import tab_home  # noqa: E402
 from ammo_mc.ui.iatg import tab_iatg  # noqa: E402
@@ -98,8 +99,10 @@ def main() -> None:
         sub = _render_subview_bar(_PHYSICS_SUBVIEWS, "physics_active_subview", "Physics Lab View")
         if sub == _PHYSICS_SUBVIEWS[0]:
             tab_calculators()
-        else:
+        elif sub == _PHYSICS_SUBVIEWS[1]:
             tab_mcdrag()
+        else:
+            tab_explainer()
     elif active_wb == "Safety & IATG":
         tab_iatg()
     elif active_wb == "Audit & Sources":

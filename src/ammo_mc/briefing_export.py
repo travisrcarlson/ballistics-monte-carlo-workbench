@@ -297,6 +297,69 @@ def _make_sources_figure(source_rows: list[dict[str, Any]]) -> Figure:
     return fig
 
 
+def _make_provenance_audit_figure() -> Figure:
+    """Summarize CrossRef/OpenAlex citation audit, TB-12/TF-12/TP-01 resolutions & curated priors."""
+    from ammo_mc.cuas_rigor import get_curated_empirical_priors
+    from ammo_mc.literature import get_citation_audit_summary, get_flagged_formula_resolutions
+
+    cit = get_citation_audit_summary()
+    flag = get_flagged_formula_resolutions()
+    priors = get_curated_empirical_priors()
+    mc = cit.get("metadata_status_counts", {})
+    cc = cit.get("claim_verdict_counts", {})
+
+    fig = Figure(figsize=(11.0, 6.2), facecolor="#0F172A")
+    ax = fig.add_axes([0.04, 0.05, 0.92, 0.90], facecolor="#0F172A")
+    ax.axis("off")
+    ax.text(0.0, 0.93, "v2.2 / v2.3 Scientific Citation Audit & Paper-Grounded Empirical Priors", fontsize=16, fontweight="bold", color="#F8FAFC")
+    ax.text(
+        0.0,
+        0.87,
+        (
+            f"101 Sources Audited ({cit.get('audit_date', '')}) | CrossRef/OpenAlex Exact+Minor={mc.get('CORRECT', 0) + mc.get('MINOR_INCONSISTENCY', 0)} | "
+            f"OA PDFs={cit.get('fulltext_pdfs_retrieved', 0)} | Claims Supported={cc.get('SUPPORTED', 0)} | "
+            f"Catalog Fixes: {', '.join(cit.get('metadata_fixes_applied', []))} | Curated Priors={len(priors)}"
+        ),
+        fontsize=9.2,
+        color="#93C5FD",
+    )
+
+    rows_txt = [
+        [
+            r.get("formula_id", ""),
+            r.get("resolution_status", ""),
+            r.get("unit_verification", "")[:48],
+            r.get("code_vs_source_finding", "")[:56],
+        ]
+        for r in flag.get("resolutions", [])
+    ]
+    for p in priors[:6]:
+        rows_txt.append([
+            p.get("record_id", ""),
+            p.get("domain", ""),
+            f"{p.get('metric', '')[:28]} = {p.get('value', '')} {p.get('unit', '')[:14]}",
+            f"{p.get('citation_short', '')} p.{p.get('page_number', '')}",
+        ])
+    if rows_txt:
+        table = ax.table(
+            cellText=rows_txt,
+            colLabels=["ID", "Status / Domain", "Verified Finding / Empirical Measurement", "Source Note / Paper Citation"],
+            loc="center",
+            bbox=[0.0, 0.05, 1.0, 0.76],
+        )
+        table.auto_set_font_size(False)
+        table.set_fontsize(7.8)
+        for (row_idx, _col_idx), cell in table.get_celld().items():
+            if row_idx == 0:
+                cell.set_facecolor("#1E3A8A")
+                cell.set_text_props(color="#FFFFFF", fontweight="bold")
+            else:
+                cell.set_facecolor("#1E293B" if row_idx % 2 == 1 else "#0F172A")
+                cell.set_text_props(color="#E2E8F0")
+            cell.set_edgecolor("#334155")
+    return fig
+
+
 def _make_adversarial_ml_chart_fig(adv_res: dict[str, Any]) -> Figure:
     fig = Figure(figsize=(11.0, 6.2), facecolor="#0F172A")
     hist = adv_res.get("generation_history", [])
@@ -595,6 +658,7 @@ def _collect_briefing_sections(
     if vv_result:
         figs.append(("Scientific V&V, UQ P-Box & Benchmarks (E-01..E-06)", _make_scientific_vv_chart_fig(vv_result)))
 
+    figs.append(("Citation Audit, Formula Resolutions & Paper-Grounded Priors", _make_provenance_audit_figure()))
     citations = _resolve_citations(source_ids)
     figs.append(("Scientific Literature & Provenance Citations", _make_sources_figure(citations)))
     return kpis, figs, citations

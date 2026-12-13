@@ -222,6 +222,11 @@ def _eval_v2_drag_cd(
     if law == "loth_2008":
         re = max(45.0, v_rel_mps * diam_m * rho_kg_m3 / max(mu_pa_s, 1e-7))
         return sphere_drag_loth_2008(mach, re)
+    if law == "singh_2020":
+        from ammo_mc.aero_sphere import sphere_drag_singh_2020
+
+        re = max(10.0, v_rel_mps * diam_m * rho_kg_m3 / max(mu_pa_s, 1e-7))
+        return sphere_drag_singh_2020(re, mach)
     # Fallback compressible sphere drag
     from ammo_mc.aero_sphere import sphere_drag_compressible
 

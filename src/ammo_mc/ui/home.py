@@ -353,12 +353,20 @@ def tab_home() -> None:
                 width="stretch",
                 key="home_card_phys",
             )
-            st.button(
+            p3, p4 = st.columns(2)
+            p3.button(
                 "MCDRAG & 3D Projectile CAD",
                 on_click=_navigate_to,
                 args=("mcdrag",),
                 width="stretch",
                 key="home_card_mcdrag",
+            )
+            p4.button(
+                "🎬 How It Works (Explainer)",
+                on_click=_navigate_to,
+                args=("explainer",),
+                width="stretch",
+                key="home_jump_explainer_btn",
             )
 
     with row2_c2:

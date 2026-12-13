@@ -62,6 +62,7 @@ _SIM_SUBVIEWS = [
 _PHYSICS_SUBVIEWS = [
     "Physics & Ballistics Labs",
     "MCDRAG & 3D CAD",
+    "How It Works (Visual Explainer)",
 ]
 
 _AUDIT_SUBVIEWS = [
@@ -207,6 +208,7 @@ _SLUG_TO_ROUTE: dict[str, tuple[str, str | None]] = {
     "firing": ("Ballistics & 3D Sim", _SIM_SUBVIEWS[2]),
     "physics": ("Physics & Aero Labs", _PHYSICS_SUBVIEWS[0]),
     "mcdrag": ("Physics & Aero Labs", _PHYSICS_SUBVIEWS[1]),
+    "explainer": ("Physics & Aero Labs", _PHYSICS_SUBVIEWS[2]),
     "iatg": ("Safety & IATG", None),
     "validation": ("Audit & Sources", _AUDIT_SUBVIEWS[0]),
     "literature": ("Audit & Sources", _AUDIT_SUBVIEWS[1]),
@@ -220,6 +222,7 @@ _SIM_SUBVIEW_SLUGS = {
 _PHYSICS_SUBVIEW_SLUGS = {
     _PHYSICS_SUBVIEWS[0]: "physics",
     _PHYSICS_SUBVIEWS[1]: "mcdrag",
+    _PHYSICS_SUBVIEWS[2]: "explainer",
 }
 _AUDIT_SUBVIEW_SLUGS = {
     _AUDIT_SUBVIEWS[0]: "validation",
@@ -962,6 +965,7 @@ def _cached_kill_chain(
     salvo_cycle_time_s: float,
     n_trials: int = 120,
     seed: int = 42,
+    paper_sensor_preset: str | None = None,
 ) -> dict[str, Any]:
     return simulate_cuas_kill_chain_mc(
         drone_model=drone_model,
@@ -985,6 +989,7 @@ def _cached_kill_chain(
         salvo_cycle_time_s=salvo_cycle_time_s,
         n_trials=n_trials,
         seed=seed,
+        paper_sensor_preset=paper_sensor_preset,
     )
 
 

@@ -15,8 +15,10 @@ from ammo_mc.cuas_analytics import (
     validate_site_layout_json,
 )
 from ammo_mc.cuas_mission import (
+    apply_paper_grounded_sensor_preset,
     get_kill_chain_sensor_catalog,
     get_magazine_system_specs,
+    get_paper_grounded_sensor_presets,
     get_site_defense_presets,
 )
 from ammo_mc.terrain_dem import (
@@ -266,6 +268,20 @@ def render_stage3_tactical(active_cuas_mod: str, expert: bool, sg_presets_18: di
             },
         )
         sensor_cat = get_kill_chain_sensor_catalog()
+        paper_presets = get_paper_grounded_sensor_presets()
+        sel_paper_preset = st.selectbox(
+            "📄 Paper-Grounded Sensor / RCS Reference Preset (v2.3)",
+            ["None (Nominal Catalog)"] + list(paper_presets.keys()),
+            format_func=lambda k: k if k.startswith("None") else f"{paper_presets[k]['label']} ({', '.join(paper_presets[k]['prior_record_ids'])})",
+            key="cuas18_kc_paper_preset",
+        )
+        eff_paper_key: str | None = None if sel_paper_preset.startswith("None") else str(sel_paper_preset)
+        if eff_paper_key:
+            applied_p = apply_paper_grounded_sensor_preset(eff_paper_key)
+            st.caption(
+                f"Anchored to {', '.join(applied_p['prior_record_ids'])} • RCS={applied_p['effective_rcs_m2']:.4f} m^2 ({applied_p['effective_rcs_dbsm']:.2f} dBsm) • "
+                f"[Source Paper]({applied_p['paper_url']}) — {applied_p['notes']}"
+            )
         kc1, kc2, kc3 = st.columns(3)
         with kc1:
             st.markdown("**Threat & Environment**")
@@ -346,6 +362,7 @@ def render_stage3_tactical(active_cuas_mod: str, expert: bool, sg_presets_18: di
                 salvo_cycle_time_s=0.85,
                 n_trials=100,
                 seed=42,
+                paper_sensor_preset=eff_paper_key,
             )
 
         kcs = kc_res["summary"]

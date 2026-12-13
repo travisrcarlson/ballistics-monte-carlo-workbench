@@ -49,6 +49,7 @@ def test_ui_password_gate_reject_and_unlock(monkeypatch: pytest.MonkeyPatch) -> 
         ("firing", None, "Ballistics & 3D Sim", "sim_active_subview", "Firing Tables & Met"),
         ("physics", None, "Physics & Aero Labs", "physics_active_subview", "Physics & Ballistics Labs"),
         ("mcdrag", None, "Physics & Aero Labs", "physics_active_subview", "MCDRAG & 3D CAD"),
+        ("explainer", None, "Physics & Aero Labs", "physics_active_subview", "How It Works (Visual Explainer)"),
         ("iatg", None, "Safety & IATG", None, None),
         ("validation", None, "Audit & Sources", "audit_active_subview", "V&V Suite & Certificates"),
         ("literature", None, "Audit & Sources", "audit_active_subview", "Scientific Literature & Sources"),

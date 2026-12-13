@@ -132,6 +132,109 @@ def get_kill_chain_sensor_catalog() -> dict[str, dict[str, Any]]:
     return KILL_CHAIN_SENSOR_CATALOG
 
 
+PAPER_GROUNDED_SENSOR_PRESETS: dict[str, dict[str, Any]] = {
+    "semkin_2019_dji_p4_pro_15ghz": {
+        "label": "Semkin et al. (2019) — DJI Phantom 4 Pro (15 GHz mmWave RCS)",
+        "paper_url": "https://arxiv.org/abs/1911.05926",
+        "prior_record_ids": ["EP-03", "EP-05"],
+        "ref_rcs_m2": 0.0314,
+        "ref_rcs_dbsm": -15.03,
+        "presented_area_cm2": 314.0,
+        "radar_range_scale": 0.92,
+        "recommended_sensors": ["micro_doppler_radar", "eoir_thermal_optical"],
+        "sensor_overrides": {
+            "micro_doppler_radar": {"ref_range_m": 386.4, "ref_area_cm2": 314.0},
+        },
+        "notes": "Compact-range anechoic chamber mean azimuthal RCS -15.03 dBsm (0.0314 m^2) at 15 GHz; -12.40 dBsm (0.0576 m^2) at 25 GHz.",
+    },
+    "semkin_2019_trimble_zx5_25ghz": {
+        "label": "Semkin et al. (2019) — Trimble zx5 (25 GHz mmWave RCS)",
+        "paper_url": "https://arxiv.org/abs/1911.05926",
+        "prior_record_ids": ["EP-01", "EP-04"],
+        "ref_rcs_m2": 0.1087,
+        "ref_rcs_dbsm": -9.64,
+        "presented_area_cm2": 1087.0,
+        "radar_range_scale": 1.18,
+        "recommended_sensors": ["micro_doppler_radar", "eoir_thermal_optical"],
+        "sensor_overrides": {
+            "micro_doppler_radar": {"ref_range_m": 495.6, "ref_area_cm2": 1087.0},
+        },
+        "notes": "Mean azimuthal RCS -9.64 dBsm (0.1087 m^2) at 25 GHz and -14.39 dBsm (0.0364 m^2) at 15 GHz.",
+    },
+    "farlik_2019_tarot_f650_multispectral": {
+        "label": "Farlik et al. (2019) — TAROT F650 / Phantom 2 Multispectral (X-Band + IR + Acoustic)",
+        "paper_url": "https://doi.org/10.3390/s19071517",
+        "prior_record_ids": ["EP-10", "EP-11", "EP-12"],
+        "ref_rcs_m2": 0.0355,
+        "ref_rcs_dbsm": -14.50,
+        "presented_area_cm2": 355.0,
+        "radar_range_scale": 1.00,
+        "eoir_ref_range_m": 300.0,
+        "acoustic_ref_range_m": 300.0,
+        "recommended_sensors": ["micro_doppler_radar", "eoir_thermal_optical", "acoustic_array"],
+        "sensor_overrides": {
+            "eoir_thermal_optical": {"ref_range_m": 300.0},
+            "acoustic_array": {"ref_range_m": 300.0},
+        },
+        "notes": "Field X-band RCS 0.033-0.038 m^2 (commercial fleet 0.05-0.2 m^2); FLIR A40M STANAG 4347 IR detect/recog/ID = 300/70/30 m; human acoustic/visual limit ~300 m.",
+    },
+    "svanstrom_2020_fused_ir_eo_audio": {
+        "label": "Svanstrom et al. (2020) — Multisensor Fusion (IR F1=0.7601, Vcam F1=0.7849, Audio F1=0.9323)",
+        "paper_url": "https://arxiv.org/abs/2007.07396",
+        "prior_record_ids": ["EP-06", "EP-07", "EP-08", "EP-09"],
+        "ref_rcs_m2": 0.0350,
+        "ref_rcs_dbsm": -14.56,
+        "presented_area_cm2": 350.0,
+        "eoir_ref_range_m": 200.0,
+        "acoustic_ref_range_m": 180.0,
+        "fusion_detection_rate": 0.78,
+        "recommended_sensors": ["eoir_thermal_optical", "acoustic_array"],
+        "sensor_overrides": {
+            "eoir_thermal_optical": {"ref_range_m": 200.0, "confirm_latency_s": 0.30},
+            "acoustic_array": {"ref_range_m": 180.0, "confirm_latency_s": 0.55},
+        },
+        "notes": "FLIR PTQ-136 IRcam F1=0.7601, Sony HDR-CX405 Vcam F1=0.7849, Boya LSTM audio F1=0.9323; 2-sensor fusion yields 78% detection up to 200 m.",
+    },
+}
+
+
+def get_paper_grounded_sensor_presets() -> dict[str, dict[str, Any]]:
+    """Return curated literature-grounded C-UAS sensor & RCS presets enriched with provenance records."""
+    from ammo_mc.cuas_rigor import get_curated_empirical_priors
+
+    priors_by_id = {p["record_id"]: p for p in get_curated_empirical_priors("uas_rcs_sensor")}
+    out: dict[str, dict[str, Any]] = {}
+    for key, spec in PAPER_GROUNDED_SENSOR_PRESETS.items():
+        rec_ids = list(spec.get("prior_record_ids", []))
+        out[key] = {
+            **spec,
+            "key": key,
+            "evidence_records": [priors_by_id[rid] for rid in rec_ids if rid in priors_by_id],
+        }
+    return out
+
+
+def apply_paper_grounded_sensor_preset(preset_key: str) -> dict[str, Any]:
+    """Return resolved kill-chain overrides and metadata for one paper-grounded sensor preset."""
+    presets = get_paper_grounded_sensor_presets()
+    if preset_key not in presets:
+        raise KeyError(f"Unknown paper-grounded sensor preset '{preset_key}'. Choices: {list(presets)}")
+    spec = presets[preset_key]
+    return {
+        "preset_key": preset_key,
+        "label": spec["label"],
+        "paper_url": spec["paper_url"],
+        "prior_record_ids": list(spec["prior_record_ids"]),
+        "recommended_sensors": list(spec["recommended_sensors"]),
+        "effective_rcs_m2": float(spec["ref_rcs_m2"]),
+        "effective_rcs_dbsm": float(spec["ref_rcs_dbsm"]),
+        "presented_area_cm2": float(spec["presented_area_cm2"]),
+        "sensor_overrides": dict(spec.get("sensor_overrides", {})),
+        "notes": spec["notes"],
+        "evidence_records": spec["evidence_records"],
+    }
+
+
 def _compute_sensor_nominal_range(
     sensor_key: str,
     spec: dict[str, Any],
@@ -188,6 +291,7 @@ def simulate_cuas_kill_chain_mc(
     salvo_cycle_time_s: float = 0.85,
     n_trials: int = 120,
     seed: int = 42,
+    paper_sensor_preset: str | None = None,
 ) -> dict[str, Any]:
     """Simulate full C-UAS kill chain from multi-sensor detection through classification, slew, and terminal salvos."""
     rng = np.random.default_rng(seed)
@@ -195,6 +299,12 @@ def simulate_cuas_kill_chain_mc(
     drone_spec = drone_specs.get(drone_model, drone_specs["fpv_quad_small"])
     aspect_geom = compute_drone_projected_geometry(drone_spec, aspect_mode=aspect_mode)
     pres_area_cm2 = float(aspect_geom.get("presented_area_cm2", 250.0))
+
+    overrides: dict[str, dict[str, Any]] = {}
+    if paper_sensor_preset:
+        applied_preset = apply_paper_grounded_sensor_preset(paper_sensor_preset)
+        overrides = applied_preset.get("sensor_overrides", {})
+        pres_area_cm2 = float(applied_preset.get("presented_area_cm2", pres_area_cm2))
 
     _, ammo = _resolve_shotgun_ammo(ammunition_preset)
     v0_mps = float(ammo["v0_mps"])
@@ -210,8 +320,9 @@ def simulate_cuas_kill_chain_mc(
     nom_ranges: dict[str, float] = {}
     for k, spec in KILL_CHAIN_SENSOR_CATALOG.items():
         if k in active_keys:
+            eff_spec = {**spec, **overrides.get(k, {})}
             nom_ranges[k] = _compute_sensor_nominal_range(
-                k, spec, pres_area_cm2, weather, ambient_wind_mps, fiber_optic_autonomous
+                k, eff_spec, pres_area_cm2, weather, ambient_wind_mps, fiber_optic_autonomous
             )
         else:
             nom_ranges[k] = 0.0
