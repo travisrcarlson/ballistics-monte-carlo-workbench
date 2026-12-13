@@ -1399,6 +1399,63 @@ def cmd_cuas_paper_priors(
     typer.echo(f"Twin Prior Presets ({len(twin_presets)}): {', '.join(twin_presets.keys())}")
 
 
+@cuas_app.command("micro-doppler")
+def cmd_cuas_micro_doppler(
+    n_blades: int = typer.Option(3, "--blades", help="Blades per rotor."),
+    rotor_radius_m: float = typer.Option(0.12, "--radius", help="Rotor radius (m)."),
+    rpm: float = typer.Option(12000.0, "--rpm", help="Rotor RPM."),
+    radar_freq_ghz: float = typer.Option(15.0, "--freq-ghz", help="Radar frequency (GHz)."),
+    aspect_deg: float = typer.Option(0.0, "--aspect", help="Target aspect angle (deg)."),
+    n_rotors: int = typer.Option(4, "--rotors", help="Number of rotors."),
+    as_json: bool = typer.Option(False, "--json", help="Output micro-Doppler signature as JSON."),
+) -> None:
+    """Compute UAV rotor blade-pass frequency, micro-Doppler flash bandwidth, and SNR range multiplier."""
+    from ammo_mc.small_arms import compute_rotor_micro_doppler_signature
+
+    res = compute_rotor_micro_doppler_signature(
+        n_blades=n_blades,
+        rotor_radius_m=rotor_radius_m,
+        rpm=rpm,
+        radar_freq_ghz=radar_freq_ghz,
+        aspect_deg=aspect_deg,
+        n_rotors=n_rotors,
+    )
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(
+        f"Micro-Doppler: BPF={res['blade_pass_freq_hz']:.1f} Hz | BW={res['micro_doppler_bandwidth_hz']:.1f} Hz | "
+        f"SNR gain=+{res['coherent_snr_gain_db']:.2f} dB (range x{res['radar_range_multiplier']:.3f})"
+    )
+
+
+@cuas_app.command("urban-canyon")
+def cmd_cuas_urban_canyon(
+    corridor_width_m: float = typer.Option(18.0, "--width", help="Urban canyon street width (m)."),
+    elevation_deg: float = typer.Option(35.0, "--elevation", help="Firing elevation (deg)."),
+    barrels: int = typer.Option(6, "--barrels", help="Number of barrels."),
+    as_json: bool = typer.Option(False, "--json", help="Output urban canyon analysis as JSON."),
+) -> None:
+    """Evaluate urban canyon facade acoustic reflection (+3..6 dB) and building backstop pellet arrest."""
+    from ammo_mc.cuas_safety_envelope import evaluate_cuas_collateral_safety_envelope
+
+    res = evaluate_cuas_collateral_safety_envelope(
+        n_barrels=barrels,
+        firing_elevation_deg=elevation_deg,
+        environment_type="urban_canyon",
+        corridor_width_m=corridor_width_m,
+        n_sample_pellets=120,
+    )
+    if as_json:
+        typer.echo(json.dumps(res["urban_canyon_analysis"], indent=2))
+        return
+    uc = res["urban_canyon_analysis"]
+    typer.echo(
+        f"Urban Canyon ({corridor_width_m:.1f} m): +{uc['facade_reflection_gain_db']:.2f} dB reflection | "
+        f"Pellet backstop arrest={uc['arrested_pct']:.1f}% ({uc['arrested_pellets']} arrested)"
+    )
+
+
 @app.command("literature")
 def cmd_literature(
     query: str = typer.Option("", "--query", "-q", help="Filter sources by keyword, author, DOI, or formula."),
@@ -1443,7 +1500,7 @@ def cmd_literature_audit(
 
 @app.command("explainer")
 def cmd_explainer(
-    mode: str = typer.Option("eotvos", "--mode", "-m", help="Explainer mode: eotvos, coriolis, magnus, or cuas_lead."),
+    mode: str = typer.Option("eotvos", "--mode", "-m", help="Explainer mode: eotvos, coriolis, magnus, cuas_lead, transonic_shock, or mach_stem."),
     aspect: str = typer.Option("16:9", "--aspect", help="Storyboard aspect ratio: 16:9 or 9:16."),
     latitude: float = typer.Option(45.0, "--latitude", help="Launch latitude (deg) for Eotvos/Coriolis/Magnus."),
     exaggeration: float = typer.Option(12.0, "--exaggeration", help="Visual delta exaggeration multiplier."),

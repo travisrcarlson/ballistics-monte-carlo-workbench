@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.3.0",
+    version="2.4.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.3.0"
+    version: str = "2.4.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.3.0",
+        version="2.4.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -1810,3 +1810,55 @@ def get_cuas_paper_presets() -> dict[str, Any]:
         "sensor_presets": get_paper_grounded_sensor_presets(),
         "twin_prior_presets": get_literature_twin_prior_presets(),
     })
+
+
+@app.get("/cuas/micro-doppler", tags=["C-UAS", "Radar"], dependencies=[Depends(_verify_api_auth)])
+def get_cuas_micro_doppler(
+    n_blades: int = Query(3, ge=1, le=8),
+    rotor_radius_m: float = Query(0.12, ge=0.02, le=1.5),
+    rpm: float = Query(12000.0, ge=0.0, le=50000.0),
+    radar_freq_ghz: float = Query(15.0, ge=0.3, le=100.0),
+    aspect_deg: float = Query(0.0, ge=0.0, le=90.0),
+    n_rotors: int = Query(4, ge=1, le=12),
+) -> dict[str, Any]:
+    """Compute UAV rotor blade-pass micro-Doppler bandwidth and coherent radar range multiplier."""
+    from ammo_mc.small_arms import compute_rotor_micro_doppler_signature
+
+    return _to_json_safe(
+        compute_rotor_micro_doppler_signature(
+            n_blades=n_blades,
+            rotor_radius_m=rotor_radius_m,
+            rpm=rpm,
+            radar_freq_ghz=radar_freq_ghz,
+            aspect_deg=aspect_deg,
+            n_rotors=n_rotors,
+        )
+    )
+
+
+class UrbanCanyonRequest(BaseModel):
+    n_barrels: int = Field(default=6, ge=1, le=24)
+    barrels_per_burst: int = Field(default=2, ge=1, le=24)
+    ammunition_preset: str = Field(default="12G_NO4_BUCK_C_UAS")
+    firing_elevation_deg: float = Field(default=35.0, ge=0.0, le=85.0)
+    corridor_width_m: float = Field(default=18.0, ge=4.0, le=120.0)
+    seed: int = Field(default=42)
+
+
+@app.post("/cuas/urban-canyon", tags=["C-UAS", "Safety"], dependencies=[Depends(_verify_api_auth)])
+def post_cuas_urban_canyon(req: UrbanCanyonRequest) -> dict[str, Any]:
+    """Evaluate C-UAS acoustic facade reflection gain (+3..6 dB) and building backstop pellet arrest."""
+    from ammo_mc.cuas_safety_envelope import evaluate_cuas_collateral_safety_envelope
+
+    return _to_json_safe(
+        evaluate_cuas_collateral_safety_envelope(
+            n_barrels=req.n_barrels,
+            barrels_per_burst=req.barrels_per_burst,
+            ammunition_preset=req.ammunition_preset,
+            firing_elevation_deg=req.firing_elevation_deg,
+            environment_type="urban_canyon",
+            corridor_width_m=req.corridor_width_m,
+            n_sample_pellets=120,
+            seed=req.seed,
+        )
+    )

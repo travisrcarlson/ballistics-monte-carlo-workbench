@@ -81,7 +81,7 @@ def test_executive_pdf_and_pptx_generation_and_api() -> None:
         logistics_result=lg,
     )
     prs = Presentation(io.BytesIO(pptx_bytes))
-    assert len(prs.slides) == 6
+    assert len(prs.slides) == 7
 
     client = TestClient(app)
     api_pdf = client.post("/cuas/briefing/pdf", json={"ab_result": ab, "site_result": sd})

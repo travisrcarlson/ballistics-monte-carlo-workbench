@@ -21,7 +21,15 @@ _MODE_LABELS: dict[str, str] = {
     "coriolis": "🧭 Coriolis Effect (North vs. South Hemisphere)",
     "magnus": "🌀 Magnus & Gyroscopic Spin Drift (STANAG 4355)",
     "cuas_lead": "🛸 C-UAS Shot-Cloud, Lead Triangle & Oblique Ricochet",
+    "transonic_shock": "🌊 Transonic Bow-Shock & Drag Wall (Singh 2020)",
+    "mach_stem": "💥 Airburst Mach-Stem & Triple-Point Formation",
 }
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_explainer_run(mode: str, kwargs_items: tuple[tuple[str, object], ...]) -> dict[str, object]:
+    """Cache deterministic explainer solver outputs across UI redraws."""
+    return run_physics_explainer(mode, **dict(kwargs_items))
 
 
 def tab_explainer() -> None:
@@ -68,6 +76,14 @@ def tab_explainer() -> None:
                 kwargs["az_deg"] = st.slider("Fire Azimuth (deg)", 0.0, 355.0, 0.0, 15.0, key="explainer_az")
             elif mode == "magnus":
                 kwargs["twist_direction"] = st.radio("Rifling Twist Direction", ["RH", "LH"], horizontal=True, key="explainer_twist")
+        elif mode == "transonic_shock":
+            re_val = st.slider("Reynolds Number (Re)", 100, 100_000, 10_000, 500, key="explainer_shock_re")
+            mach_max = st.slider("Peak Mach Number", 1.2, 4.0, 2.6, 0.1, key="explainer_shock_mmax")
+            kwargs.update(re=float(re_val), mach_max=float(mach_max))
+        elif mode == "mach_stem":
+            w_tnt = st.slider("Charge Mass (kg TNT)", 1.0, 200.0, 25.0, 1.0, key="explainer_mach_w")
+            hob_m = st.slider("Height of Burst (m)", 2.0, 25.0, 8.0, 0.5, key="explainer_mach_hob")
+            kwargs.update(w_tnt_kg=float(w_tnt), hob_m=float(hob_m))
         else:
             ammo_preset = st.selectbox(
                 "Shotgun Payload",
@@ -88,7 +104,7 @@ def tab_explainer() -> None:
                 drag_law=drag_law,
             )
 
-    res = run_physics_explainer(mode, **kwargs)
+    res = _cached_explainer_run(mode, tuple(sorted(kwargs.items())))
     figs = build_explainer_plotly_figures(res)
 
     st.header(f"🎬 {res['title']}")

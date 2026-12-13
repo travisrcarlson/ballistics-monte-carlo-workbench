@@ -23,6 +23,7 @@ from ammo_mc.small_arms import (
     build_custom_shell_spec,
     compute_balanced_pair_fire_times,
     compute_drone_projected_geometry,
+    compute_rotor_micro_doppler_signature,
     configure_array_pointing_vectors,
     evaluate_drone_impact,
     generate_multishotgun_array_layout,
@@ -292,6 +293,7 @@ def simulate_cuas_kill_chain_mc(
     n_trials: int = 120,
     seed: int = 42,
     paper_sensor_preset: str | None = None,
+    use_micro_doppler_gain: bool = False,
 ) -> dict[str, Any]:
     """Simulate full C-UAS kill chain from multi-sensor detection through classification, slew, and terminal salvos."""
     rng = np.random.default_rng(seed)
@@ -317,13 +319,28 @@ def simulate_cuas_kill_chain_mc(
     if not active_keys:
         active_keys = ["micro_doppler_radar"]
 
+    micro_doppler_sig: dict[str, float] | None = None
+    if use_micro_doppler_gain:
+        aspect_deg = 0.0 if "head" in str(aspect_mode).lower() else 45.0
+        micro_doppler_sig = compute_rotor_micro_doppler_signature(
+            n_blades=int(drone_spec.get("n_blades", 2)),
+            rotor_radius_m=float(drone_spec.get("rotor_radius_m", 0.12)),
+            rpm=float(drone_spec.get("rpm", 12000.0)),
+            radar_freq_ghz=15.0,
+            aspect_deg=aspect_deg,
+            n_rotors=int(drone_spec.get("n_rotors", 4)),
+        )
+
     nom_ranges: dict[str, float] = {}
     for k, spec in KILL_CHAIN_SENSOR_CATALOG.items():
         if k in active_keys:
             eff_spec = {**spec, **overrides.get(k, {})}
-            nom_ranges[k] = _compute_sensor_nominal_range(
+            rng_val = _compute_sensor_nominal_range(
                 k, eff_spec, pres_area_cm2, weather, ambient_wind_mps, fiber_optic_autonomous
             )
+            if k == "micro_doppler_radar" and micro_doppler_sig is not None:
+                rng_val *= float(micro_doppler_sig["radar_range_multiplier"])
+            nom_ranges[k] = rng_val
         else:
             nom_ranges[k] = 0.0
 
@@ -553,6 +570,7 @@ def simulate_cuas_kill_chain_mc(
         "speed_sweep": speed_sweep,
         "trial_cum_pks": [round(float(x), 4) for x in cum_pks],
         "trial_killed": trial_killed_flags,
+        "micro_doppler_signature": micro_doppler_sig,
     }
 
 

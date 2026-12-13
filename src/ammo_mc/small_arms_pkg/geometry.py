@@ -482,6 +482,40 @@ def compute_rotor_blade_strike_probability(
     return float(max(0.02, min(1.0, p_static + p_swept)))
 
 
+def compute_rotor_micro_doppler_signature(
+    n_blades: int = 3,
+    rotor_radius_m: float = 0.12,
+    rpm: float = 12000.0,
+    radar_freq_ghz: float = 15.0,
+    aspect_deg: float = 0.0,
+    n_rotors: int = 4,
+) -> dict[str, float]:
+    """Compute UAV rotor blade-pass frequency, micro-Doppler flash bandwidth, and SNR range multiplier."""
+    n_b = max(1, int(n_blades))
+    r_rot = max(0.02, float(rotor_radius_m))
+    rpm_val = max(0.0, float(rpm))
+    freq_hz = max(1e8, float(radar_freq_ghz) * 1e9)
+    rotors = max(1, int(n_rotors))
+
+    omega = (rpm_val * 2.0 * math.pi) / 60.0
+    v_tip_mps = omega * r_rot
+    bpf_hz = (n_b * rpm_val) / 60.0
+    lam_m = 299_792_458.0 / freq_hz
+    cos_asp = max(abs(math.cos(math.radians(float(aspect_deg)))), 0.15)
+    max_doppler_hz = (2.0 * v_tip_mps / lam_m) * cos_asp
+    bandwidth_hz = 2.0 * max_doppler_hz
+    snr_gain_db = min(9.0, max(0.0, 2.2 * math.log10(max(1.0, rotors * n_b * (v_tip_mps / 25.0)))))
+    radar_range_multiplier = 10.0 ** (snr_gain_db / 40.0)
+    return {
+        "blade_tip_speed_mps": round(v_tip_mps, 2),
+        "blade_pass_freq_hz": round(bpf_hz, 2),
+        "max_doppler_shift_hz": round(max_doppler_hz, 1),
+        "micro_doppler_bandwidth_hz": round(bandwidth_hz, 1),
+        "coherent_snr_gain_db": round(snr_gain_db, 2),
+        "radar_range_multiplier": round(radar_range_multiplier, 4),
+    }
+
+
 def compute_component_v50_perforation(
     component: str,
     pellet_velocity_mps: float,

@@ -35,6 +35,75 @@ def _acoustic_radius_for_db(
     return 0.5 * (lo + hi)
 
 
+def evaluate_urban_canyon_facades(
+    firing_azimuth_deg: float,
+    firing_elevation_deg: float,
+    muzzle_peak_1m_db: float,
+    fallout_x_m: np.ndarray,
+    fallout_y_m: np.ndarray,
+    urban_buildings: list[dict[str, float]] | None = None,
+    corridor_width_m: float = 18.0,
+) -> dict[str, Any]:
+    """Model street-canyon acoustic facade reflection (+3..6 dB) and building backstop pellet arrest."""
+    cw = max(4.0, float(corridor_width_m))
+    facade_reflection_gain_db = round(min(6.0, 3.0 + 3.0 * math.exp(-cw / 18.0)), 2)
+
+    if urban_buildings is None:
+        half_w = 0.5 * cw
+        buildings = [
+            {"name": "Facade North", "x_min": -20.0, "x_max": 260.0, "y_min": half_w, "y_max": half_w + 14.0, "height_m": 20.0},
+            {"name": "Facade South", "x_min": -20.0, "x_max": 260.0, "y_min": -(half_w + 14.0), "y_max": -half_w, "height_m": 20.0},
+            {"name": "Downrange Block", "x_min": 120.0, "x_max": 150.0, "y_min": -25.0, "y_max": 25.0, "height_m": 22.0},
+        ]
+    else:
+        buildings = [dict(b) for b in urban_buildings]
+
+    xs = np.asarray(fallout_x_m, dtype=np.float64)
+    ys = np.asarray(fallout_y_m, dtype=np.float64)
+    el_rad = math.radians(max(1.0, min(85.0, float(firing_elevation_deg))))
+    arrested_flags = np.zeros(xs.size, dtype=bool)
+    max_open_r = 0.0
+
+    for i in range(xs.size):
+        xi, yi = float(xs[i]), float(ys[i])
+        r_imp = math.hypot(xi, yi)
+        blocked = False
+        for b in buildings:
+            bx0, bx1 = float(b["x_min"]), float(b["x_max"])
+            by0, by1 = float(b["y_min"]), float(b["y_max"])
+            bh = max(0.0, float(b.get("height_m", 15.0)))
+            # Sample 12 points along horizontal pellet ground track from origin to (xi, yi)
+            for frac in np.linspace(0.25, 1.0, 12):
+                px = xi * float(frac)
+                py = yi * float(frac)
+                if bx0 <= px <= bx1 and by0 <= py <= by1:
+                    r_hit = r_imp * float(frac)
+                    # Estimate descending altitude fraction toward ground
+                    est_alt = max(0.0, r_hit * math.tan(el_rad) * (1.0 - float(frac)))
+                    if bh >= est_alt:
+                        blocked = True
+                        break
+            if blocked:
+                break
+        arrested_flags[i] = blocked
+        if not blocked:
+            max_open_r = max(max_open_r, r_imp)
+
+    n_tot = max(1, int(xs.size))
+    n_arr = int(np.sum(arrested_flags))
+    return {
+        "corridor_width_m": cw,
+        "facade_reflection_gain_db": facade_reflection_gain_db,
+        "effective_canyon_1m_db": round(float(muzzle_peak_1m_db) + facade_reflection_gain_db, 1),
+        "building_count": len(buildings),
+        "buildings": buildings,
+        "arrested_pellets": n_arr,
+        "arrested_pct": round(100.0 * n_arr / n_tot, 1),
+        "open_street_fallout_pellets": n_tot - n_arr,
+        "effective_corridor_max_range_m": round(max_open_r, 1),
+    }
+
+
 def evaluate_cuas_collateral_safety_envelope(
     n_barrels: int = 6,
     barrels_per_burst: int = 2,
@@ -58,6 +127,8 @@ def evaluate_cuas_collateral_safety_envelope(
     intercept_range_m: float = 40.0,
     drone_speed_mps: float = 25.0,
     warhead_blast_radius_m: float = 8.0,
+    urban_buildings: list[dict[str, float]] | None = None,
+    corridor_width_m: float = 18.0,
 ) -> dict[str, Any]:
     """Compute directional 12-ga muzzle-blast dB contours, friendly danger cone, & falling-pellet KE tiers."""
     cp = dict(calibration_profile or {})
@@ -77,6 +148,7 @@ def evaluate_cuas_collateral_safety_envelope(
     l0_1m = 168.5 + 0.35 * (24.0 - b_len) + 9.0 * math.log10(max(bpb, 1)) + 15.0 * math.log10(max(mv_scale, 0.8))
     if str(environment_type) == "urban_canyon":
         air_atten = 0.010  # Reverberant hard facades slow attenuation
+        l0_1m += min(6.0, 3.0 + 3.0 * math.exp(-max(float(corridor_width_m), 4.0) / 18.0))
     else:
         air_atten = 0.016
 
@@ -322,6 +394,19 @@ def evaluate_cuas_collateral_safety_envelope(
             ),
         },
         "doctrine_reference_overlays": doctrine_reference_overlays,
+        "urban_canyon_analysis": (
+            evaluate_urban_canyon_facades(
+                firing_azimuth_deg=firing_azimuth_deg,
+                firing_elevation_deg=firing_elevation_deg,
+                muzzle_peak_1m_db=l0_1m,
+                fallout_x_m=x_arr,
+                fallout_y_m=y_arr,
+                urban_buildings=urban_buildings,
+                corridor_width_m=corridor_width_m,
+            )
+            if (str(environment_type) == "urban_canyon" or urban_buildings is not None)
+            else None
+        ),
         "scope_notice": (
             "Engineering analysis aid only; does not replace official Range Safety Officer approvals "
             "or governing standards (AR 385-63, UK JSP 403, RCC 321-23)."

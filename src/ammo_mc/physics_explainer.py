@@ -23,10 +23,13 @@ import numpy as np
 from PIL import Image
 import plotly.graph_objects as go
 
+from ammo_mc.aero_sphere import sphere_drag_singh_2020_array
 from ammo_mc.cuas_ballistics_v2 import (
     integrate_pellet_trajectory_rk4,
+    sphere_drag_loth_2008_array,
     wen_2000_frp_ballistic_limit,
 )
+from ammo_mc.terminal_blast import evaluate_airburst_mach_stem_blast
 from ammo_mc.environment import AtmosphereEnvironment
 from ammo_mc.exterior import (
     BatchTrajectoryConfig,
@@ -36,7 +39,7 @@ from ammo_mc.exterior import (
 from ammo_mc.presets import get_preset
 from ammo_mc.small_arms import get_choke_definitions, get_shotgun_presets
 
-EXPLAINER_MODES: tuple[str, ...] = ("eotvos", "coriolis", "magnus", "cuas_lead")
+EXPLAINER_MODES: tuple[str, ...] = ("eotvos", "coriolis", "magnus", "cuas_lead", "transonic_shock", "mach_stem")
 _BG_DARK = "#0B0F17"
 _PANEL_DARK = "#111827"
 _GRID_GRAY = "#334155"
@@ -500,8 +503,148 @@ def run_cuas_lead_shotcloud_explainer(
     }
 
 
+def run_transonic_shock_explainer(
+    re: float = 10_000.0,
+    mach_max: float = 2.6,
+    pellet_diam_mm: float = 3.5,
+    v0_mps: float = 820.0,
+) -> dict[str, Any]:
+    """Explain transonic bow-shock wave-drag wall using Singh et al. (2020) & Loth (2008)."""
+    re_val = max(50.0, float(re))
+    m_top = max(1.2, min(4.5, float(mach_max)))
+    mach_arr = np.linspace(0.30, m_top, 60)
+    re_arr = np.full_like(mach_arr, re_val)
+
+    cd_singh = sphere_drag_singh_2020_array(re_arr, mach_arr)
+    cd_loth = sphere_drag_loth_2008_array(mach_arr, re_arr)
+    cd_base = np.full_like(mach_arr, float(cd_singh[1]))
+
+    tau = np.linspace(0.0, 1.0, len(mach_arr))
+    mu_deg = math.degrees(math.asin(1.0 / max(m_top, 1.01)))
+    cd_sub = float(cd_singh[2])
+    cd_peak = float(np.max(cd_singh))
+    jump_pct = 100.0 * (cd_peak - cd_sub) / max(cd_sub, 1e-6)
+
+    def _curve(vals: np.ndarray) -> dict[str, list[float]]:
+        return {
+            "tau": [round(float(u), 4) for u in tau],
+            "t_s": [round(float(m), 3) for m in mach_arr],
+            "x_m": [round(float(m), 3) for m in mach_arr],
+            "y_m": [0.0 for _ in mach_arr],
+            "z_m": [round(float(v), 4) for v in vals],
+            "v_mps": [round(float(m * 340.3), 1) for m in mach_arr],
+        }
+
+    return {
+        "mode": "transonic_shock",
+        "title": "TRANSONIC BOW-SHOCK & THE WAVE-DRAG WALL (SINGH 2020)",
+        "subtitle": f"Re={int(re_val):,} | Mach 0.30..{m_top:.1f} | Diam={pellet_diam_mm:.1f} mm @ v0={v0_mps:.0f} m/s",
+        "visual_exaggeration": 1.0,
+        "parameters": {"re": re_val, "mach_max": m_top, "pellet_diam_mm": float(pellet_diam_mm), "v0_mps": float(v0_mps)},
+        "metrics": {
+            "cd_subsonic_m04": round(cd_sub, 4),
+            "cd_peak_supersonic": round(cd_peak, 4),
+            "transonic_drag_jump_pct": round(jump_pct, 1),
+            "mach_cone_deg_at_max": round(mu_deg, 2),
+            "singh_global_l2_error": 7.6,
+            "loth_global_l2_error": 12.1,
+        },
+        "trajectories": [
+            {"id": "subsonic_flat", "label": "Constant Subsonic Baseline (No Shock)", "style": "baseline", "points": _curve(cd_base)},
+            {"id": "singh_2020", "label": "Singh et al. (2020) Bow-Shock Cd(M, Re)", "style": "crimson", "points": _curve(cd_singh)},
+            {"id": "loth_2008", "label": "Loth (2008) Compressible Cd(M, Re)", "style": "blue", "points": _curve(cd_loth)},
+        ],
+        "diagram": {
+            "kind": "transonic_shock",
+            "mach_max": round(m_top, 2),
+            "mach_cone_deg": round(mu_deg, 2),
+            "drag_jump_pct": round(jump_pct, 1),
+        },
+        "captions": [
+            {"tau_start": 0.00, "tau_end": 0.25, "text": "TRANSONIC WAVE-DRAG WALL"},
+            {"tau_start": 0.25, "tau_end": 0.55, "text": "AIR CANNOT CLEAR AHEAD NEAR MACH 1.0"},
+            {"tau_start": 0.55, "tau_end": 0.80, "text": f"BOW SHOCK MULTIPLIES DRAG BY +{jump_pct:.0f}%"},
+            {"tau_start": 0.80, "tau_end": 1.00, "text": f"MACH CONE ANGLE {mu_deg:.1f} DEG (SINGH L2=7.6)"},
+        ],
+    }
+
+
+def run_mach_stem_explainer(
+    w_tnt_kg: float = 25.0,
+    hob_m: float = 8.0,
+    max_range_m: float = 65.0,
+    target_height_m: float = 1.5,
+) -> dict[str, Any]:
+    """Explain airburst shock coalescence and Mach-stem pressure amplification."""
+    w_eff = max(0.5, float(w_tnt_kg))
+    h_eff = max(1.0, float(hob_m))
+    r_top = max(20.0, float(max_range_m))
+    r_grid = np.linspace(2.0, r_top, 60)
+
+    ps_free: list[float] = []
+    ps_mach: list[float] = []
+    h_tp_list: list[float] = []
+    onset_r = float(r_top)
+
+    for r_val in r_grid:
+        ev = evaluate_airburst_mach_stem_blast(float(r_val), h_eff, w_eff, target_height_m=float(target_height_m))
+        ps_free.append(float(ev["ps_free_air_kPa"]))
+        ps_mach.append(float(ev["ps_mach_stem_kPa"]))
+        h_tp_list.append(min(float(ev["triple_point_height_m"]), h_eff * 1.4))
+        if bool(ev["in_mach_stem"]) and onset_r >= r_top and float(r_val) > 2.0:
+            onset_r = float(r_val)
+
+    tau = np.linspace(0.0, 1.0, len(r_grid))
+    ratios = [pm / max(pf, 1e-6) for pm, pf in zip(ps_mach, ps_free)]
+    peak_amp = max(ratios)
+    ev_25 = evaluate_airburst_mach_stem_blast(min(25.0, r_top), h_eff, w_eff, target_height_m=float(target_height_m))
+
+    def _blast_curve(z_vals: list[float]) -> dict[str, list[float]]:
+        return {
+            "tau": [round(float(u), 4) for u in tau],
+            "t_s": [round(float(u * 0.15), 4) for u in tau],
+            "x_m": [round(float(r), 2) for r in r_grid],
+            "y_m": [0.0 for _ in r_grid],
+            "z_m": [round(float(v), 3) for v in z_vals],
+            "v_mps": [340.3 for _ in r_grid],
+        }
+
+    return {
+        "mode": "mach_stem",
+        "title": "AIRBURST MACH-STEM & TRIPLE-POINT SHOCK COALESCENCE",
+        "subtitle": f"W={w_eff:.1f} kg TNT | HOB={h_eff:.1f} m | Target Height={target_height_m:.1f} m | Range 2..{r_top:.0f} m",
+        "visual_exaggeration": 1.0,
+        "parameters": {"w_tnt_kg": w_eff, "hob_m": h_eff, "max_range_m": r_top, "target_height_m": float(target_height_m)},
+        "metrics": {
+            "mach_stem_onset_range_m": round(onset_r, 1),
+            "peak_amplification_ratio": round(peak_amp, 2),
+            "ps_at_25m_free_kpa": round(float(ev_25["ps_free_air_kPa"]), 2),
+            "ps_at_25m_mach_kpa": round(float(ev_25["ps_mach_stem_kPa"]), 2),
+            "triple_point_at_max_m": round(h_tp_list[-1], 2),
+        },
+        "trajectories": [
+            {"id": "free_air", "label": "Free-Air Spherical Incident Ps (kPa)", "style": "baseline", "points": _blast_curve(ps_free)},
+            {"id": "mach_stem", "label": "Ground Mach-Stem Coalesced Ps (kPa)", "style": "crimson", "points": _blast_curve(ps_mach)},
+            {"id": "triple_point", "label": "Triple-Point Height Track (x10 scale m)", "style": "amber", "points": _blast_curve([h * 10.0 for h in h_tp_list])},
+        ],
+        "diagram": {
+            "kind": "mach_stem",
+            "hob_m": h_eff,
+            "onset_r_m": round(onset_r, 1),
+            "triple_point_max_m": round(h_tp_list[-1], 2),
+            "peak_amp": round(peak_amp, 2),
+        },
+        "captions": [
+            {"tau_start": 0.00, "tau_end": 0.25, "text": "AIRBURST INCIDENT + REFLECTED SHOCK"},
+            {"tau_start": 0.25, "tau_end": 0.55, "text": f"MACH STEM FORMS AT {onset_r:.1f} M GROUND RANGE"},
+            {"tau_start": 0.55, "tau_end": 0.80, "text": "TRIPLE POINT RISES BEHIND MERGED SHOCK FRONT"},
+            {"tau_start": 0.80, "tau_end": 1.00, "text": f"PEAK MACH-STEM AMPLIFICATION: {peak_amp:.2f}X"},
+        ],
+    }
+
+
 def run_physics_explainer(mode: str = "eotvos", **kwargs: Any) -> dict[str, Any]:
-    """Dispatch to one of the four solver-grounded visual explainers."""
+    """Dispatch to one of the six solver-grounded visual explainers."""
     m = str(mode).strip().lower()
     if m == "eotvos":
         return run_eotvos_duel_explainer(**kwargs)
@@ -511,6 +654,10 @@ def run_physics_explainer(mode: str = "eotvos", **kwargs: Any) -> dict[str, Any]
         return run_magnus_spin_drift_explainer(**kwargs)
     if m in ("cuas_lead", "cuas"):
         return run_cuas_lead_shotcloud_explainer(**kwargs)
+    if m in ("transonic_shock", "shock"):
+        return run_transonic_shock_explainer(**kwargs)
+    if m in ("mach_stem", "airburst"):
+        return run_mach_stem_explainer(**kwargs)
     raise ValueError(f"Unknown explainer mode '{mode}'. Valid modes: {EXPLAINER_MODES}")
 
 
@@ -670,6 +817,42 @@ def build_explainer_plotly_figures(result: dict[str, Any]) -> dict[str, go.Figur
             height=380,
             margin=dict(l=10, r=10, t=42, b=10),
         )
+    elif mode == "transonic_shock":
+        m_val = max(1.05, float(diag.get("mach_max", 2.4)))
+        mu_rad = math.asin(1.0 / m_val)
+        ray_x = np.linspace(0.0, 1.4, 30)
+        fig2d.add_trace(go.Scatter(x=[0.0], y=[0.0], mode="markers", marker=dict(size=12, color="#F8FAFC"), name="Sphere Nose"))
+        fig2d.add_trace(go.Scatter(x=ray_x, y=ray_x * math.tan(mu_rad), mode="lines", line=dict(color=_CRIMSON, width=3), name=f"Mach Cone (+{diag.get('mach_cone_deg', 25):.1f} deg)"))
+        fig2d.add_trace(go.Scatter(x=ray_x, y=-ray_x * math.tan(mu_rad), mode="lines", line=dict(color=_CRIMSON, width=3), showlegend=False))
+        fig2d.add_annotation(x=0.75, y=0.0, ax=0.1, ay=0.0, xref="x", yref="y", axref="x", ayref="y", arrowcolor=_BLUE_ACCENT, text=f"M = {m_val:.1f} (+{diag.get('drag_jump_pct', 0):.0f}% Cd)", font=dict(color=_BLUE_ACCENT, size=11))
+        fig2d.update_layout(
+            title="2D Shock Geometry: Mach Cone mu = arcsin(1/M)",
+            xaxis=dict(visible=False, range=[-0.2, 1.5]),
+            yaxis=dict(visible=False, range=[-1.0, 1.0], scaleanchor="x"),
+            paper_bgcolor=_PANEL_DARK,
+            plot_bgcolor=_BG_DARK,
+            font=dict(color="#F8FAFC"),
+            height=380,
+            margin=dict(l=10, r=10, t=42, b=10),
+        )
+    elif mode == "mach_stem":
+        hob = float(diag.get("hob_m", 8.0))
+        r_on = float(diag.get("onset_r_m", 10.0))
+        h_tp = float(diag.get("triple_point_max_m", 4.0))
+        fig2d.add_trace(go.Scatter(x=[0.0], y=[hob], mode="markers", marker=dict(size=12, color=_CRIMSON), name="Airburst (HOB)"))
+        fig2d.add_trace(go.Scatter(x=[0.0, r_on], y=[hob, 0.0], mode="lines", line=dict(color=_BASE_GRAY, width=2, dash="dot"), name="Incident Wave"))
+        fig2d.add_trace(go.Scatter(x=[r_on, r_on * 2.4], y=[0.0, h_tp], mode="lines+markers", line=dict(color=_AMBER, width=3), name="Triple Point Path"))
+        fig2d.add_trace(go.Scatter(x=[r_on * 2.4, r_on * 2.4], y=[0.0, h_tp], mode="lines", line=dict(color=_CRIMSON, width=4.5), name=f"Mach Stem ({diag.get('peak_amp', 1.8):.2f}x Ps)"))
+        fig2d.update_layout(
+            title="2D Shock Geometry: Ground Mach-Stem Coalescence",
+            xaxis=dict(title="Ground Range (m)", gridcolor=_GRID_GRAY),
+            yaxis=dict(title="Height Above Ground (m)", gridcolor=_GRID_GRAY),
+            paper_bgcolor=_PANEL_DARK,
+            plot_bgcolor=_BG_DARK,
+            font=dict(color="#F8FAFC"),
+            height=380,
+            margin=dict(l=40, r=15, t=42, b=35),
+        )
     else:
         r_m = float(diag["range_m"])
         miss_m = float(diag["zero_lead_miss_m"])
@@ -748,6 +931,7 @@ def export_explainer_html(result: dict[str, Any], aspect: str = "16:9") -> str:
   <div class="hud">
     <button id="playBtn">Pause</button>
     <button id="restartBtn">Restart</button>
+    <button id="recBtn" title="Record one 5.5s cycle locally via MediaRecorder">Record .webm</button>
     <span style="color:#ef4444;font-size:0.85rem;">&#9670;</span>
     <div class="track"><input id="scrubber" type="range" min="0" max="1000" value="0" /></div>
     <span style="color:#94a3b8;font-size:0.85rem;">&#9671;</span>
@@ -762,6 +946,7 @@ const ctx = canvas.getContext('2d');
 const scrubber = document.getElementById('scrubber');
 const playBtn = document.getElementById('playBtn');
 const restartBtn = document.getElementById('restartBtn');
+const recBtn = document.getElementById('recBtn');
 const tauLbl = document.getElementById('tauLbl');
 
 let tau = 0.0, playing = true, lastTs = null;
@@ -876,6 +1061,40 @@ function step(ts) {{
 
 playBtn.onclick = () => {{ playing = !playing; playBtn.textContent = playing ? 'Pause' : 'Play'; }};
 restartBtn.onclick = () => {{ tau = 0.0; playing = true; playBtn.textContent = 'Pause'; }};
+recBtn.onclick = () => {{
+  if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {{
+    recBtn.textContent = 'WebM Unsupported';
+    return;
+  }}
+  try {{
+    const stream = canvas.captureStream(30);
+    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+    const recorder = new MediaRecorder(stream, {{ mimeType: mime }});
+    const chunks = [];
+    recorder.ondataavailable = (ev) => {{ if (ev.data && ev.data.size > 0) chunks.push(ev.data); }};
+    recorder.onstop = () => {{
+      const blob = new Blob(chunks, {{ type: 'video/webm' }});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ammo_mc_' + DATA.mode + '.webm';
+      a.click();
+      URL.revokeObjectURL(url);
+      recBtn.textContent = 'Record .webm';
+      recBtn.disabled = false;
+    }};
+    tau = 0.0;
+    playing = true;
+    playBtn.textContent = 'Pause';
+    recBtn.disabled = true;
+    recBtn.textContent = 'Recording 5.5s...';
+    recorder.start();
+    setTimeout(() => recorder.stop(), 5500);
+  }} catch (err) {{
+    recBtn.textContent = 'Record Failed';
+    recBtn.disabled = false;
+  }}
+}};
 scrubber.oninput = (e) => {{ playing = false; playBtn.textContent = 'Play'; tau = Number(e.target.value) / 1000.0; }};
 requestAnimationFrame(step);
 </script>
@@ -888,11 +1107,12 @@ def export_explainer_gif(
     aspect: str = "16:9",
     n_frames: int = 24,
     fps: int = 10,
+    dpi: int = 90,
 ) -> bytes:
     """Render an animated Monochrome + Crimson-Red GIF storyboard directly from solver paths."""
     asp = "9:16" if str(aspect).strip() == "9:16" else "16:9"
     figsize = (4.5, 8.0) if asp == "9:16" else (8.0, 4.5)
-    dpi = 100
+    dpi_val = max(60, min(150, int(dpi)))
     frames_count = max(6, int(n_frames))
     duration_ms = max(40, int(round(1000.0 / max(2, int(fps)))))
 
@@ -906,7 +1126,7 @@ def export_explainer_gif(
 
     for f_idx in range(frames_count):
         tau = (f_idx + 1) / frames_count
-        fig = Figure(figsize=figsize, dpi=dpi, facecolor=_BG_DARK)
+        fig = Figure(figsize=figsize, dpi=dpi_val, facecolor=_BG_DARK)
         canvas = FigureCanvasAgg(fig)
         ax = fig.add_axes([0.08, 0.14, 0.86, 0.72], facecolor=_BG_DARK)
         ax.set_xlim(0.0, max(x_max * 1.05, 1.0))

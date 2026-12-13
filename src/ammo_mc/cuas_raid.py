@@ -75,6 +75,9 @@ def simulate_unified_tactical_raid_mc(
     calibration_profile: dict[str, Any] | None = None,
     physics_fidelity: dict[str, Any] | None = None,
     wta_policy: str = "nearest_tti",
+    c2_network_jitter_s: float = 0.0,
+    track_fusion_range_gain: float = 1.0,
+    friendly_sector_lockout_deg: float = 0.0,
 ) -> dict[str, Any]:
     """Run Monte Carlo time-stepped cooperative multi-turret 3D C-UAS raid defense."""
     cp = dict(calibration_profile or {})
@@ -120,12 +123,13 @@ def simulate_unified_tactical_raid_mc(
     if not active_sensors:
         active_sensors = ["micro_doppler_radar"]
 
+    fusion_gain = max(1.0, float(track_fusion_range_gain))
     nom_det_rf = {
-        s: _compute_sensor_nominal_range(s, KILL_CHAIN_SENSOR_CATALOG[s], pres_area_cm2, weather_condition, ambient_wind_mps, False)
+        s: _compute_sensor_nominal_range(s, KILL_CHAIN_SENSOR_CATALOG[s], pres_area_cm2, weather_condition, ambient_wind_mps, False) * fusion_gain
         for s in active_sensors
     }
     nom_det_fo = {
-        s: _compute_sensor_nominal_range(s, KILL_CHAIN_SENSOR_CATALOG[s], pres_area_cm2, weather_condition, ambient_wind_mps, True)
+        s: _compute_sensor_nominal_range(s, KILL_CHAIN_SENSOR_CATALOG[s], pres_area_cm2, weather_condition, ambient_wind_mps, True) * fusion_gain
         for s in active_sensors
     }
 
@@ -158,6 +162,7 @@ def simulate_unified_tactical_raid_mc(
     handoffs_list: list[int] = []
     overheat_list: list[int] = []
     outer_kills_list: list[int] = []
+    friendly_lockout_list: list[int] = []
     pkg_geom_cache: dict[str, tuple[dict[str, Any], dict[str, Any], float]] = {}
 
     turret_acc: dict[str, dict[str, float]] = {
@@ -243,7 +248,7 @@ def simulate_unified_tactical_raid_mc(
                             "phase": float(rng.uniform(0.0, 2.0 * math.pi)),
                             "is_fiber_optic": is_fo,
                             "det_range_m": best_det_r,
-                            "c2_delay_s": det_conf_s + float(c2_handoff_s),
+                            "c2_delay_s": det_conf_s + float(c2_handoff_s) + (float(rng.uniform(0.0, float(c2_network_jitter_s))) if c2_network_jitter_s > 0.0 else 0.0),
                             "detected_at_s": None,
                             "track_confirmed": False,
                             "outer_checked": False,
@@ -308,7 +313,7 @@ def simulate_unified_tactical_raid_mc(
                         "phase": float(rng.uniform(0.0, 2.0 * math.pi)),
                         "is_fiber_optic": is_fo,
                         "det_range_m": best_det_r,
-                        "c2_delay_s": det_conf_s + float(c2_handoff_s),
+                        "c2_delay_s": det_conf_s + float(c2_handoff_s) + (float(rng.uniform(0.0, float(c2_network_jitter_s))) if c2_network_jitter_s > 0.0 else 0.0),
                         "detected_at_s": None,
                         "track_confirmed": False,
                         "outer_checked": False,
@@ -359,6 +364,7 @@ def simulate_unified_tactical_raid_mc(
         trial_rounds = 0
         trial_handoffs = 0
         trial_overheats = 0
+        trial_lockouts = 0
         trial_int_ranges: list[float] = []
         is_rep = tr_idx == rep_idx
 
@@ -530,6 +536,22 @@ def simulate_unified_tactical_raid_mc(
                         continue
                     if any(_ray_hits_circle_2d(ts["x_m"], ts["y_m"], dx / hdist, dy / hdist, elevation_sdz_range_m, float(n["x_m"]), float(n["y_m"]), float(n["radius_m"])) for n in nfz_zones):
                         continue
+                    if friendly_sector_lockout_deg > 0.0:
+                        ff_blocked = False
+                        for ots in t_states:
+                            if ots["id"] == ts["id"]:
+                                continue
+                            odx = ots["x_m"] - ts["x_m"]
+                            ody = ots["y_m"] - ts["y_m"]
+                            ohdist = math.hypot(odx, ody)
+                            if 1e-6 < ohdist <= hdist + 5.0:
+                                o_az = math.degrees(math.atan2(ody, odx)) % 360.0
+                                if abs(_angle_diff_deg(ray_az, o_az)) <= float(friendly_sector_lockout_deg):
+                                    ff_blocked = True
+                                    break
+                        if ff_blocked:
+                            trial_lockouts += 1
+                            continue
 
                     r_center = math.hypot(d["x_m"], d["y_m"])
                     dup_penalty = 250.0 if (d["engaged_by"] is not None and d["engaged_by"] != ts["id"]) else 0.0
@@ -725,6 +747,7 @@ def simulate_unified_tactical_raid_mc(
         handoffs_list.append(trial_handoffs)
         overheat_list.append(trial_overheats)
         outer_kills_list.append(trial_outer_kills)
+        friendly_lockout_list.append(trial_lockouts)
         if trial_int_ranges:
             intercept_ranges.extend(trial_int_ranges)
 
@@ -783,6 +806,10 @@ def simulate_unified_tactical_raid_mc(
             "reload_downtime_pct": round(float(np.mean(reload_fracs)), 1),
             "handoff_count_mean": round(float(np.mean(handoffs_list)), 2),
             "overheat_events_mean": round(float(np.mean(overheat_list)), 2),
+            "friendly_fire_lockouts_count": int(sum(friendly_lockout_list)),
+            "c2_network_jitter_s": float(c2_network_jitter_s),
+            "track_fusion_range_gain": float(fusion_gain),
+            "friendly_sector_lockout_deg": float(friendly_sector_lockout_deg),
             "wta_policy": str(wta_policy),
             "n_mc_trials": n_trials,
         },
