@@ -1482,7 +1482,7 @@ def cmd_literature(
 def cmd_literature_audit(
     as_json: bool = typer.Option(False, "--json", help="Output CrossRef/OpenAlex citation audit & flagged formula resolutions as JSON."),
 ) -> None:
-    """Inspect the 101-source CrossRef/OpenAlex citation audit and TB-12/TF-12/TP-01 formula resolutions."""
+    """Inspect the 120-source CrossRef/OpenAlex citation audit and TB-12/TF-12/TP-01 formula resolutions."""
     from ammo_mc.literature import get_citation_audit_summary, get_flagged_formula_resolutions
 
     cit_audit = get_citation_audit_summary()
@@ -1496,6 +1496,45 @@ def cmd_literature_audit(
     )
     for r in flag_res.get("resolutions", []):
         typer.echo(f"  [{r['formula_id']}] {r['resolution_status']} — {r['unit_verification']}")
+
+
+@app.command("equations")
+def cmd_equations(
+    domain: Optional[str] = typer.Option(None, "--domain", "-d", help="Filter by physics module / domain."),
+    query: str = typer.Option("", "--query", "-q", help="Search by formula ID, name, variable, or source."),
+    formula_id: Optional[str] = typer.Option(None, "--formula-id", "-f", help="Evaluate a specific sandbox formula ID (e.g. EA-08)."),
+    eval_json: str = typer.Option("{}", "--eval-json", help="JSON dictionary of parameter overrides for --formula-id."),
+    export_md: Optional[Path] = typer.Option(None, "--export-md", help="Export full LaTeX equations compendium to Markdown."),
+    as_json: bool = typer.Option(False, "--json", help="Output results as JSON."),
+) -> None:
+    """Browse, evaluate, or export the 140 governed scientific equations library."""
+    from ammo_mc.equations_library import evaluate_sandbox_equation, get_equation_catalog
+    from ammo_mc.literature import export_equations_markdown
+
+    if export_md is not None:
+        export_md.parent.mkdir(parents=True, exist_ok=True)
+        export_md.write_text(export_equations_markdown(domain=domain), encoding="utf-8")
+        if not as_json:
+            typer.echo(f"Equations Markdown compendium written to {export_md}")
+
+    if formula_id is not None:
+        params = json.loads(eval_json) if eval_json.strip() else {}
+        res = evaluate_sandbox_equation(formula_id, params=params)
+        if as_json:
+            typer.echo(json.dumps(res, indent=2, default=str))
+        else:
+            typer.echo(f"[{res['formula_id']}] {res['name']} -> {res['output_label']}: {res['primary_value']:.6g} {res['output_unit']}")
+            typer.echo(f"  LaTeX: {res['equation_latex']}")
+        return
+
+    rows = get_equation_catalog(domain=domain, query=query)
+    if as_json:
+        typer.echo(json.dumps({"total": len(rows), "formulas": rows}, indent=2, default=str))
+        return
+    typer.echo(f"Scientific Equations Library: {len(rows)} matching formula(s)")
+    for row in rows[:25]:
+        sb = " [sandbox]" if row.get("is_sandbox_supported") else ""
+        typer.echo(f"  [{row['formula_id']}] ({row['module']}) {row['name']}{sb}")
 
 
 @app.command("explainer")

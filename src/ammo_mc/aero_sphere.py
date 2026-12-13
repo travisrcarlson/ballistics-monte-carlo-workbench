@@ -51,13 +51,7 @@ def sphere_drag_incompressible_morrison(re: float) -> float:
     x5 = r / 5.0
     t2 = (2.6 * x5) / (1.0 + x5 ** 1.52)
     x263 = r / 263000.0
-    # Guard exponent underflow when r is tiny (x263 ** -8 -> overflow)
-    if x263 < 0.05:
-        t3 = 0.0
-    else:
-        num = 0.411 * (x263 ** -7.94)
-        den = 1.0 + (x263 ** -8.00)
-        t3 = num / den
+    t3 = (0.411 * (x263 ** 0.06)) / (1.0 + (x263 ** 8.0))
     x1e6 = r / 1.0e6
     t4 = (0.25 * x1e6) / (1.0 + x1e6)
     return float(t1 + t2 + t3 + t4)
@@ -100,12 +94,7 @@ def sphere_drag_incompressible_morrison_array(re: Iterable[float]) -> np.ndarray
     x5 = r / 5.0
     t2 = (2.6 * x5) / (1.0 + np.power(x5, 1.52))
     x263 = r / 263000.0
-    x263_safe = np.where(x263 < 0.05, 1.0, x263)
-    t3 = np.where(
-        x263 < 0.05,
-        0.0,
-        (0.411 * np.power(x263_safe, -7.94)) / (1.0 + np.power(x263_safe, -8.00)),
-    )
+    t3 = (0.411 * np.power(x263, 0.06)) / (1.0 + np.power(x263, 8.0))
     x1e6 = r / 1.0e6
     t4 = (0.25 * x1e6) / (1.0 + x1e6)
     return t1 + t2 + t3 + t4

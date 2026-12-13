@@ -9,8 +9,16 @@ import streamlit as st
 
 from ammo_mc.data import get_kb
 from ammo_mc.cuas_rigor import get_curated_empirical_priors
+from ammo_mc.equations_library import (
+    EQUATION_SANDBOX_SPECS,
+    evaluate_sandbox_equation,
+    get_equation_catalog,
+    sweep_sandbox_equation,
+)
 from ammo_mc.literature import (
     build_literature_audit_summary,
+    export_equations_csv,
+    export_equations_markdown,
     export_literature_bibtex,
     export_literature_csv,
     get_citation_audit_summary,
@@ -183,6 +191,8 @@ def tab_literature() -> None:
                 for f in dossier["formulas"]:
                     flag_txt = "🚨 FLAG" if f.get("is_flagged") else "✅ STD/VERIFIED"
                     with st.expander(f"[{f['formula_id']}] {f['name']} ({flag_txt})", expanded=False):
+                        if f.get("equation_latex"):
+                            st.latex(f["equation_latex"])
                         st.markdown(f"**Equation:** `{f['equation_math']}`")
                         st.markdown(f"**Code form:** `{f['code_form']}`")
                         st.markdown(f"**Units & Variables:** {f['variables_units']}")
@@ -265,21 +275,124 @@ def tab_literature() -> None:
                     st.code(export_literature_bibtex([r["source_id"]]), language="bibtex")
 
     # ------------------------------------------------------------------
-    # TAB 3: FORMULA & GOVERNANCE REGISTRY
+    # TAB 3: FORMULA, LATEX COMPENDIUM & INTERACTIVE EQUATION SANDBOX
     # ------------------------------------------------------------------
     with tab_formulas:
-        fc1, fc2 = st.columns([1.2, 1.0])
-        f_modules = ["All"] + sorted({str(f["module"]) for f in kb.formulas})
+        fc1, fc2, fc3 = st.columns([1.1, 1.1, 0.9])
+        f_modules = ["All"] + list(dict.fromkeys(str(f["module"]) for f in kb.formulas))
         with fc1:
             sel_f_mod = st.selectbox("Filter by Physics Module", f_modules, key="lit_form_mod")
         with fc2:
+            f_query = st.text_input(
+                "Filter Formulas by ID, Variable, LaTeX, or Source",
+                placeholder="e.g. EA-08, shock, Wen, S105...",
+                key="lit_form_query",
+            )
+        with fc3:
             only_flag = st.checkbox("Show Only FLAGGED Equations (Governance Review)", value=False, key="lit_flag_only")
 
-        f_rows = [
-            f
-            for f in kb.formulas
-            if (sel_f_mod == "All" or f["module"] == sel_f_mod) and (not only_flag or f.get("is_flagged"))
-        ]
+        f_rows = get_equation_catalog(domain=sel_f_mod, query=f_query, flagged_only=only_flag)
+        dl1, dl2 = st.columns(2)
+        with dl1:
+            st.download_button(
+                "📄 Download Scientific Equations Compendium (.md)",
+                data=export_equations_markdown(None if sel_f_mod == "All" else sel_f_mod),
+                file_name="ammo_mc_scientific_equations.md",
+                mime="text/markdown",
+                width="stretch",
+                key="lit_dl_eq_md",
+            )
+        with dl2:
+            st.download_button(
+                "📊 Download Formula Registry (.csv)",
+                data=export_equations_csv(None if sel_f_mod == "All" else sel_f_mod),
+                file_name="ammo_mc_formulas.csv",
+                mime="text/csv",
+                width="stretch",
+                key="lit_dl_eq_csv",
+            )
+
+        with st.container(border=True):
+            st.markdown(f"#### 🧪 Interactive Equation Sandbox & 1D Sensitivity Plotter ({len(EQUATION_SANDBOX_SPECS)} Live Solvers)")
+            sb_ids = list(EQUATION_SANDBOX_SPECS.keys())
+            sb_labels = {
+                fid: f"{fid} — {kb.formulas_by_id[fid]['name']} [{kb.formulas_by_id[fid]['module']}]"
+                for fid in sb_ids
+                if fid in kb.formulas_by_id
+            }
+            sel_sb_id = st.selectbox(
+                "Select Interactive Governing Equation",
+                sb_ids,
+                format_func=lambda fid: sb_labels.get(fid, fid),
+                key="lit_sandbox_formula_id",
+            )
+            sb_spec = EQUATION_SANDBOX_SPECS[sel_sb_id]
+            sb_row = kb.formulas_by_id[sel_sb_id]
+            if sb_row.get("equation_latex"):
+                st.latex(sb_row["equation_latex"])
+            st.caption(f"Sources: `{sb_row.get('source_id', '')}` • Validity: {sb_row.get('validity_assumptions', '')}")
+
+            in_cols = st.columns(3)
+            sb_inputs: dict[str, float] = {}
+            for idx, pmeta in enumerate(sb_spec["params"]):
+                with in_cols[idx % 3]:
+                    pname = pmeta["name"]
+                    is_int = isinstance(pmeta["default"], int)
+                    val = st.number_input(
+                        f"{pmeta['label']} [{pmeta['unit']}]",
+                        min_value=int(pmeta["min"]) if is_int else float(pmeta["min"]),
+                        max_value=int(pmeta["max"]) if is_int else float(pmeta["max"]),
+                        value=int(pmeta["default"]) if is_int else float(pmeta["default"]),
+                        step=int(pmeta["step"]) if is_int else float(pmeta["step"]),
+                        key=f"lit_sb_{sel_sb_id}_{pname}",
+                    )
+                    sb_inputs[pname] = float(val)
+
+            sweep_options = [p["name"] for p in sb_spec["params"]]
+            def_sw_idx = sweep_options.index(sb_spec["sweep_default_param"]) if sb_spec["sweep_default_param"] in sweep_options else 0
+            sw_param = st.selectbox(
+                "1D Sensitivity Sweep Parameter",
+                sweep_options,
+                index=def_sw_idx,
+                key=f"lit_sb_sweep_{sel_sb_id}",
+            )
+
+            eval_out = evaluate_sandbox_equation(sel_sb_id, sb_inputs)
+            sweep_out = sweep_sandbox_equation(sel_sb_id, sweep_param=sw_param, points=36, base_params=sb_inputs)
+
+            res_c1, res_c2 = st.columns([0.9, 1.4])
+            with res_c1:
+                st.metric(
+                    f"{eval_out['output_label']} ({eval_out['output_unit']})",
+                    f"{eval_out['primary_value']:.4g}",
+                )
+                if isinstance(eval_out["result"], dict):
+                    st.json(eval_out["result"], expanded=False)
+            with res_c2:
+                fig_sw = go.Figure(
+                    go.Scatter(
+                        x=sweep_out["x_values"],
+                        y=sweep_out["y_values"],
+                        mode="lines",
+                        line=dict(color="#DC2626", width=2.5),
+                        name=eval_out["output_label"],
+                    )
+                )
+                fig_sw.add_vline(
+                    x=sb_inputs[sw_param],
+                    line_dash="dash",
+                    line_color="#64748B",
+                    annotation_text="Operating pt",
+                )
+                fig_sw.update_layout(
+                    title=f"{sel_sb_id} Sensitivity: {eval_out['output_label']} vs. {sw_param}",
+                    xaxis_title=sweep_out["sweep_label"],
+                    yaxis_title=f"{eval_out['output_label']} ({eval_out['output_unit']})",
+                    height=260,
+                    margin=dict(l=20, r=20, t=40, b=30),
+                )
+                st.plotly_chart(fig_sw, width="stretch")
+
         st.caption(f"Displaying **{len(f_rows)} / {len(kb.formulas)}** governed Knowledge Base formulas.")
         f_df = pd.DataFrame(
             [
@@ -289,13 +402,32 @@ def tab_literature() -> None:
                     "Name": f["name"],
                     "Equation": f["equation_math"],
                     "Sources": f["source_id"],
+                    "Sandbox": "Yes" if f.get("is_sandbox_supported") else "—",
                     "Status": f["verification_status"],
                     "Flagged": bool(f.get("is_flagged")),
                 }
                 for f in f_rows
             ]
         )
-        st.dataframe(f_df, width="stretch", height=420)
+        st.dataframe(f_df, width="stretch", height=360)
+
+        st.markdown("#### 📐 LaTeX Equation Reference Library (Grouped by Physics Domain)")
+        grouped: dict[str, list[dict]] = {}
+        for row in f_rows:
+            grouped.setdefault(str(row["module"]), []).append(row)
+        for mod_name, dom_rows in grouped.items():
+            with st.expander(f"**{mod_name}** ({len(dom_rows)} equations)", expanded=False):
+                for row in dom_rows:
+                    flag_badge = " 🚨 FLAG" if row.get("is_flagged") else ""
+                    st.markdown(f"**`{row['formula_id']}` — {row['name']}{flag_badge}** *(Sources: `{row['source_id']}`)*")
+                    if row.get("equation_latex"):
+                        st.latex(row["equation_latex"])
+                    st.caption(
+                        f"Variables: {row.get('variables_units', '-')} | "
+                        f"Validity: {row.get('validity_assumptions', '-')} | "
+                        f"Code: `{row.get('code_form', '-')}`"
+                    )
+                    st.divider()
 
         flag_res = get_flagged_formula_resolutions()
         resolutions = flag_res.get("resolutions", [])

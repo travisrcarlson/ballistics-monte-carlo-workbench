@@ -385,3 +385,133 @@ def export_literature_csv(source_ids: list[str] | None = None) -> str:
             ]
         )
     return buf.getvalue()
+
+
+def export_equations_markdown(domain: str | None = None) -> str:
+    """Export governed Knowledge Base equations and LaTeX compendium as GitHub-rendered Markdown."""
+    kb = get_kb()
+    summary = build_literature_audit_summary()
+    dom_filter = None if not domain or domain == "All" else domain.strip().lower()
+    rows = [
+        f
+        for f in kb.formulas
+        if dom_filter is None or str(f.get("module", "")).lower() == dom_filter
+    ]
+
+    domains: list[str] = []
+    by_domain: dict[str, list[dict[str, Any]]] = {}
+    for f in rows:
+        mod = str(f.get("module", "General"))
+        if mod not in by_domain:
+            domains.append(mod)
+            by_domain[mod] = []
+        by_domain[mod].append(f)
+
+    def _slug(s: str) -> str:
+        return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
+
+    lines: list[str] = [
+        "# Scientific Equations & Literature Library Compendium (`ammo_mc`)",
+        "",
+        f"> **Registry Scope:** **{len(rows)}** governed equations across **{len(domains)}** engineering domains • "
+        f"**{summary['total_sources']}** primary literature & standards citations (`{summary['doi_sources']}` peer-reviewed DOIs, "
+        f"`{summary['linked_source_coverage_pct']:.0f}%` traceability coverage) • Flagged equations: `{', '.join(summary['flagged_formula_ids'])}`",
+        "",
+        "> **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.",
+        "",
+        "## Table of Contents",
+        "",
+    ]
+    for mod in domains:
+        cnt = len(by_domain[mod])
+        lines.append(f"- [{mod} ({cnt})](#{_slug(mod)})")
+    lines.append("- [Bibliography & Primary Sources Appendix (`S01`–`S120`)](#bibliography--primary-sources-appendix-s01s120)")
+    lines.append("")
+
+    for mod in domains:
+        lines.extend(["---", "", f"## {mod}", ""])
+        for f in by_domain[mod]:
+            fid = str(f["formula_id"])
+            badge = "FLAGGED — Governance Review" if f.get("is_flagged") else str(f.get("verification_status", "STD-FORM"))
+            latex_expr = str(f.get("equation_latex") or f.get("equation_math") or "").strip()
+            lines.extend(
+                [
+                    f"### `{fid}` — {f['name']}",
+                    "",
+                    "$$",
+                    latex_expr,
+                    "$$",
+                    "",
+                    f"- **Variables & Units:** {f.get('variables_units', '-')}",
+                    f"- **Code Form:** `{f.get('code_form', '-')}`",
+                    f"- **Validity & Assumptions:** {f.get('validity_assumptions', '-')}",
+                    f"- **Monte Carlo / Solver Role:** {f.get('mc_role', '-')}",
+                    f"- **Primary Sources:** `{f.get('source_id', '-')}` | **Status:** `{badge}`",
+                    "",
+                ]
+            )
+
+    lines.extend(
+        [
+            "---",
+            "",
+            "## Bibliography & Primary Sources Appendix (`S01`–`S120`)",
+            "",
+            "| ID | Year | Authors / Authority | Title | DOI / Reference |",
+            "| :--- | :---: | :--- | :--- | :--- |",
+        ]
+    )
+    for row in get_literature_catalog():
+        sid = row["source_id"]
+        yr = row["year"] or "n/a"
+        auth = str(row["authors"]).replace("|", "/")
+        title = str(row["title"]).replace("|", "/")
+        ref = f"[`{row['doi']}`](https://doi.org/{row['doi']})" if row["doi"] else f"[Link]({row['url']})"
+        lines.append(f"| **{sid}** | {yr} | {auth} | {title} | {ref} |")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def export_equations_csv(domain: str | None = None) -> str:
+    """Export selected (or all) Knowledge Base formulas including LaTeX expressions as RFC 4180 CSV."""
+    kb = get_kb()
+    dom_filter = None if not domain or domain == "All" else domain.strip().lower()
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "formula_id",
+            "module",
+            "name",
+            "equation_math",
+            "equation_latex",
+            "code_form",
+            "variables_units",
+            "validity_assumptions",
+            "mc_role",
+            "source_id",
+            "verification_status",
+            "is_flagged",
+        ]
+    )
+    for f in kb.formulas:
+        if dom_filter is not None and str(f.get("module", "")).lower() != dom_filter:
+            continue
+        writer.writerow(
+            [
+                f.get("formula_id", ""),
+                f.get("module", ""),
+                f.get("name", ""),
+                f.get("equation_math", ""),
+                f.get("equation_latex", ""),
+                f.get("code_form", ""),
+                f.get("variables_units", ""),
+                f.get("validity_assumptions", ""),
+                f.get("mc_role", ""),
+                f.get("source_id", ""),
+                f.get("verification_status", ""),
+                bool(f.get("is_flagged", False)),
+            ]
+        )
+    return buf.getvalue()

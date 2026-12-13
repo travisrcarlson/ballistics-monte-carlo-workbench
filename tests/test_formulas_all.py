@@ -1,4 +1,4 @@
-"""Complete coverage tests for all 96 registered Formula IDs, 16 distributions, IB ODE, and MCDRAG."""
+"""Complete coverage tests for all 140 registered Formula IDs, 16 distributions, IB ODE, and MCDRAG."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from ammo_mc.mcdrag import McDragInputs, estimate_mcdrag
 from ammo_mc.stats import sample_distribution, sample_unit_hypercube
 
 
-def test_all_96_formulas_registered_and_metadata_present() -> None:
+def test_all_140_formulas_registered_and_metadata_present() -> None:
     kb = get_kb()
     expected_ids = set(kb.formulas_by_id.keys())
     registered_ids = set(FORMULA_REGISTRY.keys())
-    assert len(expected_ids) == 96
+    assert len(expected_ids) == 140
     assert expected_ids == registered_ids, f"Missing: {expected_ids - registered_ids}"
 
     flagged_ids = {fid for fid, m in FORMULA_META.items() if m.is_flagged}

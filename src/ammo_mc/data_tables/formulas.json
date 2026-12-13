@@ -12,7 +12,8 @@
     "source_id": "S30; S26",
     "source_url": "https://www.mdpi.com/1996-1073/15/7/2680",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "r = \\beta \\, p^{\\alpha}"
   },
   {
     "formula_id": "IB-02",
@@ -27,7 +28,8 @@
     "source_id": "S26; S28",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "z = \\kappa \\phi \\left(1 + \\lambda \\phi + \\mu \\phi^2\\right), \\quad \\frac{d\\phi}{dt} = \\frac{r}{e_1}"
   },
   {
     "formula_id": "IB-03",
@@ -42,7 +44,8 @@
     "source_id": "S26; S28",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "p \\left(V_g - \\eta C z\\right) = C z F"
   },
   {
     "formula_id": "IB-04",
@@ -57,7 +60,8 @@
     "source_id": "S28; S26; S29",
     "source_url": "https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=107514",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "p\\left[V_0 + A x - \\frac{C}{\\rho_p}(1 - z) - \\eta C z\\right] = F C z - (\\gamma - 1)\\left(\\frac{1}{2} m_e v^2 + E_{\\mathrm{loss}}\\right)"
   },
   {
     "formula_id": "IB-05",
@@ -72,7 +76,8 @@
     "source_id": "S26; S29",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "m_p \\frac{dv}{dt} = A (p_{\\mathrm{base}} - p_{\\mathrm{res}}), \\quad p_{\\mathrm{mean}} = p_{\\mathrm{base}}\\left(1 + \\frac{C}{3 m_p}\\right), \\quad p_{\\mathrm{breech}} = p_{\\mathrm{base}}\\left(1 + \\frac{C}{2 m_p}\\right)"
   },
   {
     "formula_id": "IB-06",
@@ -87,7 +92,8 @@
     "source_id": "S26",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "E_m = \\frac{1}{2} m_p v_m^2, \\quad \\eta_{\\mathrm{IB}} = \\frac{E_m}{C F / (\\gamma - 1)}"
   },
   {
     "formula_id": "IB-07",
@@ -102,7 +108,8 @@
     "source_id": "S31; S32",
     "source_url": "https://man.fas.org/dod-101/sys/land/docs/fm6-40-ch3.htm",
     "verification_status": "VERIFIED-SRC (standard temp & Table E method); k_T values are user data",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{MV}(T) = \\mathrm{MV}_{\\mathrm{std}} + \\frac{d\\mathrm{MV}}{dT}\\,(T_{\\mathrm{prop}} - T_{\\mathrm{std}})"
   },
   {
     "formula_id": "IB-08",
@@ -117,7 +124,8 @@
     "source_id": "S32; S36",
     "source_url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/tc3_09x81.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\sigma_{\\mathrm{MV}}^2 = \\sigma_{\\mathrm{lot}}^2 + \\sigma_{\\mathrm{wear}}^2 + \\sigma_{\\mathrm{temp}}^2 + \\sigma_{\\mathrm{rr}}^2"
   },
   {
     "formula_id": "EB-01",
@@ -132,7 +140,8 @@
     "source_id": "S27; S14",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{d\\mathbf{v}}{dt} = -\\frac{\\rho S C_d(M)}{2 m}\\|\\mathbf{v}-\\mathbf{w}\\|(\\mathbf{v}-\\mathbf{w}) + \\mathbf{g} - 2\\,\\boldsymbol{\\Omega}\\times\\mathbf{v}"
   },
   {
     "formula_id": "EB-02",
@@ -147,7 +156,8 @@
     "source_id": "S15; S27",
     "source_url": "https://jbmballistics.com/downloads.html",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "C_d = i\\,C_{d,\\mathrm{ref}}(M), \\quad \\mathrm{BC} = \\frac{m}{i d^2}, \\quad a_{\\mathrm{drag}} = \\frac{\\rho v^2 \\pi C_{d,\\mathrm{ref}}(M)}{8\\,\\mathrm{BC}}"
   },
   {
     "formula_id": "EB-03",
@@ -162,7 +172,8 @@
     "source_id": "S16",
     "source_url": "https://ntrs.nasa.gov/citations/19770009539",
     "verification_status": "VERIFIED-SRC (constants per US Std Atm 1976)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "M = \\frac{\\|\\mathbf{v}-\\mathbf{w}\\|}{a}, \\quad a = \\sqrt{\\gamma R T}"
   },
   {
     "formula_id": "EB-04",
@@ -177,7 +188,8 @@
     "source_id": "S16",
     "source_url": "https://ntrs.nasa.gov/citations/19770009539",
     "verification_status": "VERIFIED-SRC (standard constants)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "T(h) = 288.15 - 0.0065\\,h, \\quad p(h) = 101325\\left(\\frac{T}{288.15}\\right)^{5.25588} \\; (h \\le 11\\,\\mathrm{km}); \\quad \\rho = \\frac{p}{R T}"
   },
   {
     "formula_id": "EB-05",
@@ -192,7 +204,8 @@
     "source_id": "S13; S14; S27",
     "source_url": "https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=107513",
     "verification_status": "STD-FORM - confirm exact sign conventions with AOP-4355 text",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{d\\mathbf{u}}{dt} = \\mathbf{DF} + \\mathbf{LF} + \\mathbf{MF} + \\mathbf{g} - 2\\,\\boldsymbol{\\Omega}\\times\\mathbf{u}"
   },
   {
     "formula_id": "EB-06",
@@ -207,7 +220,8 @@
     "source_id": "S13; S27",
     "source_url": "https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=107513",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{dp}{dt} = \\frac{\\pi \\rho d^4 \\|\\mathbf{v}\\| C_{\\mathrm{spin}}}{8 I_x}\\, p"
   },
   {
     "formula_id": "EB-07",
@@ -222,7 +236,8 @@
     "source_id": "S27",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "S_g = \\frac{2 I_x^2 p^2}{\\pi \\rho I_y d^3 v^2 C_{M\\alpha}}"
   },
   {
     "formula_id": "EB-08",
@@ -237,7 +252,8 @@
     "source_id": "S17",
     "source_url": "https://en.wikipedia.org/wiki/Miller_twist_rule",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "S_g = \\frac{30 m}{t^2 d^3 l (1 + l^2)} \\left(\\frac{v}{2800}\\right)^{1/3} \\exp(3.158\\times 10^{-5} h_{\\mathrm{ft}})"
   },
   {
     "formula_id": "EB-09",
@@ -252,7 +268,8 @@
     "source_id": "S27",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "p_0 = \\frac{2\\pi V_0}{n d}"
   },
   {
     "formula_id": "EB-10",
@@ -267,7 +284,8 @@
     "source_id": "S14",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA499519.pdf",
     "verification_status": "VERIFIED-SRC (Earth rate)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathbf{a}_c = -2\\,\\boldsymbol{\\Omega} \\times \\mathbf{v}, \\quad \\Omega = 7.292115\\times 10^{-5}\\,\\mathrm{rad/s}"
   },
   {
     "formula_id": "EB-11",
@@ -282,7 +300,8 @@
     "source_id": "S27",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "R_{\\mathrm{vac}} = \\frac{V_0^2 \\sin(2\\theta)}{g}"
   },
   {
     "formula_id": "EB-12",
@@ -297,7 +316,8 @@
     "source_id": "S26; S27",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM (table is user data)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "C_d = C_{d,0} - \\Delta C_{d,\\mathrm{bb}}(I, M), \\quad I = \\frac{\\dot{m}}{\\rho v A_{\\mathrm{base}}}"
   },
   {
     "formula_id": "EB-13",
@@ -312,7 +332,8 @@
     "source_id": "S26",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "m(t)\\frac{d\\mathbf{v}}{dt} = T(t)\\hat{\\mathbf{u}} - \\mathbf{D} - m\\mathbf{g}, \\quad T = \\dot{m} v_e + (p_e - p_a) A_e"
   },
   {
     "formula_id": "EB-14",
@@ -327,7 +348,8 @@
     "source_id": "S27",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{d\\mathbf{v}}{dt} = -\\frac{\\rho S C_d(M)}{2 m}\\|\\mathbf{v}-\\mathbf{w}\\|(\\mathbf{v}-\\mathbf{w}) + \\mathbf{g}, \\quad \\mathbf{v}_0 = \\mathbf{v}_{\\mathrm{ac}} + \\mathbf{v}_{\\mathrm{eject}}"
   },
   {
     "formula_id": "EB-15",
@@ -342,7 +364,8 @@
     "source_id": "S27",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "S_g < 1 \\implies C_d \\leftarrow C_{d,\\mathrm{tumble}}, \\quad \\sigma_{\\mathrm{disp}} \\leftarrow k_{\\mathrm{tumble}}\\,\\sigma_{\\mathrm{disp}}"
   },
   {
     "formula_id": "EB-16",
@@ -357,7 +380,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC (IATG 01.80 5.5.1)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{du}{dt} = -\\kappa\\sqrt{u^2+v^2}\\,u, \\quad \\frac{dv}{dt} = -\\kappa\\sqrt{u^2+v^2}\\,v - g, \\quad \\kappa = \\frac{S_n \\rho_a C_d}{2 \\rho_m^{2/3} m^{1/3}}"
   },
   {
     "formula_id": "EB-17",
@@ -372,7 +396,8 @@
     "source_id": "S01; S07",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "V(R) = V_0 \\exp\\!\\left(-\\frac{C_d \\rho_a A_p R}{2 m}\\right), \\quad A_p = K m^{2/3}"
   },
   {
     "formula_id": "FZ-01",
@@ -387,7 +412,8 @@
     "source_id": "S25",
     "source_url": "https://apps.dtic.mil/sti/pdfs/ADA363924.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "R_{\\mathrm{sys}} = \\prod_i R_i, \\quad P_{\\mathrm{dud}} = 1 - R_{\\mathrm{sys}}"
   },
   {
     "formula_id": "FZ-02",
@@ -402,7 +428,8 @@
     "source_id": "S24",
     "source_url": "https://www.denix.osd.mil/mmrp/denix-files/sites/46/2016/03/03_UXO_REPORT.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "N_{\\mathrm{UXO}} \\sim \\mathrm{Binomial}(N, p_{\\mathrm{dud}}), \\quad P(\\ge 1\\;\\mathrm{UXO}) = 1 - (1 - p_{\\mathrm{dud}})^N"
   },
   {
     "formula_id": "FZ-03",
@@ -417,7 +444,8 @@
     "source_id": "S25",
     "source_url": "https://apps.dtic.mil/sti/pdfs/ADA363924.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "p \\mid f, n \\sim \\mathrm{Beta}(\\alpha_0 + f,\\; \\beta_0 + n - f)"
   },
   {
     "formula_id": "FZ-04",
@@ -432,7 +460,8 @@
     "source_id": "S25",
     "source_url": "https://apps.dtic.mil/sti/pdfs/ADA363924.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "p_U = 1 - \\alpha^{1/n} \\approx \\frac{-\\ln\\alpha}{n}"
   },
   {
     "formula_id": "FZ-05",
@@ -447,7 +476,8 @@
     "source_id": "S25",
     "source_url": "https://apps.dtic.mil/sti/pdfs/ADA363924.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "t_f \\sim \\mathcal{N}(t_{\\mathrm{set}}, \\sigma_t^2), \\quad \\mathrm{HOB} \\sim \\mathcal{N}(\\mathrm{HOB}_{\\mathrm{nom}}, \\sigma_{\\mathrm{HOB}}^2)"
   },
   {
     "formula_id": "FZ-06",
@@ -462,7 +492,8 @@
     "source_id": "S24; S25",
     "source_url": "https://www.denix.osd.mil/mmrp/denix-files/sites/46/2016/03/03_UXO_REPORT.pdf",
     "verification_status": "STD-FORM (table is user data)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P(\\mathrm{function}) = f(\\theta_{\\mathrm{impact}}, V_{\\mathrm{impact}}, \\mathrm{target\\;hardness})"
   },
   {
     "formula_id": "FZ-07",
@@ -477,7 +508,8 @@
     "source_id": "S24",
     "source_url": "https://www.denix.osd.mil/mmrp/denix-files/sites/46/2016/03/03_UXO_REPORT.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P(\\mathrm{UXO}) = p_{\\mathrm{dud,primary}} \\cdot p_{\\mathrm{fail,SD}}"
   },
   {
     "formula_id": "DA-01",
@@ -492,7 +524,8 @@
     "source_id": "S21; S22",
     "source_url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "x_i = x_{\\mathrm{aim}} + b_{\\mathrm{occ}} + \\epsilon_i, \\quad \\sigma_{\\mathrm{tot}}^2 = \\sigma_b^2 + \\sigma_{\\mathrm{rr}}^2"
   },
   {
     "formula_id": "DA-02",
@@ -507,7 +540,8 @@
     "source_id": "S21",
     "source_url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{PE} = 0.67449\\,\\sigma"
   },
   {
     "formula_id": "DA-03",
@@ -522,7 +556,8 @@
     "source_id": "S21; S35",
     "source_url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{CEP} = \\sigma \\sqrt{2 \\ln 2} \\approx 1.17741\\,\\sigma"
   },
   {
     "formula_id": "DA-04",
@@ -537,7 +572,8 @@
     "source_id": "S21",
     "source_url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{CEP}_{\\mathrm{ellip}} \\approx 0.5887\\,(\\sigma_x + \\sigma_y)"
   },
   {
     "formula_id": "DA-05",
@@ -552,7 +588,8 @@
     "source_id": "S35; S21",
     "source_url": "https://en.wikipedia.org/wiki/Rayleigh_distribution",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P(r \\le R) = 1 - \\exp\\!\\left(-\\frac{R^2}{2\\sigma^2}\\right) = 1 - 0.5^{(R/\\mathrm{CEP})^2}"
   },
   {
     "formula_id": "DA-06",
@@ -567,7 +604,8 @@
     "source_id": "S21",
     "source_url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_{\\mathrm{hit}} = \\left[\\Phi\\!\\left(\\frac{x_2-\\mu_x}{\\sigma_x}\\right)-\\Phi\\!\\left(\\frac{x_1-\\mu_x}{\\sigma_x}\\right)\\right]\\left[\\Phi\\!\\left(\\frac{y_2-\\mu_y}{\\sigma_y}\\right)-\\Phi\\!\\left(\\frac{y_1-\\mu_y}{\\sigma_y}\\right)\\right]"
   },
   {
     "formula_id": "DA-07",
@@ -582,7 +620,8 @@
     "source_id": "S32",
     "source_url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/tc3_09x81.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\sigma_{\\mathrm{lin}} = R\\,\\sigma_{\\mathrm{ang}}, \\quad 1\\;\\mathrm{NATO\\;mil} = \\frac{2\\pi}{6400}\\;\\mathrm{rad}"
   },
   {
     "formula_id": "DA-08",
@@ -597,7 +636,8 @@
     "source_id": "S32; S36",
     "source_url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/tc3_09x81.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\sigma_{\\mathrm{tot}} = \\sqrt{\\sum_j \\left(\\frac{\\partial X}{\\partial p_j}\\,\\sigma_{p_j}\\right)^2}"
   },
   {
     "formula_id": "DA-09",
@@ -612,7 +652,8 @@
     "source_id": "S34",
     "source_url": "https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "x = \\sigma_x z_1, \\quad y = \\sigma_y \\left(\\rho z_1 + \\sqrt{1 - \\rho^2}\\,z_2\\right)"
   },
   {
     "formula_id": "TB-01",
@@ -627,7 +668,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "Z = \\frac{R}{W^{1/3}}"
   },
   {
     "formula_id": "TB-02",
@@ -642,7 +684,8 @@
     "source_id": "S01; S11",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC (AASTP-1 table via IATG)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "W_{\\mathrm{TNT},p} = f_p W, \\quad W_{\\mathrm{TNT},i} = f_i W"
   },
   {
     "formula_id": "TB-03",
@@ -657,7 +700,8 @@
     "source_id": "S01; S02; S03",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC (coefficients from S02; one sign corrected per S40, validated V-01..V-04)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "T = \\log_{10} Z, \\quad U = K_0 + K_1 T, \\quad \\log_{10} Y = \\sum_{i} C_i U^i"
   },
   {
     "formula_id": "TB-04",
@@ -672,7 +716,8 @@
     "source_id": "S12; S01",
     "source_url": "https://www.dlubal.com/en/support-and-learning/support/formulas/000875",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{P_s}{P_a} = \\frac{808\\,[1 + (Z/4.5)^2]}{\\sqrt{[1+(Z/0.048)^2][1+(Z/0.32)^2][1+(Z/1.35)^2]}}"
   },
   {
     "formula_id": "TB-05",
@@ -687,7 +732,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "q = \\frac{5 P_s^2}{2(7 P_a + P_s)}"
   },
   {
     "formula_id": "TB-06",
@@ -702,7 +748,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "S_d = \\left(\\frac{P_0}{P_z}\\right)^{1/3}, \\quad S_p = \\frac{P_z}{P_0}, \\quad S_i = \\left(\\frac{P_z}{P_0}\\right)^{2/3}\\left(\\frac{T_0}{T_z}\\right)^{1/2}"
   },
   {
     "formula_id": "TB-07",
@@ -717,7 +764,8 @@
     "source_id": "S11",
     "source_url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_r = 2 P_s\\,\\frac{7 P_a + 4 P_s}{7 P_a + P_s}"
   },
   {
     "formula_id": "TB-08",
@@ -732,7 +780,8 @@
     "source_id": "S11",
     "source_url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "p(t) = P_s \\left(1 - \\frac{t}{t_d}\\right)\\exp\\!\\left(-\\frac{b t}{t_d}\\right)"
   },
   {
     "formula_id": "TB-09",
@@ -747,7 +796,8 @@
     "source_id": "S11; S40",
     "source_url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "W_{\\mathrm{free,equiv}} \\approx 1.8\\,W_{\\mathrm{surface}}"
   },
   {
     "formula_id": "TB-10",
@@ -762,7 +812,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "R_x = \\frac{K_x M^{1/3}}{\\left[1 + (3175/M)^2\\right]^{1/6}}"
   },
   {
     "formula_id": "TB-11",
@@ -777,7 +828,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "(P - A)(I - B) = C, \\quad C = \\exp(1.3 + 2.23 \\ln A)"
   },
   {
     "formula_id": "TB-12",
@@ -792,7 +844,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "FLAG - verify bracket grouping vs TNO Green Book",
-    "is_flagged": true
+    "is_flagged": true,
+    "equation_latex": "\\mathrm{Pr} = 5 + 5.7\\,\\ln\\!\\left(\\frac{P_s}{4.17 - 0.00164\\frac{\\ln t}{t} + \\frac{0.0161}{t}}\\right)"
   },
   {
     "formula_id": "TB-13",
@@ -807,7 +860,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "M\\ddot{x} + J\\dot{x} + K x = A\\,(p(t) - p_{\\mathrm{lung}}), \\quad \\mathrm{ASII} = (0.124 + 0.117\\,V_{\\max})^{2.63}"
   },
   {
     "formula_id": "TB-14",
@@ -822,7 +876,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P = \\Phi(\\mathrm{Pr} - 5)"
   },
   {
     "formula_id": "TB-15",
@@ -837,7 +892,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "D_{\\mathrm{frag}} = 634\\,\\mathrm{AUW}^{1/6}, \\quad D_{\\mathrm{bare}} = 130\\,\\mathrm{AUW}^{1/3}, \\quad D_{140\\,\\mathrm{dB}} = 215\\,M^{1/3}"
   },
   {
     "formula_id": "TB-16",
@@ -852,7 +908,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC (criteria table)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "D_{\\mathrm{th}} = q^{4/3}\\,t"
   },
   {
     "formula_id": "TF-01",
@@ -867,7 +924,8 @@
     "source_id": "S01; S05",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "V_{\\mathrm{cyl}} = \\sqrt{2E}\\left(\\frac{M}{C}+\\frac{1}{2}\\right)^{-1/2}, \\quad V_{\\mathrm{sph}} = \\sqrt{2E}\\left(\\frac{M}{C}+\\frac{3}{5}\\right)^{-1/2}"
   },
   {
     "formula_id": "TF-02",
@@ -882,7 +940,8 @@
     "source_id": "S05",
     "source_url": "https://en.wikipedia.org/wiki/Gurney_equations",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "V_{\\mathrm{sym}} = G\\left(\\frac{2M}{C}+\\frac{1}{3}\\right)^{-1/2}, \\quad V_{\\mathrm{tamped}} = G\\left(\\frac{M}{C}+\\frac{1}{3}\\right)^{-1/2}"
   },
   {
     "formula_id": "TF-03",
@@ -897,7 +956,8 @@
     "source_id": "S01; S07",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC (S07 text partially OCR-degraded - confirm exponents)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\sqrt{2E} \\approx 0.338\\,D, \\quad V(x) = V_G\\left(1 - e^{-2.3617 x/d}\\right)\\left(1 - 0.28806\\,e^{-4.603(L-x)/d}\\right)"
   },
   {
     "formula_id": "TF-04",
@@ -912,7 +972,8 @@
     "source_id": "S01; S23",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC (IATG 01.80 5.5.3)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "N(>m) = \\frac{M_0}{2 M_K^2}\\exp\\!\\left(-\\frac{\\sqrt{m}}{M_K}\\right), \\quad M_K = B\\,t^{5/16} d^{1/3}\\left(1 + \\frac{t}{d}\\right)"
   },
   {
     "formula_id": "TF-05",
@@ -927,7 +988,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "STD-FORM (derived)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "m = M_K^2 (\\ln U)^2, \\quad U \\sim \\mathrm{Uniform}(0,1)"
   },
   {
     "formula_id": "TF-06",
@@ -942,7 +1004,8 @@
     "source_id": "S07",
     "source_url": "https://archive.org/stream/DTIC_ADA509688/DTIC_ADA509688_djvu.txt",
     "verification_status": "VERIFIED-SRC (S07 notes alternative K values in an example sheet)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\bar{A}_p = K\\,m^{2/3}"
   },
   {
     "formula_id": "TF-07",
@@ -957,7 +1020,8 @@
     "source_id": "S01; S09",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\rho_f = \\frac{N_{\\mathrm{zone}}}{\\Omega R^2}, \\quad \\Omega = 2\\pi(\\cos\\theta_1 - \\cos\\theta_2)"
   },
   {
     "formula_id": "TF-08",
@@ -972,7 +1036,8 @@
     "source_id": "S07; S09",
     "source_url": "https://archive.org/stream/DTIC_ADA509688/DTIC_ADA509688_djvu.txt",
     "verification_status": "STD-FORM - verify against TP-16 method",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\sin\\theta_T = \\frac{V_0}{2 D}"
   },
   {
     "formula_id": "TF-09",
@@ -987,7 +1052,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_{\\mathrm{hit}} = 1 - e^{-\\rho_f A_T}, \\quad P_{\\mathrm{kill}} = 1 - e^{-\\rho_f A_T P_{k|h}}"
   },
   {
     "formula_id": "TF-10",
@@ -1002,7 +1068,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "q_f = \\frac{Q_0 N_E}{R^2}\\exp\\!\\left(-\\sqrt{\\frac{2 M_f}{M_0}}\\right), \\quad Q_0 = \\frac{N_t}{4\\pi}"
   },
   {
     "formula_id": "TF-11",
@@ -1017,7 +1084,8 @@
     "source_id": "S01; S10",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "E_k = \\frac{1}{2} m V^2 \\ge 79\\,\\mathrm{J}"
   },
   {
     "formula_id": "TF-12",
@@ -1032,7 +1100,8 @@
     "source_id": "S07; S08",
     "source_url": "https://archive.org/stream/DTIC_ADA509688/DTIC_ADA509688_djvu.txt",
     "verification_status": "FLAG - see V-12 (S07 example not reproduced)",
-    "is_flagged": true
+    "is_flagged": true,
+    "equation_latex": "V_r = V_s - 10^{c_1}(t A)^{a_1} m_s^{b_1}(\\sec\\theta)^{g_1} V_s^{\\lambda_1}, \\quad V_{50} = \\left[10^{c_1}(t A)^{a_1} m_s^{b_1}(\\sec\\theta)^{g_1}\\right]^{\\frac{1}{1-\\lambda_1}}"
   },
   {
     "formula_id": "TF-13",
@@ -1047,7 +1116,8 @@
     "source_id": "S19",
     "source_url": "https://www.navweaps.com/index_nathan/Hstfrmla.php",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\frac{T}{D} = 5.021\\times 10^{-5} D^{0.07144}\\left[\\frac{W}{D^3}\\left(\\frac{V}{C}\\right)^2\\cos^3\\theta\\right]^{0.71429}"
   },
   {
     "formula_id": "TF-14",
@@ -1062,7 +1132,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{DLV} = C\\sqrt{\\frac{\\mathrm{NEQ}}{V^{2/3} t \\rho}}, \\quad N(L) = \\frac{N}{L_{\\mathrm{av}}}\\exp\\!\\left(-\\frac{L}{L_{\\mathrm{av}}}\\right)"
   },
   {
     "formula_id": "TF-15",
@@ -1077,7 +1148,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_{\\mathrm{bin}} = V_{\\mathrm{bin}}\\left(1 - e^{-\\mathrm{CA}_{\\mathrm{bin}} N_{\\mathrm{bin}}}\\right), \\quad P_{\\mathrm{tot}} = P_{\\mathrm{high}} + P_{\\mathrm{low}}(1 - P_{\\mathrm{high}})"
   },
   {
     "formula_id": "TP-01",
@@ -1092,7 +1164,8 @@
     "source_id": "S18; S39",
     "source_url": "https://xplicitmaterials.com/simulation-tools/lanz-odermatt/",
     "verification_status": "FLAG - unit convention of s^2 inferred (BHN x 1e6 / rho in kg/m3) - confirm",
-    "is_flagged": true
+    "is_flagged": true,
+    "equation_latex": "\\frac{P}{L_w} = a\\,\\coth\\!\\left(b_0 + b_1\\frac{L_w}{D}\\right)\\cos^m\\!\\phi\\sqrt{\\frac{\\rho_p}{\\rho_t}}\\exp\\!\\left(-\\frac{s^2}{V^2}\\right)"
   },
   {
     "formula_id": "TP-02",
@@ -1107,7 +1180,8 @@
     "source_id": "S20",
     "source_url": "https://www.generalstaff.org/BBOW/BalTerm/Pen_SC_HydroLimit.htm",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P = L\\sqrt{\\frac{\\rho_j}{\\rho_t}}"
   },
   {
     "formula_id": "TP-03",
@@ -1122,7 +1196,8 @@
     "source_id": "S20",
     "source_url": "https://www.generalstaff.org/BBOW/BalTerm/Pen_SC_HydroLimit.htm",
     "verification_status": "STD-FORM (curve is user data)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P(\\mathrm{SO}) = P_{\\mathrm{opt}}\\,g\\!\\left(\\frac{\\mathrm{SO}}{\\mathrm{CD}}\\right)"
   },
   {
     "formula_id": "TP-04",
@@ -1137,7 +1212,8 @@
     "source_id": "S38",
     "source_url": "https://www.sciencedirect.com/science/article/pii/0020722578900733",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "V_r = a\\left(V_s^p - V_{\\mathrm{bl}}^p\\right)^{1/p} \\quad (V_s > V_{\\mathrm{bl}})"
   },
   {
     "formula_id": "TP-05",
@@ -1152,7 +1228,8 @@
     "source_id": "S26",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "t_{\\mathrm{LOS}} = \\frac{t}{\\cos\\theta}"
   },
   {
     "formula_id": "TP-06",
@@ -1167,7 +1244,8 @@
     "source_id": "S26",
     "source_url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P(\\mathrm{perf} \\mid V) = \\Phi\\!\\left(\\frac{V - V_{50}}{\\sigma_{V_{50}}}\\right)"
   },
   {
     "formula_id": "TV-01",
@@ -1182,7 +1260,8 @@
     "source_id": "S22",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "verification_status": "VERIFIED-SRC (form)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_k(x,y) = \\exp\\!\\left[-\\left(\\frac{x^2}{R_x^2} + \\frac{y^2}{R_y^2}\\right)\\right], \\quad A_L = \\pi R_x R_y"
   },
   {
     "formula_id": "TV-02",
@@ -1197,7 +1276,8 @@
     "source_id": "S22",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_k(r) = \\mathbf{1}_{r \\le R_L}"
   },
   {
     "formula_id": "TV-03",
@@ -1212,7 +1292,8 @@
     "source_id": "S21; S22",
     "source_url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "verification_status": "STD-FORM (derived)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{SSPK} = 1 - \\exp\\!\\left(-\\frac{R_L^2}{2\\sigma^2}\\right) = 1 - 0.5^{(R_L/\\mathrm{CEP})^2}"
   },
   {
     "formula_id": "TV-04",
@@ -1227,7 +1308,8 @@
     "source_id": "S22",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "verification_status": "STD-FORM (derived)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{SSPK} = \\frac{R^2}{R^2 + 2\\sigma^2} = \\frac{A_L}{A_L + 2\\pi\\sigma^2}"
   },
   {
     "formula_id": "TV-05",
@@ -1242,7 +1324,8 @@
     "source_id": "S22",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_{K,n} = 1 - \\prod_{i=1}^n (1 - \\mathrm{SSPK}_i)"
   },
   {
     "formula_id": "TV-06",
@@ -1257,7 +1340,8 @@
     "source_id": "S22",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{FD} = \\frac{1}{A_{\\mathrm{tgt}}}\\iint_{A_{\\mathrm{tgt}}} \\left[1 - \\prod_i \\left(1 - P_k(x-x_i, y-y_i)\\right)\\right] dA"
   },
   {
     "formula_id": "TV-07",
@@ -1272,7 +1356,8 @@
     "source_id": "S22",
     "source_url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "A_L = \\iint_{\\mathbb{R}^2} P_k(x, y)\\,dx\\,dy"
   },
   {
     "formula_id": "TV-08",
@@ -1287,7 +1372,8 @@
     "source_id": "S01",
     "source_url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "P_{\\mathrm{total}} = 1 - (1 - P_{\\mathrm{blast}})(1 - P_{\\mathrm{frag}})(1 - P_{\\mathrm{thermal}})"
   },
   {
     "formula_id": "MC-01",
@@ -1302,7 +1388,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\bar{x} = \\frac{1}{N}\\sum_{i=1}^N x_i, \\quad \\mathrm{SE} = \\frac{s}{\\sqrt{N}}, \\quad N_{\\mathrm{req}} = \\left(\\frac{z s}{E}\\right)^2"
   },
   {
     "formula_id": "MC-02",
@@ -1317,7 +1404,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{CI}_{\\mathrm{Wilson}} = \\frac{\\hat{p} + \\frac{z^2}{2N} \\pm z\\sqrt{\\frac{\\hat{p}(1-\\hat{p})}{N} + \\frac{z^2}{4N^2}}}{1 + \\frac{z^2}{N}}"
   },
   {
     "formula_id": "MC-03",
@@ -1332,7 +1420,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "X = F^{-1}(U), \\quad U \\sim \\mathrm{Uniform}(0,1)"
   },
   {
     "formula_id": "MC-04",
@@ -1347,7 +1436,8 @@
     "source_id": "S34",
     "source_url": "https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform",
     "verification_status": "VERIFIED-SRC",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "Z_1 = \\sqrt{-2\\ln U_1}\\cos(2\\pi U_2), \\quad Z_2 = \\sqrt{-2\\ln U_1}\\sin(2\\pi U_2)"
   },
   {
     "formula_id": "MC-05",
@@ -1362,7 +1452,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "VERIFIED-SRC (method)",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "U_{i,j} = \\frac{\\pi_j(i) - 1 + V_{i,j}}{N}, \\quad V_{i,j} \\sim \\mathrm{Uniform}(0,1)"
   },
   {
     "formula_id": "MC-06",
@@ -1377,7 +1468,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\theta_k \\sim p_{\\mathrm{epistemic}}(\\theta), \\quad X_{k,j} \\sim p_{\\mathrm{aleatory}}(x \\mid \\theta_k)"
   },
   {
     "formula_id": "MC-07",
@@ -1392,7 +1484,8 @@
     "source_id": "S27",
     "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathbf{y}_{n+1} = \\mathbf{y}_n + \\frac{\\Delta t}{6}(\\mathbf{k}_1 + 2\\mathbf{k}_2 + 2\\mathbf{k}_3 + \\mathbf{k}_4)"
   },
   {
     "formula_id": "MC-08",
@@ -1407,7 +1500,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\mathrm{SeedSequence}(s) \\xrightarrow{\\mathrm{spawn}(k)} \\{\\mathrm{rng}_1, \\dots, \\mathrm{rng}_k\\}"
   },
   {
     "formula_id": "MC-09",
@@ -1422,7 +1516,8 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "D_q = Q_q(D_{\\max}), \\quad q \\in \\{0.90, 0.99, 0.999\\}"
   },
   {
     "formula_id": "MC-10",
@@ -1437,6 +1532,711 @@
     "source_id": "S33",
     "source_url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "verification_status": "STD-FORM",
-    "is_flagged": false
+    "is_flagged": false,
+    "equation_latex": "\\rho_s = \\mathrm{Spearman}(X_j, Y), \\quad S_j = \\frac{\\mathrm{Var}(\\mathbb{E}[Y \\mid X_j])}{\\mathrm{Var}(Y)}"
+  },
+  {
+    "formula_id": "EA-01",
+    "module": "Compressible aero & shock physics",
+    "name": "Sutherland dynamic air viscosity law",
+    "equation_math": "mu(T) = 1.458e-6 * T^1.5 / (T + 110.4)",
+    "equation_latex": "\\mu(T) = 1.458\\times 10^{-6}\\,\\frac{T^{3/2}}{T + 110.4}\\;[\\mathrm{Pa\\cdot s}]",
+    "code_form": "ea_01_sutherland_viscosity(temp_k)",
+    "variables_units": "T temperature (K); mu dynamic viscosity (Pa*s)",
+    "validity_assumptions": "Dry continuum ideal gas, 100 K <= T <= 1900 K",
+    "mc_role": "Reynolds number evaluation for sphere/pellet drag",
+    "applies_to_classes": "All flying classes, C-UAS",
+    "source_id": "S116; S16",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1080/14786449308620508"
+  },
+  {
+    "formula_id": "EA-02",
+    "module": "Compressible aero & shock physics",
+    "name": "CIPM-2007 moist air density equation",
+    "equation_math": "rho = (p * Ma / (Z * R * T)) * [1 - xv * (1 - Mv/Ma)]",
+    "equation_latex": "\\rho = \\frac{p M_a}{Z R T}\\left[1 - x_v\\left(1 - \\frac{M_v}{M_a}\\right)\\right]",
+    "code_form": "ea_02_cipm2007_air_density(temp_c, pressure_pa, rh_frac)",
+    "variables_units": "p pressure (Pa); T temp (C); RH relative humidity (0..1); rho air density (kg/m3)",
+    "validity_assumptions": "Picard et al. (2008) CIPM-2007 metrological humid air density",
+    "mc_role": "Couples met humidity into drag & acoustic speed",
+    "applies_to_classes": "All flying classes, C-UAS",
+    "source_id": "S90",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1088/0026-1394/45/2/004"
+  },
+  {
+    "formula_id": "EA-03",
+    "module": "Compressible aero & shock physics",
+    "name": "Morrison (2013) incompressible smooth-sphere drag",
+    "equation_math": "Cd(Re) = 24/Re + 2.6(Re/5)/(1+(Re/5)^1.52) + 0.411(Re/263000)^-7.94/(1+(Re/263000)^-8) + 0.25(Re/1e6)/(1+Re/1e6)",
+    "equation_latex": "C_d(\\mathrm{Re}) = \\frac{24}{\\mathrm{Re}} + \\frac{2.6(\\mathrm{Re}/5)}{1+(\\mathrm{Re}/5)^{1.52}} + \\frac{0.411(\\mathrm{Re}/2.63\\times 10^5)^{-7.94}}{1+(\\mathrm{Re}/2.63\\times 10^5)^{-8}} + \\frac{0.25(\\mathrm{Re}/10^6)}{1+\\mathrm{Re}/10^6}",
+    "code_form": "ea_03_morrison_sphere_drag(re)",
+    "variables_units": "Re Reynolds number (-); Cd drag coefficient (-)",
+    "validity_assumptions": "Smooth rigid sphere, M < 0.35, 1e-3 <= Re <= 2e6",
+    "mc_role": "Baseline C1-smooth drag across Stokes, Allen, Newton, drag crisis",
+    "applies_to_classes": "C-UAS pellets, submunitions, spheres",
+    "source_id": "S72",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1017/CBO9781139047463"
+  },
+  {
+    "formula_id": "EA-04",
+    "module": "Compressible aero & shock physics",
+    "name": "Singh et al. (2022) universal compressible-rarefied sphere drag",
+    "equation_math": "Cd(Re, M) = Cd_c * (1 + alpha*Kn)^-1 blended with free-molecular limit Cd_fm(s)",
+    "equation_latex": "C_d(\\mathrm{Re}, M) = \\left[C_{d,c}(\\mathrm{Re}_s, M) - C_{d,\\mathrm{fm}}(s)\\right]\\phi(\\mathrm{Kn}_s) + C_{d,\\mathrm{fm}}(s)",
+    "code_form": "ea_04_singh_universal_sphere_drag(re, mach)",
+    "variables_units": "Re Reynolds number; M Mach number; Cd drag coefficient (-)",
+    "validity_assumptions": "All-Mach, all-Re, continuum to free-molecular single closed-form fit",
+    "mc_role": "High-Mach transonic shock drag comparison & V&V benchmark",
+    "applies_to_classes": "C-UAS pellets, fragments, high-speed spheres",
+    "source_id": "S105; S69; S71",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.2514/1.J060648"
+  },
+  {
+    "formula_id": "EA-05",
+    "module": "Compressible aero & shock physics",
+    "name": "Prandtl-von Karman logarithmic boundary-layer wind shear",
+    "equation_math": "u(z) = u_ref * ln(z / z0) / ln(z_ref / z0)",
+    "equation_latex": "u(z) = u_{\\mathrm{ref}}\\,\\frac{\\ln(z / z_0)}{\\ln(z_{\\mathrm{ref}} / z_0)}",
+    "code_form": "ea_05_log_law_wind_profile(altitude_m, wind_ref_mps, z_ref_m, z0_m)",
+    "variables_units": "z height AGL (m); z0 aerodynamic roughness length (m); u_ref reference wind (m/s)",
+    "validity_assumptions": "Neutral atmospheric surface layer, z > z0",
+    "mc_role": "True 3-DoF height-varying wind profile for shotgun pellets & mortars",
+    "applies_to_classes": "C-UAS, SA, MO, AR",
+    "source_id": "S113",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1007/978-94-009-3027-8"
+  },
+  {
+    "formula_id": "EA-06",
+    "module": "Compressible aero & shock physics",
+    "name": "Didion flat-fire crosswind lag drift",
+    "equation_math": "y_drift = w_cross * (t_flight - R / v0)",
+    "equation_latex": "y_{\\mathrm{drift}} = w_{\\mathrm{cross}}\\left(t_{\\mathrm{flight}} - \\frac{R}{v_0}\\right)",
+    "code_form": "ea_06_didion_crosswind_drift(crosswind_mps, tof_s, range_m, v0_mps)",
+    "variables_units": "w_cross crosswind (m/s); t_flight actual TOF (s); R range (m); v0 muzzle velocity (m/s)",
+    "validity_assumptions": "Flat-fire small-angle approximation with quadratic drag slowdown",
+    "mc_role": "Fast analytical wind-drift oracle against 3-DoF RK4",
+    "applies_to_classes": "SA, C-UAS, DF",
+    "source_id": "S27; S43",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ"
+  },
+  {
+    "formula_id": "EA-07",
+    "module": "Compressible aero & shock physics",
+    "name": "Supersonic Mach cone half-angle",
+    "equation_math": "mu = arcsin(1 / M) for M >= 1",
+    "equation_latex": "\\mu_{\\mathrm{Mach}} = \\arcsin\\!\\left(\\frac{1}{M}\\right) \\quad (M \\ge 1)",
+    "code_form": "ea_07_mach_cone_angle(mach)",
+    "variables_units": "M Mach number (-); mu Mach cone half-angle (deg / rad)",
+    "validity_assumptions": "Steady supersonic inviscid disturbance wave propagation",
+    "mc_role": "Transonic/supersonic wave-drag cone & ballistic crack timing",
+    "applies_to_classes": "All supersonic rounds & fragments",
+    "source_id": "S27; S105",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ"
+  },
+  {
+    "formula_id": "EA-08",
+    "module": "Compressible aero & shock physics",
+    "name": "Rankine-Hugoniot normal shock jump relations",
+    "equation_math": "p2/p1 = 1 + 2*gamma/(gamma+1)*(M^2 - 1); rho2/rho1 = (gamma+1)*M^2 / (2 + (gamma-1)*M^2)",
+    "equation_latex": "\\frac{p_2}{p_1} = 1 + \\frac{2\\gamma}{\\gamma+1}(M^2 - 1), \\quad \\frac{\\rho_2}{\\rho_1} = \\frac{(\\gamma+1)M^2}{2 + (\\gamma-1)M^2}, \\quad M_2^2 = \\frac{1 + \\frac{\\gamma-1}{2}M^2}{\\gamma M^2 - \\frac{\\gamma-1}{2}}",
+    "code_form": "ea_08_normal_shock_jump(mach, gamma=1.4)",
+    "variables_units": "M >= 1 upstream Mach number; gamma specific heat ratio (1.4); p2/p1, rho2/rho1, T2/T1 ratios",
+    "validity_assumptions": "1D steady adiabatic normal shock in calorically perfect gas",
+    "mc_role": "Bow-shock stagnation jump & airburst shock-front state explainer",
+    "applies_to_classes": "Blast warheads, supersonic projectiles",
+    "source_id": "S11; S27",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02"
+  },
+  {
+    "formula_id": "EA-09",
+    "module": "Compressible aero & shock physics",
+    "name": "Airburst Mach-stem triple-point trajectory (UFC 3-340-02)",
+    "equation_math": "R_trans = H_HOB * tan(alpha_crit); H_triple = 0.28 * (R_ground - R_trans)_+^1.15 / (1 + 0.05*Z_HOB)",
+    "equation_latex": "\\lambda_m = \\frac{R_{\\mathrm{ground}}}{H_{\\mathrm{HOB}}}, \\quad h_{\\mathrm{TP}}(R) = c_m\\,\\left(R - R_{\\mathrm{trans}}\\right)_{+} \\quad \\left(R_{\\mathrm{trans}} \\approx H_{\\mathrm{HOB}}\\tan\\alpha_m\\right)",
+    "code_form": "ea_09_mach_stem_triple_point(hob_m, ground_range_m, w_tnt_kg)",
+    "variables_units": "H_HOB height of burst (m); W_TNT TNT equivalent (kg); R_ground range (m); h_TP triple-point height (m)",
+    "validity_assumptions": "Rigid ground regular-to-Mach reflection above critical incidence angle",
+    "mc_role": "Explains airburst triple-point coalescence vs ground burst in UFC 3-340-02",
+    "applies_to_classes": "AR, MO, AB airburst fuzed munitions",
+    "source_id": "S11; S01",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02"
+  },
+  {
+    "formula_id": "CU-01",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Optimal circular-normal shotgun pattern radius",
+    "equation_math": "R_opt = sqrt(2 * sigma_aim^2 * ln(1 + N * a_t / (2 * pi * sigma_aim^2)))",
+    "equation_latex": "R_{\\mathrm{opt}} = \\sqrt{2\\,\\sigma_{\\mathrm{aim}}^2\\,\\ln\\!\\left(1 + \\frac{N\\,A_{\\mathrm{tgt}}}{2\\pi\\,\\sigma_{\\mathrm{aim}}^2}\\right)}",
+    "code_form": "cu_01_optimal_pattern_radius(n_pellets, a_target_m2, sigma_aim_m)",
+    "variables_units": "N pellet count; A_tgt vulnerable area (m2); sigma_aim 1D aiming jitter (m)",
+    "validity_assumptions": "Exact first-order maximization of disk-pattern SSPK under 2D Gaussian aim error",
+    "mc_role": "Choke / barrel spread optimization in C-UAS Stage 1",
+    "applies_to_classes": "C-UAS, SA shotgun arrays",
+    "source_id": "S43; S94; S107",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://en.wikipedia.org/wiki/Shotgun_ballistics"
+  },
+  {
+    "formula_id": "CU-02",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Negative-binomial overdispersed shot-cloud hit probability",
+    "equation_math": "P_hit = 1 - (kappa / (kappa + mu))^kappa",
+    "equation_latex": "\\mathrm{Var}(K) = \\mu + \\frac{\\mu^2}{\\kappa}, \\quad P(K \\ge 1) = 1 - \\left(\\frac{\\kappa}{\\kappa + \\mu}\\right)^\\kappa",
+    "code_form": "cu_02_negative_binomial_hit_prob(mu_hits, kappa_clump)",
+    "variables_units": "mu expected pellet hits on target; kappa > 0 clumping shape parameter",
+    "validity_assumptions": "Gamma-Poisson compound pellet arrival accounting for barrel flyer/wad clumping",
+    "mc_role": "Propagates shot-string / flyer overdispersion into Pk uncertainty",
+    "applies_to_classes": "C-UAS shotguns",
+    "source_id": "S43; S81",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://en.wikipedia.org/wiki/Shotgun_ballistics"
+  },
+  {
+    "formula_id": "CU-03",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Recht-Ipson (1963) ballistic perforation & oblique ricochet residual velocity",
+    "equation_math": "V_r = a * sqrt(V_s^2 - V_bl^2) for V_s > V_bl; V_bl(theta) = V50_0 / cos(theta)^p",
+    "equation_latex": "V_r = a\\,\\sqrt{\\max\\!\\left(0,\\; V_s^2 - V_{\\mathrm{bl}}(\\theta)^2\\right)}, \\quad a = \\frac{m_p}{m_p + m_{\\mathrm{plug}}}",
+    "code_form": "cu_03_recht_ipson_residual_velocity(v_strike_mps, v50_normal_mps, obliquity_deg, a_plug=1.0)",
+    "variables_units": "V_s striking velocity (m/s); V50_0 normal limit (m/s); theta obliquity (deg); a plug mass ratio",
+    "validity_assumptions": "Rigid/blunt fragment perforation conservation of momentum & shear energy",
+    "mc_role": "Oblique CFRP drone shell ricochet cutoff & residual fragment energy",
+    "applies_to_classes": "C-UAS, fragments, small arms",
+    "source_id": "S75; S83",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1115/1.3636566"
+  },
+  {
+    "formula_id": "CU-04",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Wen (2000) FRP / CFRP composite laminate ballistic limit",
+    "equation_math": "V50 via Wen elastic-plastic compression + punching shear closed form",
+    "equation_latex": "V_{50} = \\frac{\\pi \\Gamma \\sqrt{\\rho_t \\sigma_e}\\,D^2 T}{4 m_p} + \\sqrt{\\left(\\frac{\\pi \\Gamma \\sqrt{\\rho_t \\sigma_e}\\,D^2 T}{4 m_p}\\right)^2 + \\frac{\\pi \\Gamma \\sigma_e D^2 T}{2 m_p}}",
+    "code_form": "cu_04_wen_frp_ballistic_limit(projectile_mass_kg, diameter_m, thickness_m, rho_t_kg_m3, sigma_e_pa)",
+    "variables_units": "m_p projectile mass (kg); D diameter (m); T laminate thickness (m); sigma_e quasistatic linear elastic limit (Pa)",
+    "validity_assumptions": "Carbon/glass FRP laminates struck by blunt/hemispherical/conical projectiles",
+    "mc_role": "CFRP drone frame perforation & V50 priors (EP-18..EP-21)",
+    "applies_to_classes": "C-UAS CFRP/FRP drone components",
+    "source_id": "S92; S106",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/S0263-8223(00)00064-7"
+  },
+  {
+    "formula_id": "CU-05",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "FAA shear-plugging metallic airframe ballistic limit",
+    "equation_math": "V50 = sqrt((2 * pi * d * t^2 * tau_y * Cs) / m_p)",
+    "equation_latex": "V_{50} = \\sqrt{\\frac{2\\pi\\,d\\,t^2\\,\\tau_y\\,C_s}{m_p}}",
+    "code_form": "cu_05_faa_shear_plugging_v50(mass_kg, diameter_m, thickness_m, tau_y_pa, cs_coeff)",
+    "variables_units": "d projectile diameter (m); t skin thickness (m); tau_y shear yield (Pa); Cs empirical shear factor",
+    "validity_assumptions": "DOT/FAA/AR-04/8 aluminum/titanium thin airframe shear plugging",
+    "mc_role": "Aluminum UAV fuselage & motor bell skin penetration checks",
+    "applies_to_classes": "C-UAS metallic drone hulls",
+    "source_id": "S93",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://rosap.ntl.bts.gov/view/dot/94439"
+  },
+  {
+    "formula_id": "CU-06",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "SAAMI / momentum-balance shotgun recoil impulse",
+    "equation_math": "I_recoil = (m_shot + m_wad)*V0 + k_gas * m_powder * V0; E_free = I_recoil^2 / (2 * M_gun)",
+    "equation_latex": "I_{\\mathrm{rec}} = (m_{\\mathrm{shot}} + m_{\\mathrm{wad}} + k_{\\mathrm{gas}} m_{\\mathrm{pwdr}})\\,V_0, \\quad E_{\\mathrm{free}} = \\frac{I_{\\mathrm{rec}}^2}{2 M_{\\mathrm{gun}}}",
+    "code_form": "cu_06_saami_recoil_impulse(shot_mass_kg, powder_mass_kg, v0_mps, gun_mass_kg)",
+    "variables_units": "m_shot/m_wad/m_pwdr masses (kg); V0 muzzle velocity (m/s); k_gas gas factor (~1.75)",
+    "validity_assumptions": "SAAMI shotshell impulse momentum balance for UGV/gimbal structural loads",
+    "mc_role": "Turret gimbal peak torque & bolt-shear sizing",
+    "applies_to_classes": "SA, C-UAS shotguns",
+    "source_id": "S91; S26",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://saami.org/"
+  },
+  {
+    "formula_id": "CU-07",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Swept rotor-disk solidity & blade-strike probability",
+    "equation_math": "P_strike = min(1, N_blades * c_chord * r_eff / (pi * R^2) * omega_rel_factor)",
+    "equation_latex": "\\sigma_{\\mathrm{sol}} = \\frac{B_{\\mathrm{blades}}\\,\\bar{c}}{\\pi R_{\\mathrm{rotor}}}, \\quad P_{\\mathrm{strike}} = 1 - \\left(1 - \\sigma_{\\mathrm{sol}}\\min\\!\\left(1, \\frac{\\omega_{\\mathrm{rot}} L_{\\mathrm{pass}}}{v_p}\\right)\\right)_{\\mathrm{clipped}}",
+    "code_form": "cu_07_rotor_blade_strike_prob(n_blades, chord_m, rotor_radius_m, rpm, pellet_speed_mps, pellet_dia_m)",
+    "variables_units": "B_blades blade count; c_bar mean chord (m); R_rotor radius (m); rpm rotor speed; v_p pellet speed (m/s)",
+    "validity_assumptions": "Kinematic disk dwell vs finite blade thickness & pellet diameter",
+    "mc_role": "Distinguishes rotor swept disk area from physical blade strike probability",
+    "applies_to_classes": "C-UAS multirotors",
+    "source_id": "S49; S107",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1109/ACCESS.2020.3023473"
+  },
+  {
+    "formula_id": "CU-08",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Forrestal-Frew ogive-nose concrete cavity-expansion penetration",
+    "equation_math": "P = 4*a + (M / (2*pi*a^2*N*rho)) * ln(1 + N*rho*V1^2 / (S*fc)); S = 82.6 * fc_MPa^(-0.544)",
+    "equation_latex": "P = 4a + \\frac{M}{2\\pi a^2 N^*\\rho}\\ln\\!\\left(1 + \\frac{N^*\\rho V_1^2}{S f_c^\\prime}\\right), \\quad S = 82.6\\,(f_{c,\\mathrm{MPa}}^\\prime)^{-0.544}",
+    "code_form": "cu_08_forrestal_concrete_penetration(mass_kg, diameter_m, velocity_mps, crh_psi, fc_mpa)",
+    "variables_units": "a radius (m); M mass (kg); N* ogive nose factor; fc_prime concrete compressive strength (MPa); rho concrete density",
+    "validity_assumptions": "Rigid non-deforming ogive projectile normal impact into unreinforced/lightly reinforced concrete",
+    "mc_role": "Bunker/slab penetration depth solver in terminal_concrete.py",
+    "applies_to_classes": "AR, CN, GP, bunker-buster",
+    "source_id": "S73; S111; S118",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/0734-743X(94)80024-4"
+  },
+  {
+    "formula_id": "CU-09",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Modified NDRC concrete depth, perforation & scabbing limits",
+    "equation_math": "G = (180*N*M_lb/(sqrt(fc_psi)*d_in^2.8))*(V_fps/1000)^1.8; hp/d = 1.32 + 1.24*(x/d)",
+    "equation_latex": "G_{\\mathrm{NDRC}} = \\frac{180 N M}{d^{2.8}\\sqrt{f_c^\\prime}}\\left(\\frac{V}{1000}\\right)^{1.8}, \\quad \\frac{h_p}{d} = 1.32 + 1.24\\frac{x}{d}, \\quad \\frac{h_s}{d} = 2.12 + 1.36\\frac{x}{d}",
+    "code_form": "cu_09_ndrc_concrete_limits(mass_kg, diameter_m, velocity_mps, fc_mpa)",
+    "variables_units": "G dimensionless NDRC factor; x penetration depth; hp perforation limit; hs back-face scabbing limit",
+    "validity_assumptions": "Kennedy (1976) / Li et al. (2005) hard-missile concrete wall failure limits",
+    "mc_role": "Evaluates wall perforation and back-face spall hazards",
+    "applies_to_classes": "AR, CN, GP",
+    "source_id": "S11; S111; S119",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02"
+  },
+  {
+    "formula_id": "CU-10",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Tate-Alekseevskii eroding long-rod interface velocity",
+    "equation_math": "0.5*rho_p*(v - u)^2 + Y_p = 0.5*rho_t*u^2 + R_t",
+    "equation_latex": "\\frac{1}{2}\\rho_p (v - u)^2 + Y_p = \\frac{1}{2}\\rho_t u^2 + R_t",
+    "code_form": "cu_10_tate_alekseevskii_interface(v_mps, rho_p, rho_t, y_p_pa, r_t_pa)",
+    "variables_units": "v rod tail speed (m/s); u penetration interface speed (m/s); Y_p rod strength (Pa); R_t target resistance (Pa)",
+    "validity_assumptions": "1D modified Bernoulli hydrodynamic rod erosion for v > sqrt(2(R_t - Y_p)/rho_p)",
+    "mc_role": "APFSDS eroding-rod penetration & ceramic dwell onset benchmark",
+    "applies_to_classes": "APFSDS, kinetic long-rod penetrators",
+    "source_id": "S74; S120; S57",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/0022-5096(67)90010-5"
+  },
+  {
+    "formula_id": "CU-11",
+    "module": "C-UAS ballistics & armor terminal effects",
+    "name": "Explosive Reactive Armor (ERA) Gurney flyer-plate velocity",
+    "equation_math": "V_flyer = sqrt(2E) * (M_plate / C_exp + 1/3)^(-1/2)",
+    "equation_latex": "V_{\\mathrm{flyer,tamped}} = \\sqrt{2E}\\left(\\frac{M_{\\mathrm{plate}}}{C_{\\mathrm{exp}}} + \\frac{1}{3}\\right)^{-1/2}, \\quad V_{\\mathrm{flyer,sym}} = \\sqrt{2E}\\left(\\frac{2 M_{\\mathrm{plate}}}{C_{\\mathrm{exp}}} + \\frac{1}{3}\\right)^{-1/2}",
+    "code_form": "cu_11_era_flyer_velocity(c_exp_kg_m2, m_plate_kg_m2, gurney_vel_mps, configuration)",
+    "variables_units": "C_exp explosive areal mass (kg/m2); M_plate flyer plate areal mass (kg/m2); sqrt(2E) Gurney velocity (m/s)",
+    "validity_assumptions": "Uniform rigid flyer sandwich acceleration post-detonation",
+    "mc_role": "ERA plate shear velocity vs tandem shaped-charge jet",
+    "applies_to_classes": "Tandem ATGM / HEAT vs ERA armor",
+    "source_id": "S05; S58",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://en.wikipedia.org/wiki/Gurney_equations"
+  },
+  {
+    "formula_id": "SE-01",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Monostatic radar range equation",
+    "equation_math": "R_max = [(P_t * G^2 * lambda^2 * sigma_RCS) / ((4*pi)^3 * k_B * T_0 * B_n * F_n * SNR_min * L_s)]^(1/4)",
+    "equation_latex": "R_{\\max} = \\left[\\frac{P_t G^2 \\lambda^2 \\sigma_{\\mathrm{RCS}}}{(4\\pi)^3 k_B T_0 B_n F_n \\,\\mathrm{SNR}_{\\min} L_s}\\right]^{1/4}",
+    "code_form": "se_01_radar_range_equation(pt_w, gain_dbi, freq_ghz, rcs_m2, snr_min_db=13.0)",
+    "variables_units": "Pt peak power (W); G antenna gain; lambda wavelength (m); sigma_RCS (m2); R_max detection range (m)",
+    "validity_assumptions": "Free-space monostatic matched-filter single-pulse SNR scaling",
+    "mc_role": "C-UAS Ku-band radar & AN/TPQ counter-battery radar detection volume",
+    "applies_to_classes": "Radar sensors, C-UAS, counter-battery",
+    "source_id": "S51; S104",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://www.accessengineeringlibrary.com/"
+  },
+  {
+    "formula_id": "SE-02",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Physical optics ogive-cylinder & UAV aspect RCS",
+    "equation_math": "sigma(theta) = sigma_nose*cos^4(theta) + k*a*L^2*sin^8(theta) + 0.25*pi*a^2*cos^2(-theta)",
+    "equation_latex": "\\sigma(\\theta) = \\sigma_{\\mathrm{nose}}\\cos_+^4\\!\\theta + k a L^2 \\sin^8\\!\\theta + \\frac{1}{4}\\pi a^2 \\cos_-^2\\!\\theta",
+    "code_form": "se_02_projectile_rcs_po(calibre_m, length_m, aspect_angle_deg, frequency_ghz)",
+    "variables_units": "k = 2*pi/lambda wavenumber (1/m); a radius (m); L length (m); theta aspect angle (deg)",
+    "validity_assumptions": "High-frequency physical optics scattering in optical/Mie transition",
+    "mc_role": "Aspect-dependent shell and drone RCS lookup",
+    "applies_to_classes": "AR, MO, C-UAS drones",
+    "source_id": "S51; S102",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://www.accessengineeringlibrary.com/"
+  },
+  {
+    "formula_id": "SE-03",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Rotor blade-pass micro-Doppler bandwidth & coherent range gain",
+    "equation_math": "f_D_max = (4*pi*R_rot*RPM)/(60*lambda); PRF_Nyq >= 2*f_D_max; R_gain = 10^(gain_db/40)",
+    "equation_latex": "v_{\\mathrm{tip}} = \\frac{2\\pi R_{\\mathrm{rot}}\\,\\mathrm{RPM}}{60}, \\quad \\Delta f_{\\mathrm{mD}} = \\frac{4 v_{\\mathrm{tip}}}{\\lambda}, \\quad g_R = 10^{\\Delta\\mathrm{SNR}_{\\mathrm{dB}}/40}",
+    "code_form": "se_03_rotor_micro_doppler(n_rotors, n_blades_per_rotor, rotor_radius_m, rpm, radar_freq_ghz)",
+    "variables_units": "v_tip blade tip speed (m/s); lambda radar wavelength (m); g_R R^1/4 detection range multiplier",
+    "validity_assumptions": "Coherent dwell time resolving blade-tip flash HERM lines above clutter",
+    "mc_role": "Dynamic rotor micro-Doppler gain in C-UAS radar kill chain",
+    "applies_to_classes": "C-UAS rotary drones",
+    "source_id": "S46; S47; S108",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1109/TAES.2006.1603402"
+  },
+  {
+    "formula_id": "SE-04",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Friis free-space RF transmission & path loss",
+    "equation_math": "Pr/Pt = Gt * Gr * (lambda / (4*pi*R))^2; FSPL_dB = 20*log10(4*pi*R/lambda)",
+    "equation_latex": "P_r = P_t G_t G_r \\left(\\frac{\\lambda}{4\\pi R}\\right)^2, \\quad \\mathrm{FSPL}_{\\mathrm{dB}} = 20\\log_{10}\\!\\left(\\frac{4\\pi R}{\\lambda}\\right)",
+    "code_form": "se_04_friis_path_loss_db(range_m, freq_ghz)",
+    "variables_units": "R range (m); f frequency (GHz); lambda = c/f wavelength (m); FSPL free-space path loss (dB)",
+    "validity_assumptions": "Far-field line-of-sight isotropic/directional link without multipath",
+    "mc_role": "ESM RF link detection and EW propagation budget",
+    "applies_to_classes": "C-UAS RF ESM, EW jammers",
+    "source_id": "S56; S117",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://us.artechhouse.com/"
+  },
+  {
+    "formula_id": "SE-05",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Electronic warfare jamming-to-signal (J/S) burn-through ratio",
+    "equation_math": "J/S = (Pj*Gj / (Pt*Gt)) * (R_tgt / R_jam)^2 * (B_s / B_j)",
+    "equation_latex": "\\frac{J}{S} = \\frac{P_j G_j G_{\\mathrm{rx}}(\\theta_j)}{P_t G_t G_{\\mathrm{rx}}(\\theta_t)} \\left(\\frac{R_t}{R_j}\\right)^2 \\frac{B_s}{B_j}",
+    "code_form": "se_05_ew_jamming_to_signal_db(pj_w, gj_dbi, r_jam_m, ps_w, gs_dbi, r_sig_m)",
+    "variables_units": "Pj/Ps powers (W); Gj/Gs gains (dBi); Rj/Rs ranges (m); J/S ratio (dB)",
+    "validity_assumptions": "Standoff barrage/spot noise jamming under inverse-square Friis propagation",
+    "mc_role": "GPS/C2 jamming denial & burn-through thresholds",
+    "applies_to_classes": "Guided munitions, RF-linked UAS",
+    "source_id": "S56; S117",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://us.artechhouse.com/"
+  },
+  {
+    "formula_id": "SE-06",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Beer-Lambert atmospheric & smoke optical transmission",
+    "equation_math": "T = exp(-gamma_ext * R_km)",
+    "equation_latex": "\\tau(R) = \\exp(-\\gamma_{\\mathrm{ext}}\\,R), \\quad \\tau_{\\mathrm{2way}} = \\exp\\!\\left[-\\gamma_{\\mathrm{ext}}(R_{\\mathrm{des}} + R_{\\mathrm{seeker}})\\right]",
+    "code_form": "se_06_beer_lambert_transmission(gamma_per_km, range_km)",
+    "variables_units": "gamma_ext extinction coefficient (1/km); R path length (km); tau transmittance (0..1)",
+    "validity_assumptions": "Homogeneous aerosol / smoke extinction without multiple forward-scatter saturation",
+    "mc_role": "SAL laser seeker & EO/IR weather degradation",
+    "applies_to_classes": "EO/IR sensors, SAL guided shells",
+    "source_id": "S56; S103",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://us.artechhouse.com/"
+  },
+  {
+    "formula_id": "SE-07",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Acoustic spherical spreading & ISO 9613 atmospheric absorption",
+    "equation_math": "Lp(R) = Lw - 20*log10(R) - 10*log10(4*pi) - alpha_atm * R",
+    "equation_latex": "L_p(R) = L_W - 20\\log_{10} R - 10\\log_{10}(4\\pi) - \\alpha_{\\mathrm{atm}}(f,T,\\mathrm{RH})\\,R",
+    "code_form": "se_07_acoustic_spl_db(lw_db, range_m, alpha_db_per_m=0.005)",
+    "variables_units": "Lw sound power level (dB re 1 pW); R distance (m); alpha_atm absorption (dB/m); Lp SPL (dB)",
+    "validity_assumptions": "Free-field point source with linear O2/N2 relaxation atmospheric absorption",
+    "mc_role": "C-UAS acoustic array detection & turret muzzle-blast 140/165/175 dB safety contours",
+    "applies_to_classes": "C-UAS acoustic safety & detection",
+    "source_id": "S112; S01",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1121/1.412989"
+  },
+  {
+    "formula_id": "SE-08",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Urban canyon reverberant facade reflection SPL gain",
+    "equation_math": "dL_canyon = min(6.0, 10*log10(1 + n_walls * (1 - alpha_wall) * exp(-w / w_ref)))",
+    "equation_latex": "\\Delta L_{\\mathrm{canyon}} = 10\\log_{10}\\!\\left(1 + \\sum_{k=1}^{2} R_k\\,\\left(\\frac{r}{r_k}\\right)^2\\right) \\in [0, 6]\\;\\mathrm{dB}",
+    "code_form": "se_08_urban_canyon_reflection(corridor_width_m, facade_reflectivity)",
+    "variables_units": "w street corridor width (m); R_k facade reflection coefficient; dL_canyon SPL gain (dB)",
+    "validity_assumptions": "Image-source incoherent energy summation for parallel urban street facades",
+    "mc_role": "Inflates acoustic 140/165 dB contours & accounts for pellet facade arrest",
+    "applies_to_classes": "C-UAS urban safety envelope",
+    "source_id": "S112; S99",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1121/1.412989"
+  },
+  {
+    "formula_id": "FC-01",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "True & augmented proportional navigation (TPN / APN)",
+    "equation_math": "a_cmd = N_prime * V_c * (Omega_LOS x u_hat) + 0.5 * N_prime * a_t_perp",
+    "equation_latex": "\\mathbf{a}_{\\mathrm{cmd}} = N^\\prime V_c (\\boldsymbol{\\Omega}_{\\mathrm{LOS}} \\times \\hat{\\mathbf{u}}) + \\frac{1}{2} N^\\prime \\mathbf{a}_{t,\\perp}",
+    "code_form": "fc_01_proportional_navigation(r_target, v_target, r_missile, v_missile, N_prime)",
+    "variables_units": "N_prime navigation ratio (3..5); V_c closing speed (m/s); Omega_LOS line-of-sight rate (rad/s)",
+    "validity_assumptions": "Point-mass interceptor steering orthogonal to LOS or velocity vector",
+    "mc_role": "Guided outer-layer C-UAS interceptor & PGM terminal homing",
+    "applies_to_classes": "MS, PGMs, C-UAS interceptors",
+    "source_id": "S54",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.2514/4.105845"
+  },
+  {
+    "formula_id": "FC-02",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Singer (1970) correlated target maneuver Markov model",
+    "equation_math": "R_a(tau) = sigma_m^2 * exp(-abs(tau)/tau_m); phi_k = exp(-dt/tau_m); sigma_w^2 = sigma_m^2*(1 - phi_k^2)",
+    "equation_latex": "R_a(\\tau) = \\sigma_m^2 e^{-|\\tau|/\\tau_m}, \\quad \\phi_k = e^{-\\Delta t/\\tau_m}, \\quad Q_{\\mathrm{disc}} = \\sigma_m^2(1 - \\phi_k^2)",
+    "code_form": "fc_02_singer_maneuver_correlation(dt_s, tau_maneuver_s, sigma_accel_mps2)",
+    "variables_units": "tau_m maneuver correlation time (s); sigma_m RMS accel (m/s2); phi_k discrete transition factor",
+    "validity_assumptions": "Stationary exponentially correlated zero-mean target acceleration",
+    "mc_role": "Drives 3-state Kalman tracker process noise & evasive drone trajectory generation",
+    "applies_to_classes": "C-UAS tracking, agile targets",
+    "source_id": "S44; S45",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1109/TAES.1970.310128"
+  },
+  {
+    "formula_id": "FC-03",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Wilkening (2000) shoot-look-shoot (SLS) salvo model",
+    "equation_math": "P_SLS(n) = 1 - (1 - P1)^n1 * (1 - P2)^n2",
+    "equation_latex": "N_s = \\left\\lfloor \\frac{T_{\\mathrm{window}}}{t_{\\mathrm{cycle}}} \\right\\rfloor, \\quad P_{\\mathrm{SLS}} = 1 - (1 - p_1)^{n_1}(1 - p_2)^{n_2}",
+    "code_form": "fc_03_wilkening_sls_salvo(p1, n1_shots, p2=None, n2_shots=0)",
+    "variables_units": "n_1, n_2 shoot-look-shoot wave shots; p_1, p_2 per-shot kill probabilities",
+    "validity_assumptions": "Discrete shoot-assess-shoot timeline with non-zero battle damage assessment latency",
+    "mc_role": "Interactive Engagement Doctrine Lab (Track 3)",
+    "applies_to_classes": "C-UAS salvo planning, defense layers",
+    "source_id": "S96; S94",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1080/08929880008426475"
+  },
+  {
+    "formula_id": "FC-04",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Washburn (2002) upper & lower salvo kill bounds",
+    "equation_math": "P_lower <= P_actual <= P_upper for correlated vs independent shots",
+    "equation_latex": "1 - (1 - p_1)^n \\quad (\\text{upper indep.}), \\quad P_{\\mathrm{corr,lower}} \\le P_{\\mathrm{actual}} \\le P_{\\mathrm{indep,upper}}",
+    "code_form": "fc_04_washburn_salvo_bounds(p_single, n_shots)",
+    "variables_units": "p_single single-shot Pk; n_shots salvo size; SULR/SOLR stochastic dependence bounds",
+    "validity_assumptions": "Bounds positively correlated occasion errors vs independent round dispersion",
+    "mc_role": "Guarantees conservative vs optimistic salvo sizing brackets",
+    "applies_to_classes": "C-UAS salvos, artillery volleys",
+    "source_id": "S94; S95",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://calhoun.nps.edu/server/api/core/bitstreams/cd8074f7-6c94-4afa-96e7-f23a057befe5/content"
+  },
+  {
+    "formula_id": "FC-05",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Glazebrook-Washburn Gittins SLS priority index",
+    "equation_math": "nu_i = (V_i * p_i) / (1 - beta_i * (1 - p_i))",
+    "equation_latex": "\\nu_i = \\frac{V_i\\,p_i}{1 - \\beta_i\\,(1 - p_i)}",
+    "code_form": "fc_05_gittins_priority_index(target_value, p_kill_shot, discount_factor=0.95)",
+    "variables_units": "V_i threat value; p_i shot kill probability; beta_i time/survivability discount; nu_i index",
+    "validity_assumptions": "Dynamic Bayesian/Markov multi-armed bandit shoot-look-shoot allocation",
+    "mc_role": "Optimal target scheduling across heterogeneous drone waves",
+    "applies_to_classes": "C-UAS swarm defense, WTA",
+    "source_id": "S94; S110",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://calhoun.nps.edu/server/api/core/bitstreams/cd8074f7-6c94-4afa-96e7-f23a057befe5/content"
+  },
+  {
+    "formula_id": "FC-06",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Closing-target usable engagement window & wreck carry-on",
+    "equation_math": "R_min_safe = v_uas * sqrt(2*h/g) * drag_decay + R_frag_safety; usable = max(0, R_max - R_min_safe)",
+    "equation_latex": "R_{\\min,\\mathrm{safe}} = v_{\\mathrm{uas}}\\sqrt{\\frac{2 h_{\\mathrm{intercept}}}{g}}\\,\\eta_{\\mathrm{drag}} + R_{\\mathrm{blast/frag}}, \\quad \\Delta R_{\\mathrm{usable}} = \\max(0,\\; R_{\\max} - R_{\\min,\\mathrm{safe}})",
+    "code_form": "fc_06_usable_engagement_window(v_uas_mps, h_intercept_m, r_max_m)",
+    "variables_units": "v_uas closing speed (m/s); h_intercept burst height (m); R_max P80/P50 limit (m)",
+    "validity_assumptions": "Ballistic debris carry-on of neutralized drone mass toward defended asset",
+    "mc_role": "Computes hard usable window [R_min_safe, R_max] before leaker breach",
+    "applies_to_classes": "C-UAS terminal defense",
+    "source_id": "S99; S101",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://home.army.mil/knox/1817/4863/2551/AR_385-63_Range_Safety.pdf"
+  },
+  {
+    "formula_id": "FC-07",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Arrhenius propellant stabilizer consumption rate",
+    "equation_math": "k(T) = A * exp(-Ea / (R * T)) * f_humidity",
+    "equation_latex": "k(T) = A \\exp\\!\\left(-\\frac{E_a}{R T}\\right) f_{\\mathrm{RH}}, \\quad C_{\\mathrm{stab}}(t) = \\max\\!\\left(0,\\; C_0 - k(T_{\\mathrm{eq}})\\,t\\right)",
+    "code_form": "fc_07_arrhenius_stabilizer_rate(temp_c, ea_j_mol=95000.0, a_per_year=1.8e15, humidity_factor=1.0)",
+    "variables_units": "Ea activation energy (J/mol); A pre-exponential (1/yr); R = 8.31446 J/(mol K); T (C)",
+    "validity_assumptions": "NATO AOP-48 / STANAG 4527 pseudo-zero-order stabilizer depletion in NC propellants",
+    "mc_role": "Long-term depot surveillance & auto-ignition shelf-life warnings",
+    "applies_to_classes": "All gun propellants, IATG 07.10",
+    "source_id": "S61",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://www.un.org/disarmament/convarms/ammunition/iatg/"
+  },
+  {
+    "formula_id": "FC-08",
+    "module": "Fire control, doctrine & surveillance",
+    "name": "Frank-Kamenetskii thermal runaway criticality parameter",
+    "equation_math": "delta = (Q * rho * A * r^2 * Ea) / (k_th * R * T_amb^2) * exp(-Ea / (R * T_amb))",
+    "equation_latex": "\\delta = \\frac{Q\\,\\rho\\,A\\,r_0^2\\,E_a}{\\lambda_{\\mathrm{th}} R T_{\\mathrm{amb}}^2}\\,\\exp\\!\\left(-\\frac{E_a}{R T_{\\mathrm{amb}}}\\right) > \\delta_{\\mathrm{crit}}",
+    "code_form": "fc_08_frank_kamenetskii_delta(q_j_kg, rho_kg_m3, a_pre_s, radius_m, ea_j_mol, lambda_w_mk, t_amb_k)",
+    "variables_units": "Q heat of reaction (J/kg); r_0 characteristic half-thickness (m); lambda_th conductivity (W/m K); delta_crit ~ 2.0..3.32",
+    "validity_assumptions": "Conduction-controlled self-heating geometry criterion (delta_crit = 0.88 slab, 2.00 cyl, 3.32 sphere)",
+    "mc_role": "Cook-off and bulk propellant self-heating criticality margin",
+    "applies_to_classes": "Sustained C-UAS barrels, ECM magazines",
+    "source_id": "S61; S79",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://www.un.org/disarmament/convarms/ammunition/iatg/"
+  },
+  {
+    "formula_id": "VV-01",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "ASME V&V 20 comparison error & validation uncertainty",
+    "equation_math": "E = S - D; u_val = sqrt(u_num^2 + u_input^2 + u_D^2); ratio = |E| / u_val",
+    "equation_latex": "E = S - D, \\quad u_{\\mathrm{val}} = \\sqrt{u_{\\mathrm{num}}^2 + u_{\\mathrm{input}}^2 + u_D^2}, \\quad \\mathrm{ratio} = \\frac{|E|}{u_{\\mathrm{val}}}",
+    "code_form": "vv_01_asme_vv20_validation(sim_val, exp_val, u_num, u_input, u_data)",
+    "variables_units": "S simulation prediction; D experimental mean; u_num/u_input/u_D quadrature uncertainties",
+    "validity_assumptions": "ASME V&V 20-2009 independent numerical, input, and experimental uncertainties",
+    "mc_role": "Blind holdout model validation gate in cuas_scientific_vv.py",
+    "applies_to_classes": "All V&V workflows",
+    "source_id": "S84; S85",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://www.asme.org/codes-standards/find-codes-standards/v-v-20-standard-verification-validation-computational-fluid-dynamics-heat-transfer"
+  },
+  {
+    "formula_id": "VV-02",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Ferson-Oberkampf area validation metric (AVM)",
+    "equation_math": "d_area(F_sim, S_exp) = integral_{-inf}^{+inf} |F_sim(x) - S_exp(x)| dx",
+    "equation_latex": "d(F_{\\mathrm{sim}}, S_{\\mathrm{exp}}) = \\int_{-\\infty}^{+\\infty} \\left|F_{\\mathrm{sim}}(x) - S_{\\mathrm{exp}}(x)\\right| dx",
+    "code_form": "vv_02_ferson_oberkampf_avm(sim_samples, exp_samples)",
+    "variables_units": "F_sim simulated CDF; S_exp empirical EDF; d integral area discrepancy in units of X",
+    "validity_assumptions": "Captures both mean bias and dispersion/shape mismatch in stochastic outputs",
+    "mc_role": "Distributional validation score & epistemic interval width",
+    "applies_to_classes": "All stochastic outputs",
+    "source_id": "S85; S114",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1017/CBO9780511760396"
+  },
+  {
+    "formula_id": "VV-03",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Wald (1945) sequential probability ratio test (SPRT)",
+    "equation_math": "Lambda = d*ln(p1/p0) + (n-d)*ln((1-p1)/(1-p0)); A = ln((1-beta)/alpha); B = ln(beta/(1-alpha))",
+    "equation_latex": "\\Lambda_n = d \\ln\\!\\frac{p_1}{p_0} + (n-d)\\ln\\!\\frac{1-p_1}{1-p_0}, \\quad \\ln\\!\\left(\\frac{\\beta}{1-\\alpha}\\right) < \\Lambda_n < \\ln\\!\\left(\\frac{1-\\beta}{\\alpha}\\right)",
+    "code_form": "vv_03_wald_sprt(passes, total, p0, p1, alpha=0.05, beta=0.10)",
+    "variables_units": "p0 null hypothesis rate; p1 alternative rate; alpha Type-I, beta Type-II error",
+    "validity_assumptions": "Bernoulli trial sequence with stationary trial outcome probability",
+    "mc_role": "Live range-day accept/reject tap tracker cutting required test rounds",
+    "applies_to_classes": "Range lot acceptance & V&V",
+    "source_id": "S86",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1214/aoms/1177731118"
+  },
+  {
+    "formula_id": "VV-04",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Clopper-Pearson exact binomial confidence interval",
+    "equation_math": "p_low = Beta_inv(alpha/2; k, n-k+1); p_high = Beta_inv(1-alpha/2; k+1, n-k)",
+    "equation_latex": "p_L = B^{-1}\\!\\left(\\frac{\\alpha}{2};\\, k,\\, n - k + 1\\right), \\quad p_U = B^{-1}\\!\\left(1 - \\frac{\\alpha}{2};\\, k + 1,\\, n - k\\right)",
+    "code_form": "vv_04_clopper_pearson_ci(successes, trials, confidence=0.95)",
+    "variables_units": "k successes; n Bernoulli trials; B^-1 inverse incomplete beta quantile",
+    "validity_assumptions": "Exact conservative coverage >= 1 - alpha even at k=0 or k=n",
+    "mc_role": "Small-N live-fire kill-probability confidence bounds",
+    "applies_to_classes": "All binomial kill/fuze tests",
+    "source_id": "S87; S100",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1093/biomet/26.4.404"
+  },
+  {
+    "formula_id": "VV-05",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Agresti-Coull adjusted binomial confidence interval",
+    "equation_math": "n_tilde = n + z^2; p_tilde = (k + 0.5*z^2)/n_tilde; CI = p_tilde +/- z*sqrt(p_tilde*(1-p_tilde)/n_tilde)",
+    "equation_latex": "\\tilde{n} = n + z^2, \\quad \\tilde{p} = \\frac{k + \\frac{1}{2}z^2}{\\tilde{n}}, \\quad \\mathrm{CI} = \\tilde{p} \\pm z\\sqrt{\\frac{\\tilde{p}(1-\\tilde{p})}{\\tilde{n}}}",
+    "code_form": "vv_05_agresti_coull_ci(successes, trials, confidence=0.95)",
+    "variables_units": "k successes; n trials; z standard normal quantile",
+    "validity_assumptions": "Add-two-successes/two-failures interval at 95% avoiding Clopper-Pearson over-conservatism",
+    "mc_role": "Salvo/doctrine CI comparison",
+    "applies_to_classes": "All binomial pass/fail data",
+    "source_id": "S100",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1080/00031305.1998.10480550"
+  },
+  {
+    "formula_id": "VV-06",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Morris (1991) elementary effects global screening",
+    "equation_math": "EE_i = [Y(x + Delta*e_i) - Y(x)] / Delta; mu_star = mean(|EE_i|); sigma = std(EE_i)",
+    "equation_latex": "\\mathrm{EE}_i^{(r)} = \\frac{Y(\\mathbf{x}^{(r)} + \\Delta \\mathbf{e}_i) - Y(\\mathbf{x}^{(r)})}{\\Delta}, \\quad \\mu_i^* = \\frac{1}{R}\\sum_{r=1}^R |\\mathrm{EE}_i^{(r)}|",
+    "code_form": "vv_06_morris_elementary_effects(ee_values)",
+    "variables_units": "Delta OAT grid step; R trajectories; mu* overall influence; sigma non-linearity/interaction",
+    "validity_assumptions": "Normalized parameter hypercube trajectories over p levels",
+    "mc_role": "Fast parameter screening in cuas_v21_science.py",
+    "applies_to_classes": "Global sensitivity analysis",
+    "source_id": "S109; S64",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1080/00401706.1991.10484804"
+  },
+  {
+    "formula_id": "VV-07",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Saltelli / Jansen (2010) Sobol total-effect estimator",
+    "equation_math": "S_Ti = (1 / (2*N)) * sum((Y_A - Y_AB_i)^2) / Var(Y)",
+    "equation_latex": "S_{T,i} = \\frac{\\frac{1}{2N}\\sum_{k=1}^N \\left[f(\\mathbf{A}_k) - f(\\mathbf{A}_{\\mathbf{B},k}^{(i)})\\right]^2}{\\mathrm{Var}(Y)}",
+    "code_form": "vv_07_jansen_sobol_total_index(y_a, y_ab_i)",
+    "variables_units": "A, B independent QMC matrices; A_B^(i) column-swapped sample; S_Ti total variance share",
+    "validity_assumptions": "Jansen non-negative estimator for nonlinear / high-interaction models",
+    "mc_role": "Exact variance-based sensitivity attribution",
+    "applies_to_classes": "All Monte Carlo outputs",
+    "source_id": "S77; S64",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/j.cpc.2009.09.018"
+  },
+  {
+    "formula_id": "VV-08",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Matern-5/2 Gaussian Process covariance kernel",
+    "equation_math": "k(r) = sigma_f^2 * (1 + sqrt(5)*r/l + 5*r^2/(3*l^2)) * exp(-sqrt(5)*r/l)",
+    "equation_latex": "k_{5/2}(r) = \\sigma_f^2 \\left(1 + \\frac{\\sqrt{5}\\,r}{\\ell} + \\frac{5\\,r^2}{3\\,\\ell^2}\\right)\\exp\\!\\left(-\\frac{\\sqrt{5}\\,r}{\\ell}\\right)",
+    "code_form": "vv_08_matern52_kernel(r_dist, length_scale=1.0, sigma_f=1.0)",
+    "variables_units": "r Euclidean/ARD scaled distance; ell correlation length scale; sigma_f signal std",
+    "validity_assumptions": "Twice mean-square differentiable stationary Gaussian random field",
+    "mc_role": "GP surrogate emulator & multi-objective Pareto optimizer in cuas_v21_science.py",
+    "applies_to_classes": "Surrogate modeling & BO",
+    "source_id": "S115",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.7551/mitpress/3206.001.0001"
   }
 ]

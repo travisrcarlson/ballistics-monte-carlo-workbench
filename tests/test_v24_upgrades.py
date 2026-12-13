@@ -30,7 +30,7 @@ from ammo_mc.small_arms import compute_rotor_micro_doppler_signature
 
 def test_v24_explainer_modes_webm_and_showcase_gifs() -> None:
     """Verify transonic_shock & mach_stem explainers, WebM HTML5 capture, and README GIFs."""
-    assert ammo_mc.__version__ == "2.4.0"
+    assert ammo_mc.__version__ == "2.5.0"
     assert set(EXPLAINER_MODES) == {
         "eotvos",
         "coriolis",
@@ -127,7 +127,7 @@ def test_v24_micro_doppler_urban_canyon_and_networked_c2() -> None:
 def test_v24_api_and_cli_endpoints() -> None:
     """Verify v2.4 FastAPI routes and Typer CLI subcommands."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.4.0"
+    assert client.get("/health").json()["version"] == "2.5.0"
     assert client.get("/physics/explainer/transonic_shock").status_code == 200
     assert client.get("/physics/explainer/mach_stem").status_code == 200
 

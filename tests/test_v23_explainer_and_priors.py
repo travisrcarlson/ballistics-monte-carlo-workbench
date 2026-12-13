@@ -39,7 +39,7 @@ from ammo_mc.validation import run_extended_vv_benchmarks
 
 def test_singh_2020_sphere_drag_and_rk4_wiring() -> None:
     """Verify Singh et al. (2020) generalized Cd correlation, vectorized array, and RK4 integration."""
-    assert ammo_mc.__version__ == "2.4.0"
+    assert ammo_mc.__version__ == "2.5.0"
 
     cd_sup = sphere_drag_singh_2020(1000.0, 2.0)
     assert math.isclose(cd_sup, 1.1006, abs_tol=2e-3)
@@ -149,7 +149,7 @@ def test_v23_vv_benchmarks_briefings_api_and_cli() -> None:
     assert len(pptx_b) > 10_000
 
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.4.0"
+    assert client.get("/health").json()["version"] == "2.5.0"
     assert client.get("/aero/sphere-drag-compare?re=5000").status_code == 200
     pp = client.get("/cuas/paper-presets")
     assert pp.status_code == 200

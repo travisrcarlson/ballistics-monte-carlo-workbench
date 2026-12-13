@@ -1,0 +1,1418 @@
+"""Expanded Governed Scientific Equations Library (`EA-01`..`VV-08`) & Interactive Sandbox.
+
+Implements 44 additional provenance-tracked, `@register_formula`-decorated functions across
+five engineering domains (expanding the Knowledge Base from 96 -> 140 formulas), plus an
+interactive parameter-evaluation and 1D sweep engine (`evaluate_sandbox_equation`,
+`sweep_sandbox_equation`, `get_equation_catalog`).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+
+from ammo_mc.data import get_kb
+from ammo_mc.formulas_registry import FORMULA_REGISTRY, ProvenanceTracker, register_formula
+
+
+# =============================================================================
+# 1. COMPRESSIBLE AERO & SHOCK PHYSICS (EA-01 .. EA-09)
+# =============================================================================
+
+
+@register_formula("EA-01")
+def ea_01_sutherland_viscosity(temp_k: float = 288.15) -> float:
+    """Sutherland dynamic air viscosity law mu(T) [Pa*s] (`S116`)."""
+    from ammo_mc.aero_sphere import sutherland_air_viscosity
+
+    return float(sutherland_air_viscosity(temp_k))
+
+
+@register_formula("EA-02")
+def ea_02_cipm2007_air_density(
+    temp_c: float = 15.0,
+    pressure_pa: float = 101325.0,
+    rh_frac: float = 0.50,
+) -> dict[str, float]:
+    """CIPM-2007 moist air density & speed of sound (`S90`)."""
+    from ammo_mc.cuas_ballistics_v2 import cipm_2007_air_density
+
+    return dict(cipm_2007_air_density(temp_c=temp_c, pressure_pa=pressure_pa, rh_fraction=rh_frac))
+
+
+@register_formula("EA-03")
+def ea_03_morrison_sphere_drag(re: float = 1.0e4) -> float:
+    """Morrison (2013) C1-smooth incompressible sphere drag Cd(Re) (`S72`)."""
+    from ammo_mc.aero_sphere import sphere_drag_incompressible_morrison
+
+    return float(sphere_drag_incompressible_morrison(re))
+
+
+@register_formula("EA-04")
+def ea_04_singh_universal_sphere_drag(
+    re: float = 5.0e4,
+    mach: float = 1.25,
+    gamma: float = 1.4,
+) -> float:
+    """Singh et al. (2022) universal compressible-rarefied sphere drag Cd(Re, M) (`S105`)."""
+    from ammo_mc.aero_sphere import sphere_drag_singh_2020
+
+    return float(sphere_drag_singh_2020(re=re, mach=mach, gamma=gamma))
+
+
+@register_formula("EA-05")
+def ea_05_log_law_wind_profile(
+    altitude_m: float = 25.0,
+    wind_ref_mps: float = 8.0,
+    z_ref_m: float = 10.0,
+    z0_m: float = 0.03,
+) -> float:
+    """Prandtl-von Karman neutral boundary-layer logarithmic wind shear u(z) (`S113`)."""
+    from ammo_mc.cuas_ballistics_v2 import surface_layer_wind_log_law
+
+    return float(surface_layer_wind_log_law(u_ref_mps=wind_ref_mps, z_m=altitude_m, z_ref_m=z_ref_m, z0_m=z0_m))
+
+
+@register_formula("EA-06")
+def ea_06_didion_crosswind_drift(
+    crosswind_mps: float = 5.0,
+    tof_s: float = 0.14,
+    range_m: float = 40.0,
+    v0_mps: float = 400.0,
+) -> float:
+    """Didion closed-form flat-fire crosswind lag drift y = w*(t - R/v0) [m] (`S27; S43`)."""
+    from ammo_mc.aero_sphere import didion_crosswind_drift_m
+
+    return float(didion_crosswind_drift_m(crosswind_mps=crosswind_mps, tof_s=tof_s, range_m=range_m, v0_mps=v0_mps))
+
+
+@register_formula("EA-07")
+def ea_07_mach_cone_angle(mach: float = 2.0) -> dict[str, float]:
+    """Supersonic Mach cone half-angle mu = arcsin(1/M) and cone slope (`S27; S105`)."""
+    m = float(mach)
+    if m < 1.0:
+        return {"mach": m, "is_supersonic": False, "mach_angle_deg": 90.0, "mach_angle_rad": math.pi / 2.0, "sin_mu": 1.0}
+    sin_mu = 1.0 / m
+    mu_rad = math.asin(sin_mu)
+    return {
+        "mach": m,
+        "is_supersonic": True,
+        "mach_angle_deg": float(math.degrees(mu_rad)),
+        "mach_angle_rad": float(mu_rad),
+        "sin_mu": float(sin_mu),
+    }
+
+
+@register_formula("EA-08")
+def ea_08_normal_shock_jump(mach: float = 2.0, gamma: float = 1.4) -> dict[str, float]:
+    """Rankine-Hugoniot 1D normal shock pressure, density, temperature & M2 ratios (`S11; S27`)."""
+    m = max(1.0, float(mach))
+    g = max(1.01, float(gamma))
+    m2 = m * m
+    p_ratio = 1.0 + (2.0 * g / (g + 1.0)) * (m2 - 1.0)
+    rho_ratio = ((g + 1.0) * m2) / (2.0 + (g - 1.0) * m2)
+    t_ratio = p_ratio / rho_ratio
+    m_downstream_sq = (1.0 + 0.5 * (g - 1.0) * m2) / max(g * m2 - 0.5 * (g - 1.0), 1e-12)
+    return {
+        "mach_upstream": m,
+        "p2_p1": float(p_ratio),
+        "rho2_rho1": float(rho_ratio),
+        "T2_T1": float(t_ratio),
+        "mach_downstream": float(math.sqrt(max(m_downstream_sq, 0.0))),
+    }
+
+
+@register_formula("EA-09")
+def ea_09_mach_stem_triple_point(
+    hob_m: float = 10.0,
+    ground_range_m: float = 20.0,
+    w_tnt_kg: float = 4.0,
+) -> dict[str, float]:
+    """UFC 3-340-02 airburst Mach-stem reflection transition and triple-point elevation (`S11; S01`)."""
+    h = max(0.1, float(hob_m))
+    r = max(0.0, float(ground_range_m))
+    w = max(0.01, float(w_tnt_kg))
+    z_hob = h / (w ** (1.0 / 3.0))
+    # Critical regular-to-Mach incidence transition (~39 deg -> tan ~ 0.81) shifted slightly with scaled HOB
+    tan_alpha = 0.78 + 0.06 * min(z_hob, 3.0)
+    r_trans = h * tan_alpha
+    if r <= r_trans:
+        h_tp = 0.0
+        regime = "regular_reflection"
+    else:
+        c_m = 0.28 / (1.0 + 0.05 * z_hob)
+        h_tp = c_m * ((r - r_trans) ** 1.15)
+        regime = "mach_stem"
+    return {
+        "hob_m": h,
+        "ground_range_m": r,
+        "r_transition_m": float(r_trans),
+        "triple_point_height_m": float(h_tp),
+        "scaled_hob": float(z_hob),
+        "regime": regime,
+    }
+
+
+# =============================================================================
+# 2. C-UAS BALLISTICS & ARMOR / CONCRETE TERMINAL EFFECTS (CU-01 .. CU-11)
+# =============================================================================
+
+
+@register_formula("CU-01")
+def cu_01_optimal_pattern_radius(
+    n_pellets: float = 27.0,
+    a_target_m2: float = 0.025,
+    sigma_aim_m: float = 0.25,
+) -> dict[str, Any]:
+    """Optimal circular-normal shotgun pattern radius maximizing single-shot Pk (`S43; S94; S107`)."""
+    from ammo_mc.cuas_rigor import optimal_pattern_radius_closed_form
+
+    return dict(
+        optimal_pattern_radius_closed_form(
+            n_pellets=n_pellets,
+            vulnerable_area_m2=a_target_m2,
+            sigma_a_m=sigma_aim_m,
+        )
+    )
+
+
+@register_formula("CU-02")
+def cu_02_negative_binomial_hit_prob(
+    mu_hits: float = 2.0,
+    kappa_clump: float = 4.0,
+) -> float:
+    """Negative-binomial overdispersed shot-cloud hit probability (`S43; S81`)."""
+    mu = max(0.0, float(mu_hits))
+    kap = max(1e-3, float(kappa_clump))
+    if mu == 0.0:
+        return 0.0
+    return float(1.0 - (kap / (kap + mu)) ** kap)
+
+
+@register_formula("CU-03")
+def cu_03_recht_ipson_residual_velocity(
+    v_strike_mps: float = 300.0,
+    v50_normal_mps: float = 120.0,
+    obliquity_deg: float = 30.0,
+    a_plug: float = 1.0,
+) -> dict[str, Any]:
+    """Recht-Ipson (1963) oblique perforation limit V50(theta) & residual speed V_r (`S75; S83`)."""
+    vs = max(0.0, float(v_strike_mps))
+    v50_0 = max(1.0, float(v50_normal_mps))
+    theta = max(0.0, min(85.0, float(obliquity_deg)))
+    cos_t = max(0.10, math.cos(math.radians(theta)))
+    # Oblique effective limit scales as V50_0 / cos(theta)^0.85
+    v_bl = v50_0 / (cos_t ** 0.85)
+    a_fac = max(0.1, min(1.0, float(a_plug)))
+    if vs <= v_bl:
+        v_r = 0.0
+        perforates = False
+    else:
+        v_r = a_fac * math.sqrt(vs * vs - v_bl * v_bl)
+        perforates = True
+    return {
+        "v_strike_mps": vs,
+        "v50_oblique_mps": float(v_bl),
+        "v_residual_mps": float(v_r),
+        "perforates": perforates,
+        "ricochet": not perforates and theta >= 55.0,
+    }
+
+
+@register_formula("CU-04")
+def cu_04_wen_frp_ballistic_limit(
+    projectile_mass_kg: float = 0.003,
+    diameter_m: float = 0.005,
+    thickness_m: float = 0.003,
+    rho_t_kg_m3: float = 1550.0,
+    sigma_e_pa: float = 260.0e6,
+) -> dict[str, Any]:
+    """Wen (2000) FRP / CFRP composite laminate ballistic limit velocity V_bl (`S92; S106`)."""
+    from ammo_mc.cuas_ballistics_v2 import wen_2000_frp_ballistic_limit
+
+    return dict(
+        wen_2000_frp_ballistic_limit(
+            pellet_mass_kg=projectile_mass_kg,
+            pellet_diam_m=diameter_m,
+            thickness_m=thickness_m,
+            rho_target_kg_m3=rho_t_kg_m3,
+            sigma_e_pa=sigma_e_pa,
+        )
+    )
+
+
+@register_formula("CU-05")
+def cu_05_faa_shear_plugging_v50(
+    mass_kg: float = 0.003,
+    diameter_m: float = 0.005,
+    thickness_m: float = 0.002,
+    material: str = "2024-T351 Al",
+    obliquity_deg: float = 0.0,
+) -> dict[str, Any]:
+    """FAA shear-plugging metallic airframe ballistic limit velocity V50 (`S93`)."""
+    from ammo_mc.cuas_ballistics_v2 import faa_shear_plugging_v50
+
+    return dict(
+        faa_shear_plugging_v50(
+            pellet_mass_kg=mass_kg,
+            pellet_diam_m=diameter_m,
+            thickness_m=thickness_m,
+            material=material,
+            obliquity_deg=obliquity_deg,
+        )
+    )
+
+
+@register_formula("CU-06")
+def cu_06_saami_recoil_impulse(
+    shot_mass_g: float = 35.4,
+    powder_mass_g: float = 2.164,
+    v0_mps: float = 388.62,
+    gun_mass_kg: float = 3.18,
+) -> dict[str, float]:
+    """SAAMI momentum-balance shotgun free-recoil impulse & energy (`S91; S26`)."""
+    from ammo_mc.cuas_ballistics_v2 import compute_saami_recoil_impulse
+
+    return dict(
+        compute_saami_recoil_impulse(
+            shot_mass_g=shot_mass_g,
+            propellant_mass_g=powder_mass_g,
+            v0_mps=v0_mps,
+            gun_mass_kg=gun_mass_kg,
+        )
+    )
+
+
+@register_formula("CU-07")
+def cu_07_rotor_blade_strike_prob(
+    radial_frac: float = 0.60,
+    n_blades: int = 3,
+    mean_chord_m: float = 0.022,
+    rotor_radius_m: float = 0.12,
+    rpm: float = 12000.0,
+    pellet_velocity_mps: float = 250.0,
+) -> float:
+    """Swept rotor-disk solidity & blade-strike probability (`S49; S107`)."""
+    from ammo_mc.small_arms_pkg.geometry import compute_rotor_blade_strike_probability
+
+    return float(
+        compute_rotor_blade_strike_probability(
+            radial_frac=radial_frac,
+            n_blades=n_blades,
+            mean_chord_m=mean_chord_m,
+            rotor_radius_m=rotor_radius_m,
+            rpm=rpm,
+            pellet_velocity_mps=pellet_velocity_mps,
+        )
+    )
+
+
+@register_formula("CU-08")
+def cu_08_forrestal_concrete_penetration(
+    mass_kg: float = 43.2,
+    diameter_m: float = 0.155,
+    velocity_mps: float = 450.0,
+    crh_psi: float = 3.0,
+    fc_mpa: float = 35.0,
+) -> dict[str, Any]:
+    """Forrestal-Frew (1994/1998) rigid ogive-nose concrete penetration depth (`S73; S111; S118`)."""
+    from ammo_mc.terminal_concrete import forrestal_frew_concrete_penetration
+
+    return dict(
+        forrestal_frew_concrete_penetration(
+            mass_kg=mass_kg,
+            diameter_m=diameter_m,
+            velocity_mps=velocity_mps,
+            crh_psi=crh_psi,
+            fc_mpa=fc_mpa,
+        )
+    )
+
+
+@register_formula("CU-09")
+def cu_09_ndrc_concrete_limits(
+    mass_kg: float = 43.2,
+    diameter_m: float = 0.155,
+    velocity_mps: float = 450.0,
+    fc_mpa: float = 35.0,
+    nose_factor_n: float = 1.0,
+) -> dict[str, Any]:
+    """Modified NDRC concrete depth, perforation & back-face scabbing limits (`S11; S111; S119`)."""
+    from ammo_mc.terminal_concrete import ndrc_concrete_perforation_and_scabbing
+
+    return dict(
+        ndrc_concrete_perforation_and_scabbing(
+            mass_kg=mass_kg,
+            diameter_m=diameter_m,
+            velocity_mps=velocity_mps,
+            fc_mpa=fc_mpa,
+            nose_factor_n=nose_factor_n,
+        )
+    )
+
+
+@register_formula("CU-10")
+def cu_10_tate_alekseevskii_interface(
+    v_mps: float = 1650.0,
+    rho_p: float = 17600.0,
+    rho_t: float = 7850.0,
+    y_p_pa: float = 1.1e9,
+    r_t_pa: float = 4.2e9,
+) -> dict[str, float]:
+    """Tate-Alekseevskii (1967) 1D eroding long-rod interface speed u and threshold (`S74; S120; S57`)."""
+    v = max(0.0, float(v_mps))
+    rp = max(100.0, float(rho_p))
+    rt = max(100.0, float(rho_t))
+    yp = max(0.0, float(y_p_pa))
+    rt_str = max(0.0, float(r_t_pa))
+
+    # Threshold velocity where penetration begins (u -> 0)
+    if rt_str > yp:
+        v_crit = math.sqrt(2.0 * (rt_str - yp) / rp)
+    else:
+        v_crit = 0.0
+
+    if v <= v_crit:
+        return {"v_mps": v, "u_interface_mps": 0.0, "v_erosion_mps": v, "v_crit_mps": float(v_crit), "eroding": False}
+
+    # Solve 0.5*rp*(v - u)^2 + yp = 0.5*rt*u^2 + rt_str
+    # (rp - rt)*u^2 - 2*rp*v*u + (rp*v^2 + 2*(yp - rt_str)) = 0
+    a_q = rp - rt
+    b_q = -2.0 * rp * v
+    c_q = rp * v * v + 2.0 * (yp - rt_str)
+    if abs(a_q) < 1e-6:
+        u = -c_q / b_q
+    else:
+        disc = max(0.0, b_q * b_q - 4.0 * a_q * c_q)
+        sqrt_d = math.sqrt(disc)
+        u1 = (-b_q - sqrt_d) / (2.0 * a_q)
+        u2 = (-b_q + sqrt_d) / (2.0 * a_q)
+        # Physical root satisfies 0 <= u <= v
+        cands = [cand for cand in (u1, u2) if 0.0 <= cand <= v]
+        u = min(cands) if cands else max(0.0, min(v, u1))
+
+    return {
+        "v_mps": v,
+        "u_interface_mps": float(u),
+        "v_erosion_mps": float(v - u),
+        "v_crit_mps": float(v_crit),
+        "eroding": bool(u > 0.0),
+    }
+
+
+@register_formula("CU-11")
+def cu_11_era_flyer_velocity(
+    c_exp_kg_m2: float = 4.5,
+    m_plate_kg_m2: float = 18.0,
+    gurney_vel_mps: float = 2400.0,
+    configuration: str = "asymmetric_tamped",
+) -> float:
+    """Explosive Reactive Armor (ERA) Gurney flyer-plate velocity (`S05; S58`)."""
+    from ammo_mc.advanced_armor import calculate_era_flyer_velocity
+
+    cfg = "symmetric" if str(configuration).strip().lower() == "symmetric" else "asymmetric_tamped"
+    return float(
+        calculate_era_flyer_velocity(
+            c_exp_kg_m2=c_exp_kg_m2,
+            m_plate_kg_m2=m_plate_kg_m2,
+            gurney_vel_mps=gurney_vel_mps,
+            configuration=cfg,
+        )
+    )
+
+
+# =============================================================================
+# 3. SENSORS, RADAR, OPTICS & EW (SE-01 .. SE-08)
+# =============================================================================
+
+
+@register_formula("SE-01")
+def se_01_radar_range_equation(
+    pt_w: float = 250.0,
+    gain_dbi: float = 26.0,
+    freq_ghz: float = 15.0,
+    rcs_m2: float = 0.015,
+    snr_min_db: float = 13.0,
+    noise_figure_db: float = 4.5,
+    bandwidth_hz: float = 1.0e6,
+    loss_db: float = 3.0,
+) -> float:
+    """Monostatic radar detection range R_max [m] (`S51; S104`)."""
+    k_b = 1.380649e-23
+    t0 = 290.0
+    pt = max(1e-3, float(pt_w))
+    g_lin = 10.0 ** (float(gain_dbi) / 10.0)
+    lam = 299_792_458.0 / max(1e6, float(freq_ghz) * 1e9)
+    rcs = max(1e-6, float(rcs_m2))
+    snr_min = 10.0 ** (float(snr_min_db) / 10.0)
+    f_n = 10.0 ** (float(noise_figure_db) / 10.0)
+    l_s = 10.0 ** (float(loss_db) / 10.0)
+    bn = max(1.0, float(bandwidth_hz))
+    num = pt * (g_lin ** 2) * (lam ** 2) * rcs
+    den = ((4.0 * math.pi) ** 3) * k_b * t0 * bn * f_n * snr_min * l_s
+    return float((num / max(den, 1e-30)) ** 0.25)
+
+
+@register_formula("SE-02")
+def se_02_projectile_rcs_po(
+    calibre_m: float = 0.155,
+    length_m: float = 0.85,
+    aspect_angle_deg: float = 25.0,
+    frequency_ghz: float = 3.2,
+) -> float:
+    """Physical optics ogive-cylinder & UAV aspect RCS [m^2] (`S51; S102`)."""
+    from ammo_mc.radar import calculate_projectile_rcs
+
+    return float(
+        calculate_projectile_rcs(
+            calibre_m=calibre_m,
+            length_m=length_m,
+            aspect_angle_deg=aspect_angle_deg,
+            frequency_ghz=frequency_ghz,
+        )
+    )
+
+
+@register_formula("SE-03")
+def se_03_rotor_micro_doppler(
+    n_blades: int = 3,
+    rotor_radius_m: float = 0.12,
+    rpm: float = 12000.0,
+    radar_freq_ghz: float = 15.0,
+    aspect_deg: float = 0.0,
+    n_rotors: int = 4,
+) -> dict[str, float]:
+    """Rotor blade-pass micro-Doppler flash bandwidth & coherent SNR range multiplier (`S46; S47; S108`)."""
+    from ammo_mc.small_arms_pkg.geometry import compute_rotor_micro_doppler_signature
+
+    return dict(
+        compute_rotor_micro_doppler_signature(
+            n_blades=n_blades,
+            rotor_radius_m=rotor_radius_m,
+            rpm=rpm,
+            radar_freq_ghz=radar_freq_ghz,
+            aspect_deg=aspect_deg,
+            n_rotors=n_rotors,
+        )
+    )
+
+
+@register_formula("SE-04")
+def se_04_friis_path_loss_db(range_m: float = 1000.0, freq_ghz: float = 2.4) -> float:
+    """Friis free-space RF transmission path loss FSPL [dB] (`S56; S117`)."""
+    r = max(0.1, float(range_m))
+    lam = 299_792_458.0 / max(1e6, float(freq_ghz) * 1e9)
+    return float(20.0 * math.log10((4.0 * math.pi * r) / lam))
+
+
+@register_formula("SE-05")
+def se_05_ew_jamming_to_signal_db(
+    pj_w: float = 500.0,
+    gj_dbi: float = 10.0,
+    r_jam_m: float = 1500.0,
+    ps_w: float = 2.0,
+    gs_dbi: float = 3.0,
+    r_sig_m: float = 3000.0,
+) -> float:
+    """Standoff electronic warfare Jamming-to-Signal (J/S) ratio [dB] (`S56; S117`)."""
+    pj = max(1e-6, float(pj_w))
+    ps = max(1e-6, float(ps_w))
+    gj = 10.0 ** (float(gj_dbi) / 10.0)
+    gs = 10.0 ** (float(gs_dbi) / 10.0)
+    rj = max(1.0, float(r_jam_m))
+    rs = max(1.0, float(r_sig_m))
+    js_lin = (pj * gj / (ps * gs)) * ((rs / rj) ** 2)
+    return float(10.0 * math.log10(max(js_lin, 1e-12)))
+
+
+@register_formula("SE-06")
+def se_06_beer_lambert_transmission(gamma_per_km: float = 0.25, range_km: float = 2.0) -> float:
+    """Beer-Lambert atmospheric aerosol/smoke optical transmittance tau (`S56; S103`)."""
+    return float(math.exp(-max(0.0, float(gamma_per_km)) * max(0.0, float(range_km))))
+
+
+@register_formula("SE-07")
+def se_07_acoustic_spl_db(
+    lw_db: float = 155.0,
+    range_m: float = 50.0,
+    alpha_db_per_m: float = 0.005,
+) -> float:
+    """Acoustic spherical spreading & ISO 9613 atmospheric absorption SPL [dB] (`S112; S01`)."""
+    r = max(0.5, float(range_m))
+    spread = 20.0 * math.log10(r) + 10.0 * math.log10(4.0 * math.pi)
+    return float(float(lw_db) - spread - max(0.0, float(alpha_db_per_m)) * r)
+
+
+@register_formula("SE-08")
+def se_08_urban_canyon_reflection(
+    corridor_width_m: float = 16.0,
+    muzzle_peak_1m_db: float = 165.0,
+    firing_elevation_deg: float = 35.0,
+) -> dict[str, Any]:
+    """Urban canyon reverberant facade reflection gain & backstop arrest summary (`S112; S99`)."""
+    from ammo_mc.cuas_safety_envelope import evaluate_urban_canyon_facades
+
+    # Evaluate using representative synthetic fallout fan so scalar reflection gain is returned immediately
+    xs = np.linspace(40.0, 220.0, 20)
+    ys = np.zeros_like(xs)
+    return dict(
+        evaluate_urban_canyon_facades(
+            firing_azimuth_deg=0.0,
+            firing_elevation_deg=firing_elevation_deg,
+            muzzle_peak_1m_db=muzzle_peak_1m_db,
+            fallout_x_m=xs,
+            fallout_y_m=ys,
+            corridor_width_m=corridor_width_m,
+        )
+    )
+
+
+# =============================================================================
+# 4. FIRE CONTROL, DOCTRINE & SURVEILLANCE (FC-01 .. FC-08)
+# =============================================================================
+
+
+@register_formula("FC-01")
+def fc_01_proportional_navigation(
+    range_m: float = 1200.0,
+    closing_velocity_mps: float = 450.0,
+    los_rate_rad_s: float = 0.04,
+    n_prime: float = 3.5,
+    a_target_perp_mps2: float = 15.0,
+) -> dict[str, float]:
+    """True & Augmented Proportional Navigation lateral acceleration command [m/s^2] (`S54`)."""
+    from ammo_mc.guidance import proportional_navigation_acceleration
+
+    r_val = max(10.0, float(range_m))
+    vc = max(1.0, float(closing_velocity_mps))
+    r_tgt = np.array([r_val, 0.0, 0.0], dtype=np.float64)
+    r_msl = np.array([0.0, 0.0, 0.0], dtype=np.float64)
+    v_msl = np.array([vc, 0.0, 0.0], dtype=np.float64)
+    # Orthogonal relative velocity creates exact requested LOS rate: omega = v_perp / R
+    v_tgt = np.array([0.0, float(los_rate_rad_s) * r_val, 0.0], dtype=np.float64)
+    a_tgt = np.array([0.0, float(a_target_perp_mps2), 0.0], dtype=np.float64)
+    a_tpn, tel = proportional_navigation_acceleration(r_tgt, v_tgt, r_msl, v_msl, N_prime=n_prime, law="TPN")
+    a_apn, _ = proportional_navigation_acceleration(r_tgt, v_tgt, r_msl, v_msl, N_prime=n_prime, a_target=a_tgt, law="APN")
+    return {
+        "a_tpn_mps2": float(np.linalg.norm(a_tpn)),
+        "a_apn_mps2": float(np.linalg.norm(a_apn)),
+        "closing_velocity_mps": float(tel["closing_velocity_mps"]),
+        "los_rate_rad_s": float(tel["los_rate_rad_s"]),
+    }
+
+
+@register_formula("FC-02")
+def fc_02_singer_maneuver_correlation(
+    dt_s: float = 0.05,
+    tau_maneuver_s: float = 2.0,
+    sigma_accel_mps2: float = 12.0,
+) -> dict[str, float]:
+    """Singer (1970) correlated target acceleration transition factor & process variance (`S44; S45`)."""
+    dt = max(1e-4, float(dt_s))
+    tau = max(0.05, float(tau_maneuver_s))
+    sig = max(0.0, float(sigma_accel_mps2))
+    phi = math.exp(-dt / tau)
+    q_disc = (sig * sig) * (1.0 - phi * phi)
+    return {
+        "phi_k": float(phi),
+        "q_discrete_mps4": float(q_disc),
+        "sigma_innovation_mps2": float(math.sqrt(max(0.0, q_disc))),
+    }
+
+
+@register_formula("FC-03")
+def fc_03_wilkening_sls_salvo(
+    p1: float = 0.45,
+    n1_shots: int = 2,
+    p2: float = 0.45,
+    n2_shots: int = 2,
+) -> float:
+    """Wilkening (2000) two-wave Shoot-Look-Shoot (SLS) cumulative kill probability (`S96; S94`)."""
+    from ammo_mc.cuas_rigor import wilkening_ns
+
+    _ = wilkening_ns(2, max(0.01, min(0.99, float(p1))))
+    surv = ((1.0 - max(0.0, min(1.0, float(p1)))) ** max(0, int(n1_shots))) * (
+        (1.0 - max(0.0, min(1.0, float(p2)))) ** max(0, int(n2_shots))
+    )
+    return float(1.0 - surv)
+
+
+@register_formula("FC-04")
+def fc_04_washburn_salvo_bounds(
+    lambda0: float = 1.6,
+    sigma_p_m: float = 0.45,
+    sigma_aim_m: float = 0.30,
+    n_shots: int = 4,
+) -> dict[str, float]:
+    """Washburn (2002) shared-error lower & independent-error upper salvo Pk brackets (`S94; S95`)."""
+    from ammo_mc.cuas_rigor import pk_salvo_brackets
+
+    return dict(pk_salvo_brackets(lambda0=lambda0, sigma_m=sigma_p_m, sigma_a_m=sigma_aim_m, n_shots=n_shots))
+
+
+@register_formula("FC-05")
+def fc_05_gittins_priority_index(
+    target_value: float = 100.0,
+    p_kill_shot: float = 0.45,
+    discount_factor: float = 0.90,
+    p_alive: float = 1.0,
+    shot_cost: float = 0.0,
+) -> float:
+    """Glazebrook-Washburn (2004) SLS Gittins multi-target priority index (`S94; S110`)."""
+    from ammo_mc.cuas_rigor import gittins_sls_index
+
+    q_miss = 1.0 - max(0.0, min(1.0, float(p_kill_shot)))
+    return float(
+        gittins_sls_index(
+            delta=discount_factor,
+            q=q_miss,
+            v=target_value,
+            p=p_alive,
+            c=shot_cost,
+        )
+    )
+
+
+@register_formula("FC-06")
+def fc_06_usable_engagement_window(
+    drone_speed_mps: float = 25.0,
+    drone_altitude_m: float = 15.0,
+    warhead_blast_radius_m: float = 8.0,
+    n_barrels: int = 4,
+) -> dict[str, Any]:
+    """Closing-target usable engagement window [R_min_safe, R_max] with wreck carry-on (`S99; S101`)."""
+    from ammo_mc.cuas_rigor import evaluate_closing_engagement_window
+
+    return dict(
+        evaluate_closing_engagement_window(
+            drone_speed_mps=drone_speed_mps,
+            drone_altitude_m=drone_altitude_m,
+            warhead_blast_radius_m=warhead_blast_radius_m,
+            n_barrels=n_barrels,
+            step_m=10.0,
+        )
+    )
+
+
+@register_formula("FC-07")
+def fc_07_arrhenius_stabilizer_rate(
+    temp_c: float = 40.0,
+    ea_j_mol: float = 95000.0,
+    a_per_year: float = 1.8e15,
+    humidity_factor: float = 1.0,
+    initial_pct: float = 1.45,
+    critical_pct: float = 0.20,
+) -> dict[str, float]:
+    """Arrhenius propellant stabilizer depletion rate & critical service life (`S61`)."""
+    from ammo_mc.surveillance import calculate_arrhenius_rate
+
+    rate_yr = calculate_arrhenius_rate(
+        temp_C=temp_c,
+        ea_J_mol=ea_j_mol,
+        a_per_year=a_per_year,
+        humidity_factor=humidity_factor,
+    )
+    margin = max(0.0, float(initial_pct) - float(critical_pct))
+    years_to_crit = margin / max(rate_yr, 1e-12)
+    return {
+        "k_per_year": float(rate_yr),
+        "years_to_critical": float(years_to_crit),
+        "temp_c": float(temp_c),
+    }
+
+
+@register_formula("FC-08")
+def fc_08_frank_kamenetskii_delta(
+    q_j_kg: float = 3.5e6,
+    rho_kg_m3: float = 1600.0,
+    a_pre_s: float = 1.0e14,
+    radius_m: float = 0.04,
+    ea_j_mol: float = 135000.0,
+    lambda_w_mk: float = 0.22,
+    t_amb_c: float = 71.0,
+    delta_crit: float = 2.00,
+) -> dict[str, Any]:
+    """Frank-Kamenetskii conduction-controlled thermal runaway parameter delta (`S61; S79`)."""
+    r_gas = 8.314462618
+    t_k = max(150.0, float(t_amb_c) + 273.15)
+    num = float(q_j_kg) * float(rho_kg_m3) * float(a_pre_s) * (float(radius_m) ** 2) * float(ea_j_mol)
+    den = max(1e-6, float(lambda_w_mk) * r_gas * (t_k ** 2))
+    delta = (num / den) * math.exp(-float(ea_j_mol) / (r_gas * t_k))
+    return {
+        "delta_fk": float(delta),
+        "delta_crit": float(delta_crit),
+        "runaway_risk": bool(delta > float(delta_crit)),
+        "safety_margin_ratio": float(float(delta_crit) / max(delta, 1e-18)),
+    }
+
+
+# =============================================================================
+# 5. STATISTICAL V&V, SENSITIVITY & SURROGATES (VV-01 .. VV-08)
+# =============================================================================
+
+
+@register_formula("VV-01")
+def vv_01_asme_vv20_validation(
+    sim_val: float = 42.5,
+    exp_val: float = 40.0,
+    u_num: float = 0.4,
+    u_input: float = 1.8,
+    u_data: float = 1.5,
+    k_factor: float = 2.0,
+) -> dict[str, Any]:
+    """ASME V&V 20 validation comparison error E = S - D & uncertainty ratio (`S84; S85`)."""
+    err = float(sim_val) - float(exp_val)
+    u_val = math.sqrt(float(u_num) ** 2 + float(u_input) ** 2 + float(u_data) ** 2)
+    ratio = abs(err) / max(u_val, 1e-12)
+    return {
+        "comparison_error": float(err),
+        "u_val": float(u_val),
+        "validation_ratio": float(ratio),
+        "validated": bool(ratio <= float(k_factor)),
+    }
+
+
+@register_formula("VV-02")
+def vv_02_ferson_oberkampf_avm(
+    sim_samples: list[float] | np.ndarray,
+    exp_samples: list[float] | np.ndarray,
+) -> float:
+    """Ferson & Oberkampf (2008) exact 1-Wasserstein Area Validation Metric (`S85; S114`)."""
+    s = np.sort(np.asarray(sim_samples, dtype=np.float64).ravel())
+    e = np.sort(np.asarray(exp_samples, dtype=np.float64).ravel())
+    if s.size == 0 or e.size == 0:
+        raise ValueError("Both sim_samples and exp_samples must be non-empty.")
+    grid = np.sort(np.unique(np.concatenate([s, e])))
+    if grid.size < 2:
+        return 0.0
+    cdf_s = np.searchsorted(s, grid[:-1], side="right") / float(s.size)
+    cdf_e = np.searchsorted(e, grid[:-1], side="right") / float(e.size)
+    widths = np.diff(grid)
+    return float(np.sum(np.abs(cdf_s - cdf_e) * widths))
+
+
+@register_formula("VV-03")
+def vv_03_wald_sprt(
+    passes: int = 18,
+    total: int = 20,
+    p0: float = 0.70,
+    p1: float = 0.90,
+    alpha: float = 0.05,
+    beta: float = 0.10,
+) -> dict[str, Any]:
+    """Wald (1945) Bernoulli Sequential Probability Ratio Test boundaries & LLR (`S86`)."""
+    n = max(1, int(total))
+    d = max(0, min(n, int(passes)))
+    p0_c = max(1e-4, min(0.9999, float(p0)))
+    p1_c = max(1e-4, min(0.9999, float(p1)))
+    al = max(1e-6, min(0.49, float(alpha)))
+    be = max(1e-6, min(0.49, float(beta)))
+    llr = d * math.log(p1_c / p0_c) + (n - d) * math.log((1.0 - p1_c) / (1.0 - p0_c))
+    upper_a = math.log((1.0 - be) / al)
+    lower_b = math.log(be / (1.0 - al))
+    if llr >= upper_a:
+        decision = "ACCEPT_H1"
+    elif llr <= lower_b:
+        decision = "REJECT_H0"
+    else:
+        decision = "CONTINUE_SAMPLING"
+    return {
+        "llr": float(llr),
+        "upper_log_A": float(upper_a),
+        "lower_log_B": float(lower_b),
+        "A_odds": float(math.exp(upper_a)),
+        "B_odds": float(math.exp(lower_b)),
+        "decision": decision,
+    }
+
+
+@register_formula("VV-04")
+def vv_04_clopper_pearson_ci(
+    successes: int = 16,
+    trials: int = 20,
+    alpha: float = 0.05,
+) -> tuple[float, float]:
+    """Clopper-Pearson (1934) exact binomial confidence interval (`S87; S100`)."""
+    from ammo_mc.cuas_rigor import compute_clopper_pearson_ci
+
+    lo, hi = compute_clopper_pearson_ci(k=successes, n=trials, alpha=alpha)
+    return float(lo), float(hi)
+
+
+@register_formula("VV-05")
+def vv_05_agresti_coull_ci(
+    successes: int = 16,
+    trials: int = 20,
+    alpha: float = 0.05,
+) -> tuple[float, float]:
+    """Agresti-Coull (1998) adjusted binomial confidence interval (`S100`)."""
+    from ammo_mc.cuas_rigor import compute_agresti_coull_ci
+
+    lo, hi = compute_agresti_coull_ci(k=successes, n=trials, alpha=alpha)
+    return float(lo), float(hi)
+
+
+@register_formula("VV-06")
+def vv_06_morris_elementary_effects(ee_values: list[float] | np.ndarray) -> dict[str, float]:
+    """Morris (1991) elementary effects screening statistics mu*, mu, sigma (`S109; S64`)."""
+    arr = np.asarray(ee_values, dtype=np.float64).ravel()
+    if arr.size == 0:
+        raise ValueError("ee_values must be non-empty.")
+    return {
+        "mu_star": float(np.mean(np.abs(arr))),
+        "mu_signed": float(np.mean(arr)),
+        "sigma": float(np.std(arr, ddof=1)) if arr.size > 1 else 0.0,
+        "n_trajectories": int(arr.size),
+    }
+
+
+@register_formula("VV-07")
+def vv_07_jansen_sobol_total_index(
+    y_a: list[float] | np.ndarray,
+    y_ab_i: list[float] | np.ndarray,
+) -> float:
+    """Saltelli / Jansen (2010) non-negative Sobol total-effect sensitivity index S_Ti (`S77; S64`)."""
+    ya = np.asarray(y_a, dtype=np.float64).ravel()
+    yabi = np.asarray(y_ab_i, dtype=np.float64).ravel()
+    if ya.size != yabi.size or ya.size < 2:
+        raise ValueError("y_a and y_ab_i must have matching lengths >= 2.")
+    var_y = float(np.var(np.concatenate([ya, yabi]), ddof=1))
+    if var_y <= 1e-18:
+        return 0.0
+    num = float(np.mean((ya - yabi) ** 2)) * 0.5
+    return float(max(0.0, min(1.0, num / var_y)))
+
+
+@register_formula("VV-08")
+def vv_08_matern52_kernel(
+    r_dist: float = 0.5,
+    length_scale: float = 1.0,
+    sigma_f: float = 1.0,
+) -> float:
+    """Matern-5/2 isotropic Gaussian Process covariance kernel k(r) (`S115`)."""
+    r = abs(float(r_dist))
+    ell = max(1e-6, float(length_scale))
+    sf2 = float(sigma_f) ** 2
+    z = math.sqrt(5.0) * (r / ell)
+    return float(sf2 * (1.0 + z + (z * z) / 3.0) * math.exp(-z))
+
+
+# =============================================================================
+# 6. INTERACTIVE SANDBOX CATALOG, EVALUATION & 1D SWEEP ENGINE
+# =============================================================================
+
+
+EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
+    "IB-01": {
+        "formula_id": "IB-01",
+        "primary_output_key": "_scalar",
+        "output_label": "Propellant Burn Rate",
+        "output_unit": "m/s",
+        "sweep_default_param": "p_Pa",
+        "params": [
+            {"name": "beta", "label": "Burning Rate Coefficient (beta)", "unit": "m/(s*Pa^alpha)", "default": 1.2e-7, "min": 1.0e-9, "max": 1.0e-4, "step": 1.0e-8},
+            {"name": "p_Pa", "label": "Chamber Pressure (p)", "unit": "Pa", "default": 3.0e8, "min": 1.0e6, "max": 7.0e8, "step": 1.0e7},
+            {"name": "alpha", "label": "Pressure Exponent (alpha)", "unit": "-", "default": 0.85, "min": 0.30, "max": 1.20, "step": 0.02},
+        ],
+    },
+    "EB-07": {
+        "formula_id": "EB-07",
+        "primary_output_key": "_scalar",
+        "output_label": "Gyroscopic Stability Factor Sg",
+        "output_unit": "-",
+        "sweep_default_param": "p_spin_rad_s",
+        "params": [
+            {"name": "ix_kg_m2", "label": "Axial Moment Ix", "unit": "kg*m^2", "default": 0.145, "min": 1e-6, "max": 2.0, "step": 0.01},
+            {"name": "iy_kg_m2", "label": "Transverse Moment Iy", "unit": "kg*m^2", "default": 1.65, "min": 1e-5, "max": 20.0, "step": 0.05},
+            {"name": "p_spin_rad_s", "label": "Axial Spin Rate (p)", "unit": "rad/s", "default": 1800.0, "min": 200.0, "max": 6000.0, "step": 50.0},
+            {"name": "rho_kg_m3", "label": "Air Density (rho)", "unit": "kg/m^3", "default": 1.225, "min": 0.2, "max": 1.5, "step": 0.05},
+            {"name": "d_m", "label": "Calibre Diameter (d)", "unit": "m", "default": 0.155, "min": 0.005, "max": 0.25, "step": 0.005},
+            {"name": "v_rel_mps", "label": "Velocity (v)", "unit": "m/s", "default": 820.0, "min": 100.0, "max": 1500.0, "step": 20.0},
+            {"name": "c_ma", "label": "Overturning Moment Deriv (CMa)", "unit": "1/rad", "default": 3.5, "min": 0.5, "max": 10.0, "step": 0.2},
+        ],
+    },
+    "EB-10": {
+        "formula_id": "EB-10",
+        "primary_output_key": "a_east",
+        "output_label": "Eastward Coriolis Acceleration",
+        "output_unit": "m/s^2",
+        "sweep_default_param": "lat_deg",
+        "params": [
+            {"name": "v_east", "label": "East Velocity", "unit": "m/s", "default": 750.0, "min": -1200.0, "max": 1200.0, "step": 50.0},
+            {"name": "v_north", "label": "North Velocity", "unit": "m/s", "default": 200.0, "min": -1200.0, "max": 1200.0, "step": 50.0},
+            {"name": "v_up", "label": "Vertical Velocity", "unit": "m/s", "default": 150.0, "min": -500.0, "max": 800.0, "step": 25.0},
+            {"name": "lat_deg", "label": "Latitude", "unit": "deg", "default": 45.0, "min": -89.0, "max": 89.0, "step": 5.0},
+        ],
+    },
+    "TB-03": {
+        "formula_id": "TB-03",
+        "primary_output_key": "_scalar",
+        "output_label": "Kingery-Bulmash Incident Overpressure",
+        "output_unit": "kPa",
+        "sweep_default_param": "Z",
+        "params": [
+            {"name": "Z", "label": "Hopkinson-Cranz Scaled Distance (Z)", "unit": "m/kg^(1/3)", "default": 2.5, "min": 0.2, "max": 35.0, "step": 0.5},
+            {"name": "W", "label": "TNT Equivalent Charge Mass", "unit": "kg", "default": 5.0, "min": 0.05, "max": 5000.0, "step": 0.5},
+        ],
+    },
+    "TF-01": {
+        "formula_id": "TF-01",
+        "primary_output_key": "_scalar",
+        "output_label": "Gurney Initial Fragment Velocity",
+        "output_unit": "m/s",
+        "sweep_default_param": "C_charge_kg",
+        "params": [
+            {"name": "M_case_kg", "label": "Metal Case Mass (M)", "unit": "kg", "default": 32.0, "min": 0.1, "max": 200.0, "step": 1.0},
+            {"name": "C_charge_kg", "label": "HE Charge Mass (C)", "unit": "kg", "default": 10.5, "min": 0.05, "max": 100.0, "step": 0.5},
+            {"name": "gurney_mps", "label": "Gurney Constant sqrt(2E)", "unit": "m/s", "default": 2700.0, "min": 1800.0, "max": 3100.0, "step": 50.0},
+        ],
+    },
+    "TV-01": {
+        "formula_id": "TV-01",
+        "primary_output_key": "_scalar",
+        "output_label": "Carleton Damage Probability Pk",
+        "output_unit": "-",
+        "sweep_default_param": "x_m",
+        "params": [
+            {"name": "x_m", "label": "Downrange Offset (x)", "unit": "m", "default": 12.0, "min": 0.0, "max": 100.0, "step": 2.0},
+            {"name": "y_m", "label": "Crossrange Offset (y)", "unit": "m", "default": 4.0, "min": 0.0, "max": 100.0, "step": 2.0},
+            {"name": "Rx_m", "label": "Lethal Semi-Axis Rx", "unit": "m", "default": 20.0, "min": 1.0, "max": 100.0, "step": 1.0},
+            {"name": "Ry_m", "label": "Lethal Semi-Axis Ry", "unit": "m", "default": 15.0, "min": 1.0, "max": 100.0, "step": 1.0},
+        ],
+    },
+    "EA-04": {
+        "formula_id": "EA-04",
+        "primary_output_key": "_scalar",
+        "output_label": "Singh Universal Sphere Drag Cd",
+        "output_unit": "-",
+        "sweep_default_param": "mach",
+        "params": [
+            {"name": "re", "label": "Reynolds Number (Re)", "unit": "-", "default": 5.0e4, "min": 10.0, "max": 5.0e5, "step": 1000.0},
+            {"name": "mach", "label": "Mach Number (M)", "unit": "-", "default": 1.25, "min": 0.05, "max": 4.0, "step": 0.05},
+            {"name": "gamma", "label": "Specific Heat Ratio (gamma)", "unit": "-", "default": 1.4, "min": 1.1, "max": 1.67, "step": 0.05},
+        ],
+    },
+    "EA-08": {
+        "formula_id": "EA-08",
+        "primary_output_key": "p2_p1",
+        "output_label": "Normal Shock Pressure Jump p2/p1",
+        "output_unit": "-",
+        "sweep_default_param": "mach",
+        "params": [
+            {"name": "mach", "label": "Upstream Mach Number (M1)", "unit": "-", "default": 2.0, "min": 1.0, "max": 6.0, "step": 0.1},
+            {"name": "gamma", "label": "Specific Heat Ratio (gamma)", "unit": "-", "default": 1.4, "min": 1.1, "max": 1.67, "step": 0.05},
+        ],
+    },
+    "EA-09": {
+        "formula_id": "EA-09",
+        "primary_output_key": "triple_point_height_m",
+        "output_label": "Mach-Stem Triple-Point Height",
+        "output_unit": "m",
+        "sweep_default_param": "ground_range_m",
+        "params": [
+            {"name": "hob_m", "label": "Height of Burst (HOB)", "unit": "m", "default": 10.0, "min": 1.0, "max": 60.0, "step": 1.0},
+            {"name": "ground_range_m", "label": "Ground Range (R)", "unit": "m", "default": 25.0, "min": 1.0, "max": 100.0, "step": 2.0},
+            {"name": "w_tnt_kg", "label": "TNT Charge Mass", "unit": "kg", "default": 4.0, "min": 0.1, "max": 200.0, "step": 0.5},
+        ],
+    },
+    "CU-03": {
+        "formula_id": "CU-03",
+        "primary_output_key": "v_residual_mps",
+        "output_label": "Recht-Ipson Residual Velocity",
+        "output_unit": "m/s",
+        "sweep_default_param": "obliquity_deg",
+        "params": [
+            {"name": "v_strike_mps", "label": "Striking Velocity (Vs)", "unit": "m/s", "default": 320.0, "min": 50.0, "max": 1200.0, "step": 10.0},
+            {"name": "v50_normal_mps", "label": "Normal V50 Limit", "unit": "m/s", "default": 120.0, "min": 30.0, "max": 600.0, "step": 10.0},
+            {"name": "obliquity_deg", "label": "Impact Obliquity Angle", "unit": "deg", "default": 30.0, "min": 0.0, "max": 80.0, "step": 5.0},
+            {"name": "a_plug", "label": "Plug Inertia Ratio a", "unit": "-", "default": 1.0, "min": 0.4, "max": 1.0, "step": 0.05},
+        ],
+    },
+    "CU-04": {
+        "formula_id": "CU-04",
+        "primary_output_key": "v_bl_mps",
+        "output_label": "Wen (2000) CFRP Ballistic Limit V_bl",
+        "output_unit": "m/s",
+        "sweep_default_param": "thickness_m",
+        "params": [
+            {"name": "projectile_mass_kg", "label": "Pellet Mass (mp)", "unit": "kg", "default": 0.003, "min": 0.0002, "max": 0.05, "step": 0.0005},
+            {"name": "diameter_m", "label": "Pellet Diameter (D)", "unit": "m", "default": 0.005, "min": 0.0015, "max": 0.02, "step": 0.0005},
+            {"name": "thickness_m", "label": "CFRP Laminate Thickness (T)", "unit": "m", "default": 0.003, "min": 0.0005, "max": 0.015, "step": 0.0005},
+            {"name": "rho_t_kg_m3", "label": "CFRP Density", "unit": "kg/m^3", "default": 1550.0, "min": 1100.0, "max": 2200.0, "step": 50.0},
+            {"name": "sigma_e_pa", "label": "Elastic Limit sigma_e", "unit": "Pa", "default": 260.0e6, "min": 50.0e6, "max": 600.0e6, "step": 10.0e6},
+        ],
+    },
+    "CU-08": {
+        "formula_id": "CU-08",
+        "primary_output_key": "penetration_m",
+        "output_label": "Forrestal-Frew Concrete Depth",
+        "output_unit": "m",
+        "sweep_default_param": "velocity_mps",
+        "params": [
+            {"name": "mass_kg", "label": "Projectile Mass (M)", "unit": "kg", "default": 43.2, "min": 0.5, "max": 500.0, "step": 2.0},
+            {"name": "diameter_m", "label": "Projectile Diameter (d)", "unit": "m", "default": 0.155, "min": 0.02, "max": 0.40, "step": 0.01},
+            {"name": "velocity_mps", "label": "Impact Velocity (Vs)", "unit": "m/s", "default": 450.0, "min": 100.0, "max": 1200.0, "step": 25.0},
+            {"name": "crh_psi", "label": "Ogive Nose CRH (psi)", "unit": "cal", "default": 3.0, "min": 1.0, "max": 10.0, "step": 0.5},
+            {"name": "fc_mpa", "label": "Concrete Strength f'c", "unit": "MPa", "default": 35.0, "min": 15.0, "max": 120.0, "step": 5.0},
+        ],
+    },
+    "CU-10": {
+        "formula_id": "CU-10",
+        "primary_output_key": "u_interface_mps",
+        "output_label": "Penetration Interface Speed u",
+        "output_unit": "m/s",
+        "sweep_default_param": "v_mps",
+        "params": [
+            {"name": "v_mps", "label": "Rod Impact Velocity (v)", "unit": "m/s", "default": 1650.0, "min": 500.0, "max": 3000.0, "step": 50.0},
+            {"name": "rho_p", "label": "Penetrator Density (WHA/DU)", "unit": "kg/m^3", "default": 17600.0, "min": 7800.0, "max": 19500.0, "step": 200.0},
+            {"name": "rho_t", "label": "Target Armor Density (RHA)", "unit": "kg/m^3", "default": 7850.0, "min": 2700.0, "max": 10000.0, "step": 200.0},
+            {"name": "y_p_pa", "label": "Rod Strength Yp", "unit": "Pa", "default": 1.1e9, "min": 0.2e9, "max": 2.5e9, "step": 0.1e9},
+            {"name": "r_t_pa", "label": "Target Resistance Rt", "unit": "Pa", "default": 4.2e9, "min": 1.0e9, "max": 9.0e9, "step": 0.2e9},
+        ],
+    },
+    "CU-11": {
+        "formula_id": "CU-11",
+        "primary_output_key": "_scalar",
+        "output_label": "ERA Gurney Flyer-Plate Speed",
+        "output_unit": "m/s",
+        "sweep_default_param": "m_plate_kg_m2",
+        "params": [
+            {"name": "c_exp_kg_m2", "label": "Explosive Areal Mass (C)", "unit": "kg/m^2", "default": 4.5, "min": 1.0, "max": 20.0, "step": 0.5},
+            {"name": "m_plate_kg_m2", "label": "Flyer Plate Areal Mass (M)", "unit": "kg/m^2", "default": 18.0, "min": 2.0, "max": 60.0, "step": 1.0},
+            {"name": "gurney_vel_mps", "label": "Explosive Gurney Velocity", "unit": "m/s", "default": 2400.0, "min": 1800.0, "max": 2900.0, "step": 50.0},
+        ],
+    },
+    "SE-01": {
+        "formula_id": "SE-01",
+        "primary_output_key": "_scalar",
+        "output_label": "Radar Max Detection Range",
+        "output_unit": "m",
+        "sweep_default_param": "rcs_m2",
+        "params": [
+            {"name": "pt_w", "label": "Transmit Peak Power (Pt)", "unit": "W", "default": 250.0, "min": 1.0, "max": 10000.0, "step": 25.0},
+            {"name": "gain_dbi", "label": "Antenna Gain (G)", "unit": "dBi", "default": 26.0, "min": 6.0, "max": 45.0, "step": 1.0},
+            {"name": "freq_ghz", "label": "Carrier Frequency (f)", "unit": "GHz", "default": 15.0, "min": 1.0, "max": 94.0, "step": 1.0},
+            {"name": "rcs_m2", "label": "Target RCS (sigma)", "unit": "m^2", "default": 0.015, "min": 0.0005, "max": 1.0, "step": 0.005},
+            {"name": "snr_min_db", "label": "Required SNR_min", "unit": "dB", "default": 13.0, "min": 5.0, "max": 25.0, "step": 0.5},
+        ],
+    },
+    "SE-03": {
+        "formula_id": "SE-03",
+        "primary_output_key": "radar_range_multiplier",
+        "output_label": "Micro-Doppler Range Gain Multiplier",
+        "output_unit": "x",
+        "sweep_default_param": "rpm",
+        "params": [
+            {"name": "n_blades", "label": "Blades per Rotor", "unit": "-", "default": 3, "min": 2, "max": 6, "step": 1},
+            {"name": "rotor_radius_m", "label": "Rotor Radius", "unit": "m", "default": 0.12, "min": 0.03, "max": 0.50, "step": 0.01},
+            {"name": "rpm", "label": "Rotor Speed", "unit": "RPM", "default": 12000.0, "min": 2000.0, "max": 30000.0, "step": 500.0},
+            {"name": "radar_freq_ghz", "label": "Radar Frequency", "unit": "GHz", "default": 15.0, "min": 1.0, "max": 77.0, "step": 1.0},
+            {"name": "aspect_deg", "label": "Aspect Angle", "unit": "deg", "default": 0.0, "min": 0.0, "max": 85.0, "step": 5.0},
+            {"name": "n_rotors", "label": "Rotor Count", "unit": "-", "default": 4, "min": 1, "max": 8, "step": 1},
+        ],
+    },
+    "SE-05": {
+        "formula_id": "SE-05",
+        "primary_output_key": "_scalar",
+        "output_label": "EW Jamming-to-Signal Ratio (J/S)",
+        "output_unit": "dB",
+        "sweep_default_param": "r_jam_m",
+        "params": [
+            {"name": "pj_w", "label": "Jammer Power (Pj)", "unit": "W", "default": 500.0, "min": 1.0, "max": 10000.0, "step": 50.0},
+            {"name": "gj_dbi", "label": "Jammer Antenna Gain (Gj)", "unit": "dBi", "default": 10.0, "min": 0.0, "max": 30.0, "step": 1.0},
+            {"name": "r_jam_m", "label": "Jammer Range (Rj)", "unit": "m", "default": 1500.0, "min": 50.0, "max": 20000.0, "step": 100.0},
+            {"name": "ps_w", "label": "Protected Signal Power (Ps)", "unit": "W", "default": 2.0, "min": 0.1, "max": 500.0, "step": 0.5},
+            {"name": "gs_dbi", "label": "Signal Antenna Gain (Gs)", "unit": "dBi", "default": 3.0, "min": 0.0, "max": 25.0, "step": 1.0},
+            {"name": "r_sig_m", "label": "Protected Link Range (Rs)", "unit": "m", "default": 3000.0, "min": 50.0, "max": 30000.0, "step": 100.0},
+        ],
+    },
+    "SE-07": {
+        "formula_id": "SE-07",
+        "primary_output_key": "_scalar",
+        "output_label": "Sound Pressure Level Lp(R)",
+        "output_unit": "dB",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "lw_db", "label": "Source Sound Power Lw", "unit": "dB", "default": 165.0, "min": 90.0, "max": 210.0, "step": 2.0},
+            {"name": "range_m", "label": "Stand-Off Distance (R)", "unit": "m", "default": 50.0, "min": 1.0, "max": 500.0, "step": 5.0},
+            {"name": "alpha_db_per_m", "label": "Atmospheric Absorption", "unit": "dB/m", "default": 0.005, "min": 0.0, "max": 0.05, "step": 0.001},
+        ],
+    },
+    "FC-07": {
+        "formula_id": "FC-07",
+        "primary_output_key": "years_to_critical",
+        "output_label": "Propellant Years to Critical Stabilizer",
+        "output_unit": "yr",
+        "sweep_default_param": "temp_c",
+        "params": [
+            {"name": "temp_c", "label": "Equivalent Storage Temp", "unit": "C", "default": 40.0, "min": 0.0, "max": 75.0, "step": 2.5},
+            {"name": "ea_j_mol", "label": "Activation Energy (Ea)", "unit": "J/mol", "default": 95000.0, "min": 70000.0, "max": 130000.0, "step": 1000.0},
+            {"name": "initial_pct", "label": "Initial Stabilizer %", "unit": "%", "default": 1.45, "min": 0.4, "max": 3.0, "step": 0.05},
+            {"name": "critical_pct", "label": "Critical Threshold %", "unit": "%", "default": 0.20, "min": 0.1, "max": 0.6, "step": 0.05},
+        ],
+    },
+    "FC-08": {
+        "formula_id": "FC-08",
+        "primary_output_key": "delta_fk",
+        "output_label": "Frank-Kamenetskii Parameter delta",
+        "output_unit": "-",
+        "sweep_default_param": "t_amb_c",
+        "params": [
+            {"name": "radius_m", "label": "Charge Half-Thickness r0", "unit": "m", "default": 0.04, "min": 0.005, "max": 0.30, "step": 0.005},
+            {"name": "t_amb_c", "label": "Ambient Temperature", "unit": "C", "default": 71.0, "min": 20.0, "max": 220.0, "step": 5.0},
+            {"name": "ea_j_mol", "label": "Activation Energy (Ea)", "unit": "J/mol", "default": 135000.0, "min": 80000.0, "max": 180000.0, "step": 2500.0},
+            {"name": "lambda_w_mk", "label": "Thermal Conductivity", "unit": "W/(m*K)", "default": 0.22, "min": 0.05, "max": 1.0, "step": 0.02},
+        ],
+    },
+    "VV-01": {
+        "formula_id": "VV-01",
+        "primary_output_key": "validation_ratio",
+        "output_label": "ASME V&V 20 Ratio |E| / u_val",
+        "output_unit": "-",
+        "sweep_default_param": "sim_val",
+        "params": [
+            {"name": "sim_val", "label": "Simulation Prediction (S)", "unit": "-", "default": 42.5, "min": 10.0, "max": 100.0, "step": 0.5},
+            {"name": "exp_val", "label": "Experimental Mean (D)", "unit": "-", "default": 40.0, "min": 10.0, "max": 100.0, "step": 0.5},
+            {"name": "u_num", "label": "Numerical Uncertainty u_num", "unit": "-", "default": 0.4, "min": 0.0, "max": 5.0, "step": 0.1},
+            {"name": "u_input", "label": "Input Uncertainty u_input", "unit": "-", "default": 1.8, "min": 0.0, "max": 10.0, "step": 0.2},
+            {"name": "u_data", "label": "Experimental Uncertainty u_D", "unit": "-", "default": 1.5, "min": 0.0, "max": 10.0, "step": 0.2},
+        ],
+    },
+    "VV-03": {
+        "formula_id": "VV-03",
+        "primary_output_key": "llr",
+        "output_label": "Wald SPRT Log-Likelihood Ratio",
+        "output_unit": "-",
+        "sweep_default_param": "passes",
+        "params": [
+            {"name": "passes", "label": "Observed Kills / Passes (d)", "unit": "count", "default": 18, "min": 0, "max": 60, "step": 1},
+            {"name": "total", "label": "Total Rounds Fired (n)", "unit": "count", "default": 20, "min": 1, "max": 60, "step": 1},
+            {"name": "p0", "label": "Null Rate H0 (p0)", "unit": "-", "default": 0.70, "min": 0.05, "max": 0.90, "step": 0.05},
+            {"name": "p1", "label": "Target Rate H1 (p1)", "unit": "-", "default": 0.90, "min": 0.10, "max": 0.99, "step": 0.05},
+        ],
+    },
+    "VV-08": {
+        "formula_id": "VV-08",
+        "primary_output_key": "_scalar",
+        "output_label": "Matern-5/2 Covariance k(r)",
+        "output_unit": "-",
+        "sweep_default_param": "r_dist",
+        "params": [
+            {"name": "r_dist", "label": "Separation Distance (r)", "unit": "-", "default": 0.5, "min": 0.0, "max": 5.0, "step": 0.1},
+            {"name": "length_scale", "label": "Correlation Length (ell)", "unit": "-", "default": 1.0, "min": 0.1, "max": 5.0, "step": 0.1},
+            {"name": "sigma_f", "label": "Signal Std (sigma_f)", "unit": "-", "default": 1.0, "min": 0.1, "max": 5.0, "step": 0.1},
+        ],
+    },
+}
+
+
+def get_equation_catalog(
+    domain: str | None = None,
+    query: str = "",
+    flagged_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Return enriched equation metadata records across all 140 governed formulas."""
+    kb = get_kb()
+    dom_filter = None if not domain or domain == "All" else domain.strip().lower()
+    q = query.strip().lower()
+
+    out: list[dict[str, Any]] = []
+    for row in kb.formulas:
+        fid = str(row["formula_id"])
+        mod = str(row["module"])
+        if dom_filter and mod.lower() != dom_filter:
+            continue
+        if flagged_only and not row.get("is_flagged"):
+            continue
+        if q:
+            hay = " ".join(
+                [
+                    fid,
+                    mod,
+                    str(row.get("name", "")),
+                    str(row.get("equation_math", "")),
+                    str(row.get("equation_latex", "")),
+                    str(row.get("variables_units", "")),
+                    str(row.get("source_id", "")),
+                ]
+            ).lower()
+            if q not in hay:
+                continue
+
+        spec = EQUATION_SANDBOX_SPECS.get(fid)
+        fn = FORMULA_REGISTRY.get(fid)
+        out.append(
+            {
+                **row,
+                "is_sandbox_supported": spec is not None,
+                "sandbox_spec": spec,
+                "registered_function": getattr(fn, "__name__", None),
+            }
+        )
+    return out
+
+
+def _extract_primary_scalar(raw_result: Any, primary_key: str) -> float:
+    if primary_key == "_scalar":
+        return float(raw_result)
+    if isinstance(raw_result, dict):
+        return float(raw_result[primary_key])
+    raise KeyError(f"Cannot extract '{primary_key}' from result of type {type(raw_result).__name__}")
+
+
+def _invoke_sandbox_formula(fid: str, merged: dict[str, Any]) -> Any:
+    fn = FORMULA_REGISTRY[fid]
+    if fid == "EB-10":
+        v_mps = np.array([merged["v_east"], merged["v_north"], merged["v_up"]], dtype=np.float64)
+        a_vec = fn(v_mps, lat_rad=math.radians(float(merged["lat_deg"])), az_rad=math.pi / 2.0)
+        return {
+            "a_east": float(a_vec[0]),
+            "a_north": float(a_vec[1]),
+            "a_up": float(a_vec[2]),
+            "magnitude_mps2": float(np.linalg.norm(a_vec)),
+        }
+    return fn(**merged)
+
+
+def evaluate_sandbox_equation(
+    formula_id: str,
+    params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute one sandbox-enabled registered equation inside `ProvenanceTracker`."""
+    fid = str(formula_id).strip().upper()
+    if fid not in EQUATION_SANDBOX_SPECS:
+        raise KeyError(f"Formula '{fid}' is not configured in EQUATION_SANDBOX_SPECS.")
+    spec = EQUATION_SANDBOX_SPECS[fid]
+    kb_row = get_kb().formulas_by_id[fid]
+
+    merged: dict[str, Any] = {}
+    for p in spec["params"]:
+        pname = p["name"]
+        raw_v = (params or {}).get(pname, p["default"])
+        merged[pname] = int(round(float(raw_v))) if isinstance(p["default"], int) else float(raw_v)
+
+    with ProvenanceTracker() as tracker:
+        res = _invoke_sandbox_formula(fid, merged)
+        prov = tracker.to_provenance_dict(seed=None, sampler="analytic", fidelity="exact")
+
+    primary_val = _extract_primary_scalar(res, spec["primary_output_key"])
+    return {
+        "formula_id": fid,
+        "name": str(kb_row["name"]),
+        "module": str(kb_row["module"]),
+        "equation_latex": str(kb_row.get("equation_latex", "")),
+        "source_id": str(kb_row.get("source_id", "")),
+        "inputs": merged,
+        "result": res,
+        "primary_value": float(primary_val),
+        "output_label": str(spec["output_label"]),
+        "output_unit": str(spec["output_unit"]),
+        "provenance": prov,
+    }
+
+
+def sweep_sandbox_equation(
+    formula_id: str,
+    sweep_param: str | None = None,
+    start: float | None = None,
+    stop: float | None = None,
+    points: int = 40,
+    base_params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Generate a 1D sensitivity curve across one sandbox parameter for interactive plotting."""
+    fid = str(formula_id).strip().upper()
+    if fid not in EQUATION_SANDBOX_SPECS:
+        raise KeyError(f"Formula '{fid}' is not configured in EQUATION_SANDBOX_SPECS.")
+    spec = EQUATION_SANDBOX_SPECS[fid]
+    fn = FORMULA_REGISTRY[fid]
+
+    param_name = sweep_param or str(spec["sweep_default_param"])
+    p_meta = next((p for p in spec["params"] if p["name"] == param_name), None)
+    if p_meta is None:
+        raise KeyError(f"Parameter '{param_name}' is not part of sandbox formula '{fid}'.")
+
+    lo = float(p_meta["min"] if start is None else start)
+    hi = float(p_meta["max"] if stop is None else stop)
+    n_pts = max(5, min(200, int(points)))
+    grid = np.linspace(lo, hi, n_pts)
+
+    base = {
+        p["name"]: (int(round(float((base_params or {}).get(p["name"], p["default"]))))
+                    if isinstance(p["default"], int)
+                    else float((base_params or {}).get(p["name"], p["default"])))
+        for p in spec["params"]
+    }
+
+    xs: list[float] = []
+    ys: list[float] = []
+    for val in grid:
+        cur = dict(base)
+        cur[param_name] = int(round(float(val))) if isinstance(p_meta["default"], int) else float(val)
+        res = _invoke_sandbox_formula(fid, cur)
+        xs.append(float(cur[param_name]))
+        ys.append(_extract_primary_scalar(res, spec["primary_output_key"]))
+
+    return {
+        "formula_id": fid,
+        "sweep_param": param_name,
+        "sweep_label": f"{p_meta['label']} ({p_meta['unit']})",
+        "output_key": str(spec["primary_output_key"]),
+        "output_label": str(spec["output_label"]),
+        "output_unit": str(spec["output_unit"]),
+        "x_values": xs,
+        "y_values": ys,
+    }
+
+
+__all__ = [
+    "EQUATION_SANDBOX_SPECS",
+    "evaluate_sandbox_equation",
+    "get_equation_catalog",
+    "sweep_sandbox_equation",
+    "ea_01_sutherland_viscosity",
+    "ea_02_cipm2007_air_density",
+    "ea_03_morrison_sphere_drag",
+    "ea_04_singh_universal_sphere_drag",
+    "ea_05_log_law_wind_profile",
+    "ea_06_didion_crosswind_drift",
+    "ea_07_mach_cone_angle",
+    "ea_08_normal_shock_jump",
+    "ea_09_mach_stem_triple_point",
+    "cu_01_optimal_pattern_radius",
+    "cu_02_negative_binomial_hit_prob",
+    "cu_03_recht_ipson_residual_velocity",
+    "cu_04_wen_frp_ballistic_limit",
+    "cu_05_faa_shear_plugging_v50",
+    "cu_06_saami_recoil_impulse",
+    "cu_07_rotor_blade_strike_prob",
+    "cu_08_forrestal_concrete_penetration",
+    "cu_09_ndrc_concrete_limits",
+    "cu_10_tate_alekseevskii_interface",
+    "cu_11_era_flyer_velocity",
+    "se_01_radar_range_equation",
+    "se_02_projectile_rcs_po",
+    "se_03_rotor_micro_doppler",
+    "se_04_friis_path_loss_db",
+    "se_05_ew_jamming_to_signal_db",
+    "se_06_beer_lambert_transmission",
+    "se_07_acoustic_spl_db",
+    "se_08_urban_canyon_reflection",
+    "fc_01_proportional_navigation",
+    "fc_02_singer_maneuver_correlation",
+    "fc_03_wilkening_sls_salvo",
+    "fc_04_washburn_salvo_bounds",
+    "fc_05_gittins_priority_index",
+    "fc_06_usable_engagement_window",
+    "fc_07_arrhenius_stabilizer_rate",
+    "fc_08_frank_kamenetskii_delta",
+    "vv_01_asme_vv20_validation",
+    "vv_02_ferson_oberkampf_avm",
+    "vv_03_wald_sprt",
+    "vv_04_clopper_pearson_ci",
+    "vv_05_agresti_coull_ci",
+    "vv_06_morris_elementary_effects",
+    "vv_07_jansen_sobol_total_index",
+    "vv_08_matern52_kernel",
+]

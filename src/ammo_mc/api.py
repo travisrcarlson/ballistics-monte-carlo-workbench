@@ -8,7 +8,7 @@ from typing import Any, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 import numpy as np
 from pydantic import BaseModel, Field
 
@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.4.0",
+    version="2.5.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.4.0"
+    version: str = "2.5.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.4.0",
+        version="2.5.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -190,12 +190,83 @@ def get_taxonomy() -> list[dict[str, Any]]:
 
 
 @app.get("/formulas", tags=["Knowledge Base"])
-def list_all_formulas(flagged_only: bool = Query(False, description="Filter for flagged formulas only")) -> list[dict[str, Any]]:
-    """List all 96 governing formulas with source IDs, verification statuses, and FLAG warnings."""
+def list_all_formulas(
+    flagged_only: bool = Query(False, description="Filter for flagged formulas only"),
+    domain: Optional[str] = Query(None, description="Filter by physics module / domain"),
+    query: str = Query("", description="Filter by formula ID, name, variable, or source"),
+) -> list[dict[str, Any]]:
+    """List all 140 governing formulas with LaTeX, source IDs, sandbox support, and FLAG warnings."""
+    from ammo_mc.equations_library import get_equation_catalog
+
+    return get_equation_catalog(domain=domain, query=query, flagged_only=flagged_only)
+
+
+@app.get("/formulas/sandbox/list", tags=["Knowledge Base"])
+def list_sandbox_equations() -> dict[str, Any]:
+    """List all interactive equation sandbox specifications supported for live evaluation & sweeps."""
+    from ammo_mc.equations_library import EQUATION_SANDBOX_SPECS
+
+    return {"total": len(EQUATION_SANDBOX_SPECS), "specs": list(EQUATION_SANDBOX_SPECS.values())}
+
+
+@app.get("/formulas/compendium/markdown", tags=["Knowledge Base"])
+def get_formulas_markdown_compendium(
+    domain: Optional[str] = Query(None, description="Optional physics module filter"),
+) -> PlainTextResponse:
+    """Return full GitHub-ready Markdown + LaTeX compendium of all 140 formulas and 120 sources."""
+    from ammo_mc.literature import export_equations_markdown
+
+    return PlainTextResponse(content=export_equations_markdown(domain=domain), media_type="text/markdown")
+
+
+class FormulaEvaluateRequest(BaseModel):
+    formula_id: str = Field(..., description="Formula ID from /formulas/sandbox/list, e.g. EA-08")
+    params: dict[str, Any] = Field(default_factory=dict, description="Parameter overrides")
+    sweep_param: Optional[str] = Field(default=None, description="Optional parameter name for 1D sensitivity curve")
+    sweep_start: Optional[float] = Field(default=None)
+    sweep_stop: Optional[float] = Field(default=None)
+    sweep_points: int = Field(default=30, ge=5, le=200)
+
+
+@app.post("/formulas/evaluate", tags=["Knowledge Base"], dependencies=[Depends(_verify_api_auth)])
+def evaluate_formula_endpoint(req: FormulaEvaluateRequest) -> dict[str, Any]:
+    """Evaluate a governed sandbox equation and optional 1D sensitivity sweep with provenance."""
+    from ammo_mc.equations_library import evaluate_sandbox_equation, sweep_sandbox_equation
+
+    try:
+        out = evaluate_sandbox_equation(req.formula_id, req.params)
+        if req.sweep_param is not None:
+            out["sweep"] = sweep_sandbox_equation(
+                req.formula_id,
+                sweep_param=req.sweep_param,
+                start=req.sweep_start,
+                stop=req.sweep_stop,
+                points=req.sweep_points,
+                base_params=req.params,
+            )
+        return _to_json_safe(out)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@app.get("/formulas/{formula_id}", tags=["Knowledge Base"])
+def get_formula_by_id(formula_id: str) -> dict[str, Any]:
+    """Retrieve one governed formula entry by ID with linked sources and sandbox schema."""
+    from ammo_mc.equations_library import EQUATION_SANDBOX_SPECS
+
+    fid = formula_id.strip().upper()
     kb = get_kb()
-    if flagged_only:
-        return [f for f in kb.formulas if f.get("is_flagged")]
-    return kb.formulas
+    row = kb.formulas_by_id.get(fid)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown formula_id '{formula_id}'")
+    sids = [s.strip() for s in str(row.get("source_id", "")).replace(",", ";").split(";") if s.strip()]
+    linked_sources = [kb.sources_by_id[s] for s in sids if s in kb.sources_by_id]
+    return {
+        **row,
+        "linked_sources": linked_sources,
+        "is_sandbox_supported": fid in EQUATION_SANDBOX_SPECS,
+        "sandbox_spec": EQUATION_SANDBOX_SPECS.get(fid),
+    }
 
 
 @app.get("/literature", tags=["Knowledge Base"])
