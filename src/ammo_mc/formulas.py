@@ -24,6 +24,8 @@ from ammo_mc.equations_library import (
     ea_07_mach_cone_angle,
     ea_08_normal_shock_jump,
     ea_09_mach_stem_triple_point,
+    ea_10_oblique_shock_theta_beta_m,
+    ea_11_prandtl_meyer_expansion,
     evaluate_sandbox_equation,
     fc_01_proportional_navigation,
     fc_02_singer_maneuver_correlation,
@@ -42,7 +44,9 @@ from ammo_mc.equations_library import (
     se_06_beer_lambert_transmission,
     se_07_acoustic_spl_db,
     se_08_urban_canyon_reflection,
+    se_09_acoustic_ray_refraction,
     sweep_sandbox_equation,
+    sweep_sandbox_equation_2d,
     vv_01_asme_vv20_validation,
     vv_02_ferson_oberkampf_avm,
     vv_03_wald_sprt,
@@ -285,6 +289,8 @@ __all__ = [
     "ea_07_mach_cone_angle",
     "ea_08_normal_shock_jump",
     "ea_09_mach_stem_triple_point",
+    "ea_10_oblique_shock_theta_beta_m",
+    "ea_11_prandtl_meyer_expansion",
     # CU
     "cu_01_optimal_pattern_radius",
     "cu_02_negative_binomial_hit_prob",
@@ -306,6 +312,7 @@ __all__ = [
     "se_06_beer_lambert_transmission",
     "se_07_acoustic_spl_db",
     "se_08_urban_canyon_reflection",
+    "se_09_acoustic_ray_refraction",
     # FC
     "fc_01_proportional_navigation",
     "fc_02_singer_maneuver_correlation",
@@ -329,4 +336,5 @@ __all__ = [
     "evaluate_sandbox_equation",
     "get_equation_catalog",
     "sweep_sandbox_equation",
+    "sweep_sandbox_equation_2d",
 ]

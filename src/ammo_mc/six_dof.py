@@ -24,6 +24,170 @@ import numpy as np
 
 from ammo_mc.environment import eb_04_isa_atmosphere
 
+try:
+    from numba import njit  # type: ignore[import-not-found]
+
+    _HAS_NUMBA = True
+except ImportError:  # pragma: no cover - optional accelerator
+    njit = None
+    _HAS_NUMBA = False
+
+
+def get_6dof_backend_info() -> dict[str, Any]:
+    """Report active 6-DoF RK4 integrator backend (optional Numba JIT vs zero-alloc scalar Python)."""
+    return {
+        "backend": "numba_jit" if _HAS_NUMBA else "scalar_python_fast",
+        "numba_available": bool(_HAS_NUMBA),
+    }
+
+
+def _deriv_scalar_impl(
+    x: float, y: float, z: float,
+    vx: float, vy: float, vz: float,
+    q0: float, q1: float, q2: float, q3: float,
+    p: float, q: float, r: float,
+    calibre_m: float, mass_kg: float, area: float, ix: float, it: float,
+    cd0: float, cd_alpha2: float, cl_alpha: float,
+    cm_alpha: float, cm_q: float, c_lp: float,
+    c_yp_alpha: float, c_np_alpha: float,
+    om_x: float, om_y: float, om_z: float,
+) -> tuple[float, float, float, float, float, float, float, float, float, float, float, float, float]:
+    qn = math.sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3)
+    if qn > 1e-9:
+        inv_qn = 1.0 / qn
+        q0 *= inv_qn; q1 *= inv_qn; q2 *= inv_qn; q3 *= inv_qn
+    else:
+        q0, q1, q2, q3 = 1.0, 0.0, 0.0, 0.0
+
+    # DCM C_B/E (Earth -> Body)
+    c00 = q0*q0 + q1*q1 - q2*q2 - q3*q3
+    c01 = 2.0 * (q1*q2 + q0*q3)
+    c02 = 2.0 * (q1*q3 - q0*q2)
+    c10 = 2.0 * (q1*q2 - q0*q3)
+    c11 = q0*q0 - q1*q1 + q2*q2 - q3*q3
+    c12 = 2.0 * (q2*q3 + q0*q1)
+    c20 = 2.0 * (q1*q3 + q0*q2)
+    c21 = 2.0 * (q2*q3 - q0*q1)
+    c22 = q0*q0 - q1*q1 - q2*q2 + q3*q3
+
+    # Fast ISA density
+    alt = z if z > 0.0 else 0.0
+    if alt <= 11000.0:
+        t_k = 288.15 - 0.0065 * alt
+        t_safe = t_k if t_k > 10.0 else 10.0
+        p_pa = 101325.0 * ((t_safe / 288.15) ** 5.25588)
+    elif alt <= 20000.0:
+        t_k = 216.65
+        p_pa = 22632.04 * math.exp(-0.000157688 * (alt - 11000.0))
+    else:
+        d_alt = alt - 20000.0
+        if d_alt > 12000.0:
+            d_alt = 12000.0
+        t_k = 216.65 + 0.0010 * d_alt
+        p_pa = 5474.90 * ((t_k / 216.65) ** -34.16322)
+    rho = p_pa / (287.05287 * t_k)
+
+    # Body-frame velocity
+    vbx = c00*vx + c01*vy + c02*vz
+    vby = c10*vx + c11*vy + c12*vz
+    vbz = c20*vx + c21*vy + c22*vz
+    v_mag = math.sqrt(vbx*vbx + vby*vby + vbz*vbz)
+    if v_mag < 1e-6:
+        v_mag = 1e-6
+
+    trans = math.sqrt(vby*vby + vbz*vbz)
+    sin_at = trans / v_mag
+    if sin_at > 1.0:
+        sin_at = 1.0
+    q_dyn = 0.5 * rho * v_mag * v_mag * area
+    p_star = (p * calibre_m) / v_mag
+
+    cd = cd0 + cd_alpha2 * sin_at * sin_at
+    fx_b = -q_dyn * cd
+
+    inv_tr = 1.0 / (trans if trans > 1e-6 else 1e-6)
+    ey = vby * inv_tr
+    ez = vbz * inv_tr
+    fn_mag = q_dyn * cl_alpha * sin_at
+    # i_b x eta = [0, -ez, ey]
+    f_mag_scale = q_dyn * p_star * c_yp_alpha * sin_at
+    fxb = fx_b
+    fyb = -fn_mag * ey - f_mag_scale * ez
+    fzb = -fn_mag * ez + f_mag_scale * ey
+
+    # Earth-frame force = C_B/E^T @ F_b + grav + Coriolis
+    inv_m = 1.0 / mass_kg
+    cor_x = -2.0 * (om_y*vz - om_z*vy)
+    cor_y = -2.0 * (om_z*vx - om_x*vz)
+    cor_z = -2.0 * (om_x*vy - om_y*vx)
+    ax = (c00*fxb + c10*fyb + c20*fzb) * inv_m + cor_x
+    ay = (c01*fxb + c11*fyb + c21*fzb) * inv_m + cor_y
+    az = (c02*fxb + c12*fyb + c22*fzb) * inv_m - 9.80665 + cor_z
+
+    # Moments in body frame
+    qd = q_dyn * calibre_m
+    inv_v = 1.0 / v_mag
+    dv = calibre_m * inv_v
+    mx_b = qd * p_star * c_lp
+    my_b = qd * cm_alpha * (vbz * inv_v) + qd * dv * cm_q * q + qd * p_star * c_np_alpha * (vby * inv_v)
+    mz_b = qd * cm_alpha * (-vby * inv_v) + qd * dv * cm_q * r + qd * p_star * c_np_alpha * (vbz * inv_v)
+
+    p_dot = mx_b / ix
+    q_dot = (my_b - (ix - it) * p * r) / it
+    r_dot = (mz_b - (it - ix) * p * q) / it
+
+    dq0 = 0.5 * (-p*q1 - q*q2 - r*q3)
+    dq1 = 0.5 * (p*q0 + r*q2 - q*q3)
+    dq2 = 0.5 * (q*q0 - r*q1 + p*q3)
+    dq3 = 0.5 * (r*q0 + q*q1 - p*q2)
+    return vx, vy, vz, ax, ay, az, dq0, dq1, dq2, dq3, p_dot, q_dot, r_dot
+
+
+def _rk4_6dof_substeps_impl(
+    x: float, y: float, z: float,
+    vx: float, vy: float, vz: float,
+    q0: float, q1: float, q2: float, q3: float,
+    p: float, q: float, r: float,
+    dt_sub: float, n_sub: int,
+    calibre_m: float, mass_kg: float, area: float, ix: float, it: float,
+    cd0: float, cd_alpha2: float, cl_alpha: float,
+    cm_alpha: float, cm_q: float, c_lp: float,
+    c_yp_alpha: float, c_np_alpha: float,
+    om_x: float, om_y: float, om_z: float,
+) -> tuple[float, float, float, float, float, float, float, float, float, float, float, float, float, float]:
+    t_adv = 0.0
+    h2 = 0.5 * dt_sub
+    h6 = dt_sub / 6.0
+    for _ in range(n_sub):
+        k1 = _deriv_scalar_impl(x, y, z, vx, vy, vz, q0, q1, q2, q3, p, q, r, calibre_m, mass_kg, area, ix, it, cd0, cd_alpha2, cl_alpha, cm_alpha, cm_q, c_lp, c_yp_alpha, c_np_alpha, om_x, om_y, om_z)
+        k2 = _deriv_scalar_impl(x+h2*k1[0], y+h2*k1[1], z+h2*k1[2], vx+h2*k1[3], vy+h2*k1[4], vz+h2*k1[5], q0+h2*k1[6], q1+h2*k1[7], q2+h2*k1[8], q3+h2*k1[9], p+h2*k1[10], q+h2*k1[11], r+h2*k1[12], calibre_m, mass_kg, area, ix, it, cd0, cd_alpha2, cl_alpha, cm_alpha, cm_q, c_lp, c_yp_alpha, c_np_alpha, om_x, om_y, om_z)
+        k3 = _deriv_scalar_impl(x+h2*k2[0], y+h2*k2[1], z+h2*k2[2], vx+h2*k2[3], vy+h2*k2[4], vz+h2*k2[5], q0+h2*k2[6], q1+h2*k2[7], q2+h2*k2[8], q3+h2*k2[9], p+h2*k2[10], q+h2*k2[11], r+h2*k2[12], calibre_m, mass_kg, area, ix, it, cd0, cd_alpha2, cl_alpha, cm_alpha, cm_q, c_lp, c_yp_alpha, c_np_alpha, om_x, om_y, om_z)
+        k4 = _deriv_scalar_impl(x+dt_sub*k3[0], y+dt_sub*k3[1], z+dt_sub*k3[2], vx+dt_sub*k3[3], vy+dt_sub*k3[4], vz+dt_sub*k3[5], q0+dt_sub*k3[6], q1+dt_sub*k3[7], q2+dt_sub*k3[8], q3+dt_sub*k3[9], p+dt_sub*k3[10], q+dt_sub*k3[11], r+dt_sub*k3[12], calibre_m, mass_kg, area, ix, it, cd0, cd_alpha2, cl_alpha, cm_alpha, cm_q, c_lp, c_yp_alpha, c_np_alpha, om_x, om_y, om_z)
+        x += h6 * (k1[0] + 2.0*k2[0] + 2.0*k3[0] + k4[0])
+        y += h6 * (k1[1] + 2.0*k2[1] + 2.0*k3[1] + k4[1])
+        z += h6 * (k1[2] + 2.0*k2[2] + 2.0*k3[2] + k4[2])
+        vx += h6 * (k1[3] + 2.0*k2[3] + 2.0*k3[3] + k4[3])
+        vy += h6 * (k1[4] + 2.0*k2[4] + 2.0*k3[4] + k4[4])
+        vz += h6 * (k1[5] + 2.0*k2[5] + 2.0*k3[5] + k4[5])
+        q0 += h6 * (k1[6] + 2.0*k2[6] + 2.0*k3[6] + k4[6])
+        q1 += h6 * (k1[7] + 2.0*k2[7] + 2.0*k3[7] + k4[7])
+        q2 += h6 * (k1[8] + 2.0*k2[8] + 2.0*k3[8] + k4[8])
+        q3 += h6 * (k1[9] + 2.0*k2[9] + 2.0*k3[9] + k4[9])
+        p += h6 * (k1[10] + 2.0*k2[10] + 2.0*k3[10] + k4[10])
+        q += h6 * (k1[11] + 2.0*k2[11] + 2.0*k3[11] + k4[11])
+        r += h6 * (k1[12] + 2.0*k2[12] + 2.0*k3[12] + k4[12])
+        t_adv += dt_sub
+        if z < 0.0:
+            break
+    return x, y, z, vx, vy, vz, q0, q1, q2, q3, p, q, r, t_adv
+
+
+if _HAS_NUMBA:  # pragma: no cover - active when optional numba installed
+    _deriv_scalar_impl = njit(cache=True)(_deriv_scalar_impl)
+    _rk4_6dof_substeps_scalar = njit(cache=True)(_rk4_6dof_substeps_impl)
+else:
+    _rk4_6dof_substeps_scalar = _rk4_6dof_substeps_impl
+
 
 def quaternion_to_dcm(q: np.ndarray) -> np.ndarray:
     """Convert a unit quaternion [q0, q1, q2, q3] to 3x3 Direction Cosine Matrix C_B/E."""
@@ -322,16 +486,24 @@ def simulate_6dof_trajectory(
         prev_state = state.copy()
         prev_t = t
 
-        # RK4 sub-stepped integration for spin-nutation accuracy & numerical stability
-        for _sub in range(n_sub):
-            k1 = _compute_6dof_derivatives(state, prms)
-            k2 = _compute_6dof_derivatives(state + 0.5 * dt_sub * k1, prms)
-            k3 = _compute_6dof_derivatives(state + 0.5 * dt_sub * k2, prms)
-            k4 = _compute_6dof_derivatives(state + dt_sub * k3, prms)
-            state += (dt_sub / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
-            t += dt_sub
-            if state[2] < 0.0:
-                break
+        # Fast zero-allocation scalar RK4 sub-stepped integration (optional Numba JIT)
+        s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, dt_adv = _rk4_6dof_substeps_scalar(
+            float(state[0]), float(state[1]), float(state[2]),
+            float(state[3]), float(state[4]), float(state[5]),
+            float(state[6]), float(state[7]), float(state[8]), float(state[9]),
+            float(state[10]), float(state[11]), float(state[12]),
+            dt_sub, n_sub,
+            float(calibre_m), float(mass_kg), float(area), float(ix_kg_m2), float(it_kg_m2),
+            float(cd0), float(cd_alpha2), float(cl_alpha),
+            float(cm_alpha), float(cm_q), float(c_lp),
+            float(c_yp_alpha), float(c_np_alpha),
+            float(omega_e_vec[0]), float(omega_e_vec[1]), float(omega_e_vec[2]),
+        )
+        state[0] = s0; state[1] = s1; state[2] = s2
+        state[3] = s3; state[4] = s4; state[5] = s5
+        state[6] = s6; state[7] = s7; state[8] = s8; state[9] = s9
+        state[10] = s10; state[11] = s11; state[12] = s12
+        t += dt_adv
         step_count += 1
 
     # Linearly interpolate exact z = 0 ground crossing

@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.5.0",
+    version="2.6.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.5.0"
+    version: str = "2.6.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.5.0",
+        version="2.6.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -226,16 +226,37 @@ class FormulaEvaluateRequest(BaseModel):
     sweep_start: Optional[float] = Field(default=None)
     sweep_stop: Optional[float] = Field(default=None)
     sweep_points: int = Field(default=30, ge=5, le=200)
+    sweep_param_y: Optional[str] = Field(default=None, description="Optional second parameter for 2D trade-surface contour")
+    sweep_y_start: Optional[float] = Field(default=None)
+    sweep_y_stop: Optional[float] = Field(default=None)
+    sweep_ny: int = Field(default=16, ge=5, le=60)
 
 
 @app.post("/formulas/evaluate", tags=["Knowledge Base"], dependencies=[Depends(_verify_api_auth)])
 def evaluate_formula_endpoint(req: FormulaEvaluateRequest) -> dict[str, Any]:
-    """Evaluate a governed sandbox equation and optional 1D sensitivity sweep with provenance."""
-    from ammo_mc.equations_library import evaluate_sandbox_equation, sweep_sandbox_equation
+    """Evaluate a governed sandbox equation and optional 1D curve / 2D trade surface with provenance."""
+    from ammo_mc.equations_library import (
+        evaluate_sandbox_equation,
+        sweep_sandbox_equation,
+        sweep_sandbox_equation_2d,
+    )
 
     try:
         out = evaluate_sandbox_equation(req.formula_id, req.params)
-        if req.sweep_param is not None:
+        if req.sweep_param is not None and req.sweep_param_y is not None and req.sweep_param_y != req.sweep_param:
+            out["surface_2d"] = sweep_sandbox_equation_2d(
+                req.formula_id,
+                param_x=req.sweep_param,
+                param_y=req.sweep_param_y,
+                x_start=req.sweep_start,
+                x_stop=req.sweep_stop,
+                y_start=req.sweep_y_start,
+                y_stop=req.sweep_y_stop,
+                nx=min(req.sweep_points, 60),
+                ny=req.sweep_ny,
+                base_params=req.params,
+            )
+        elif req.sweep_param is not None:
             out["sweep"] = sweep_sandbox_equation(
                 req.formula_id,
                 sweep_param=req.sweep_param,
@@ -245,8 +266,8 @@ def evaluate_formula_endpoint(req: FormulaEvaluateRequest) -> dict[str, Any]:
                 base_params=req.params,
             )
         return _to_json_safe(out)
-    except KeyError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND if isinstance(exc, KeyError) else status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @app.get("/formulas/{formula_id}", tags=["Knowledge Base"])
@@ -1931,5 +1952,27 @@ def post_cuas_urban_canyon(req: UrbanCanyonRequest) -> dict[str, Any]:
             corridor_width_m=req.corridor_width_m,
             n_sample_pellets=120,
             seed=req.seed,
+        )
+    )
+
+
+@app.get("/cuas/acoustic-refraction", tags=["C-UAS", "Safety"], dependencies=[Depends(_verify_api_auth)])
+def get_cuas_acoustic_refraction(
+    range_m: float = Query(250.0, ge=1.0, le=5000.0),
+    source_height_m: float = Query(2.0, ge=0.2, le=100.0),
+    temp_grad_c_per_100m: float = Query(-0.65, ge=-5.0, le=5.0),
+    wind_grad_mps_per_100m: float = Query(0.0, ge=-10.0, le=10.0),
+    temp_c: float = Query(15.0, ge=-40.0, le=55.0),
+) -> dict[str, Any]:
+    """Compute atmospheric thermal/wind-shear acoustic ray refraction, shadow onset, and SPL delta."""
+    from ammo_mc.cuas_safety_envelope import evaluate_acoustic_ray_refraction
+
+    return _to_json_safe(
+        evaluate_acoustic_ray_refraction(
+            range_m=range_m,
+            source_height_m=source_height_m,
+            temp_grad_c_per_100m=temp_grad_c_per_100m,
+            wind_grad_mps_per_100m=wind_grad_mps_per_100m,
+            temp_c=temp_c,
         )
     )

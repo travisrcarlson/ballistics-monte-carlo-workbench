@@ -155,6 +155,134 @@ def ea_09_mach_stem_triple_point(
     }
 
 
+@register_formula("EA-10")
+def ea_10_oblique_shock_theta_beta_m(
+    mach: float = 2.5,
+    wedge_deg: float = 12.0,
+    gamma: float = 1.4,
+) -> dict[str, Any]:
+    """2D steady inviscid oblique shock theta-beta-M relation (weak shock solution, `S27; S105`)."""
+    from scipy.optimize import brentq, minimize_scalar
+
+    m1 = max(1.01, float(mach))
+    theta_rad = math.radians(max(0.0, min(60.0, float(wedge_deg))))
+    g = max(1.01, float(gamma))
+    m1_sq = m1 * m1
+    mu_rad = math.asin(1.0 / m1)
+
+    def _tan_theta(beta_r: float) -> float:
+        sb = math.sin(beta_r)
+        num = 2.0 * (1.0 / math.tan(beta_r)) * (m1_sq * sb * sb - 1.0)
+        den = m1_sq * (g + math.cos(2.0 * beta_r)) + 2.0
+        return num / max(den, 1e-12)
+
+    if theta_rad <= 1e-7:
+        return {
+            "mach_upstream": m1,
+            "wedge_deg": 0.0,
+            "attached": True,
+            "theta_max_deg": float(math.degrees(math.atan(max(_tan_theta(b) for b in np.linspace(mu_rad + 1e-4, math.pi / 2 - 1e-4, 60))))),
+            "beta_deg": float(math.degrees(mu_rad)),
+            "p2_p1": 1.0,
+            "rho2_rho1": 1.0,
+            "T2_T1": 1.0,
+            "mach_downstream": m1,
+        }
+
+    opt = minimize_scalar(
+        lambda b: -_tan_theta(b),
+        bounds=(mu_rad + 1e-5, math.pi / 2.0 - 1e-5),
+        method="bounded",
+    )
+    beta_max_rad = float(opt.x)
+    theta_max_rad = math.atan(max(0.0, -float(opt.fun)))
+
+    if theta_rad > theta_max_rad:
+        # Detached bow shock fallback: normal shock jump on centerline
+        ns = ea_08_normal_shock_jump(m1, gamma=g)
+        return {
+            "mach_upstream": m1,
+            "wedge_deg": float(wedge_deg),
+            "attached": False,
+            "theta_max_deg": float(math.degrees(theta_max_rad)),
+            "beta_deg": 90.0,
+            "p2_p1": float(ns["p2_p1"]),
+            "rho2_rho1": float(ns["rho2_rho1"]),
+            "T2_T1": float(ns["T2_T1"]),
+            "mach_downstream": float(ns["mach_downstream"]),
+        }
+
+    target_tan = math.tan(theta_rad)
+    beta_rad = float(
+        brentq(
+            lambda b: _tan_theta(b) - target_tan,
+            mu_rad + 1e-7,
+            beta_max_rad,
+            xtol=1e-9,
+        )
+    )
+    mn1 = m1 * math.sin(beta_rad)
+    ns = ea_08_normal_shock_jump(max(1.0, mn1), gamma=g)
+    m2 = float(ns["mach_downstream"]) / max(math.sin(beta_rad - theta_rad), 1e-6)
+    return {
+        "mach_upstream": m1,
+        "wedge_deg": float(wedge_deg),
+        "attached": True,
+        "theta_max_deg": float(math.degrees(theta_max_rad)),
+        "beta_deg": float(math.degrees(beta_rad)),
+        "p2_p1": float(ns["p2_p1"]),
+        "rho2_rho1": float(ns["rho2_rho1"]),
+        "T2_T1": float(ns["T2_T1"]),
+        "mach_downstream": float(m2),
+    }
+
+
+@register_formula("EA-11")
+def ea_11_prandtl_meyer_expansion(
+    mach: float = 2.0,
+    turn_deg: float = 10.0,
+    gamma: float = 1.4,
+) -> dict[str, Any]:
+    """2D isentropic Prandtl-Meyer supersonic expansion fan nu(M) (`S15; S27`)."""
+    from scipy.optimize import brentq
+
+    m1 = max(1.0, float(mach))
+    d_turn = max(0.0, float(turn_deg))
+    g = max(1.01, float(gamma))
+    k_fac = math.sqrt((g + 1.0) / (g - 1.0))
+    inv_k2 = (g - 1.0) / (g + 1.0)
+
+    def _nu_deg(m_val: float) -> float:
+        x = math.sqrt(max(0.0, m_val * m_val - 1.0))
+        return math.degrees(k_fac * math.atan(math.sqrt(inv_k2) * x) - math.atan(x))
+
+    nu1 = _nu_deg(m1)
+    nu_max = 90.0 * (k_fac - 1.0)
+    nu2_target = min(nu_max - 0.1, nu1 + d_turn)
+
+    if d_turn <= 1e-9:
+        m2 = m1
+    else:
+        m2 = float(brentq(lambda m: _nu_deg(m) - nu2_target, m1, 50.0, xtol=1e-8))
+
+    def _p0_over_p(m_val: float) -> float:
+        return (1.0 + 0.5 * (g - 1.0) * m_val * m_val) ** (g / (g - 1.0))
+
+    p2_p1 = _p0_over_p(m1) / _p0_over_p(m2)
+    t2_t1 = (1.0 + 0.5 * (g - 1.0) * m1 * m1) / (1.0 + 0.5 * (g - 1.0) * m2 * m2)
+    return {
+        "mach_upstream": m1,
+        "turn_deg": d_turn,
+        "nu1_deg": float(nu1),
+        "nu2_deg": float(nu2_target),
+        "mach_downstream": float(m2),
+        "p2_p1": float(p2_p1),
+        "T2_T1": float(t2_t1),
+        "mu1_deg": float(math.degrees(math.asin(1.0 / m1))),
+        "mu2_deg": float(math.degrees(math.asin(1.0 / m2))),
+    }
+
+
 # =============================================================================
 # 2. C-UAS BALLISTICS & ARMOR / CONCRETE TERMINAL EFFECTS (CU-01 .. CU-11)
 # =============================================================================
@@ -565,6 +693,28 @@ def se_08_urban_canyon_reflection(
             fallout_x_m=xs,
             fallout_y_m=ys,
             corridor_width_m=corridor_width_m,
+        )
+    )
+
+
+@register_formula("SE-09")
+def se_09_acoustic_ray_refraction(
+    range_m: float = 250.0,
+    source_height_m: float = 2.0,
+    temp_grad_c_per_100m: float = -0.65,
+    wind_grad_mps_per_100m: float = 0.0,
+    temp_c: float = 15.0,
+) -> dict[str, Any]:
+    """Atmospheric thermal & wind-gradient acoustic ray refraction (`S112; S113`)."""
+    from ammo_mc.cuas_safety_envelope import evaluate_acoustic_ray_refraction
+
+    return dict(
+        evaluate_acoustic_ray_refraction(
+            range_m=range_m,
+            source_height_m=source_height_m,
+            temp_grad_c_per_100m=temp_grad_c_per_100m,
+            wind_grad_mps_per_100m=wind_grad_mps_per_100m,
+            temp_c=temp_c,
         )
     )
 
@@ -1205,6 +1355,402 @@ EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
             {"name": "sigma_f", "label": "Signal Std (sigma_f)", "unit": "-", "default": 1.0, "min": 0.1, "max": 5.0, "step": 0.1},
         ],
     },
+    # Additional v2.6.0 live sandboxes (23 -> 56 total)
+    "EA-10": {
+        "formula_id": "EA-10",
+        "primary_output_key": "beta_deg",
+        "output_label": "Oblique Shock Wave Angle beta",
+        "output_unit": "deg",
+        "sweep_default_param": "wedge_deg",
+        "params": [
+            {"name": "mach", "label": "Upstream Mach (M1)", "unit": "-", "default": 2.5, "min": 1.2, "max": 6.0, "step": 0.1},
+            {"name": "wedge_deg", "label": "Wedge Deflection Angle (theta)", "unit": "deg", "default": 12.0, "min": 0.0, "max": 45.0, "step": 1.0},
+            {"name": "gamma", "label": "Specific Heat Ratio (gamma)", "unit": "-", "default": 1.4, "min": 1.1, "max": 1.67, "step": 0.05},
+        ],
+    },
+    "EA-11": {
+        "formula_id": "EA-11",
+        "primary_output_key": "mach_downstream",
+        "output_label": "Expanded Mach Number M2",
+        "output_unit": "-",
+        "sweep_default_param": "turn_deg",
+        "params": [
+            {"name": "mach", "label": "Upstream Mach (M1)", "unit": "-", "default": 2.0, "min": 1.05, "max": 6.0, "step": 0.1},
+            {"name": "turn_deg", "label": "Expansion Turn Angle (theta)", "unit": "deg", "default": 10.0, "min": 0.0, "max": 40.0, "step": 1.0},
+            {"name": "gamma", "label": "Specific Heat Ratio (gamma)", "unit": "-", "default": 1.4, "min": 1.1, "max": 1.67, "step": 0.05},
+        ],
+    },
+    "SE-09": {
+        "formula_id": "SE-09",
+        "primary_output_key": "spl_refraction_delta_db",
+        "output_label": "Acoustic Refraction Delta SPL",
+        "output_unit": "dB",
+        "sweep_default_param": "temp_grad_c_per_100m",
+        "params": [
+            {"name": "range_m", "label": "Ground Range (R)", "unit": "m", "default": 250.0, "min": 20.0, "max": 1500.0, "step": 25.0},
+            {"name": "source_height_m", "label": "Source Height AGL", "unit": "m", "default": 2.0, "min": 0.5, "max": 30.0, "step": 0.5},
+            {"name": "temp_grad_c_per_100m", "label": "Temp Gradient dT/dz", "unit": "C/100m", "default": -0.65, "min": -3.0, "max": 3.0, "step": 0.2},
+            {"name": "wind_grad_mps_per_100m", "label": "Wind Shear du/dz", "unit": "m/s/100m", "default": 0.0, "min": -5.0, "max": 5.0, "step": 0.5},
+            {"name": "temp_c", "label": "Ambient Temp", "unit": "C", "default": 15.0, "min": -20.0, "max": 45.0, "step": 2.0},
+        ],
+    },
+    "IB-03": {
+        "formula_id": "IB-03",
+        "primary_output_key": "_scalar",
+        "output_label": "Noble-Abel Chamber Pressure",
+        "output_unit": "Pa",
+        "sweep_default_param": "z",
+        "params": [
+            {"name": "C_kg", "label": "Charge Mass (C)", "unit": "kg", "default": 5.0, "min": 0.1, "max": 25.0, "step": 0.5},
+            {"name": "z", "label": "Burnt Charge Fraction (z)", "unit": "-", "default": 0.65, "min": 0.05, "max": 1.0, "step": 0.05},
+            {"name": "F_J_kg", "label": "Propellant Impetus (F)", "unit": "J/kg", "default": 1.05e6, "min": 5.0e5, "max": 1.4e6, "step": 5.0e4},
+            {"name": "V_g_m3", "label": "Gas Volume (Vg)", "unit": "m^3", "default": 0.015, "min": 0.005, "max": 0.08, "step": 0.002},
+            {"name": "eta_m3_kg", "label": "Covolume (eta)", "unit": "m^3/kg", "default": 0.001, "min": 0.0005, "max": 0.0015, "step": 0.0001},
+        ],
+    },
+    "IB-06": {
+        "formula_id": "IB-06",
+        "primary_output_key": "efficiency",
+        "output_label": "Interior Ballistic Efficiency",
+        "output_unit": "-",
+        "sweep_default_param": "v_m_mps",
+        "params": [
+            {"name": "m_p_kg", "label": "Projectile Mass", "unit": "kg", "default": 43.2, "min": 0.5, "max": 100.0, "step": 1.0},
+            {"name": "v_m_mps", "label": "Muzzle Velocity", "unit": "m/s", "default": 827.0, "min": 200.0, "max": 1400.0, "step": 25.0},
+            {"name": "C_kg", "label": "Charge Mass", "unit": "kg", "default": 11.5, "min": 0.1, "max": 30.0, "step": 0.5},
+            {"name": "F_J_kg", "label": "Propellant Impetus", "unit": "J/kg", "default": 1.0e6, "min": 6.0e5, "max": 1.4e6, "step": 5.0e4},
+            {"name": "gamma", "label": "Specific Heat Ratio", "unit": "-", "default": 1.25, "min": 1.15, "max": 1.35, "step": 0.02},
+        ],
+    },
+    "EB-02": {
+        "formula_id": "EB-02",
+        "primary_output_key": "cd",
+        "output_label": "G7 Standard Drag Coefficient Cd",
+        "output_unit": "-",
+        "sweep_default_param": "mach",
+        "params": [
+            {"name": "mach", "label": "Mach Number", "unit": "-", "default": 1.5, "min": 0.2, "max": 4.0, "step": 0.1},
+            {"name": "m_kg", "label": "Projectile Mass", "unit": "kg", "default": 43.2, "min": 0.005, "max": 100.0, "step": 1.0},
+            {"name": "d_m", "label": "Calibre Diameter", "unit": "m", "default": 0.155, "min": 0.005, "max": 0.30, "step": 0.005},
+            {"name": "i_form", "label": "Form Factor (i)", "unit": "-", "default": 1.0, "min": 0.6, "max": 1.6, "step": 0.05},
+        ],
+    },
+    "EB-06": {
+        "formula_id": "EB-06",
+        "primary_output_key": "_scalar",
+        "output_label": "Spin Damping Rate dp/dt",
+        "output_unit": "rad/s^2",
+        "sweep_default_param": "v_rel_mag_mps",
+        "params": [
+            {"name": "p_spin_rad_s", "label": "Axial Spin Rate (p)", "unit": "rad/s", "default": 1600.0, "min": 100.0, "max": 5000.0, "step": 100.0},
+            {"name": "v_rel_mag_mps", "label": "Airspeed", "unit": "m/s", "default": 800.0, "min": 100.0, "max": 1500.0, "step": 50.0},
+            {"name": "rho_kg_m3", "label": "Air Density", "unit": "kg/m^3", "default": 1.225, "min": 0.2, "max": 1.5, "step": 0.05},
+            {"name": "d_m", "label": "Calibre Diameter", "unit": "m", "default": 0.155, "min": 0.005, "max": 0.25, "step": 0.005},
+            {"name": "ix_kg_m2", "label": "Axial Inertia Ix", "unit": "kg*m^2", "default": 0.145, "min": 1e-6, "max": 2.0, "step": 0.01},
+        ],
+    },
+    "EB-08": {
+        "formula_id": "EB-08",
+        "primary_output_key": "_scalar",
+        "output_label": "Miller Twist Stability Sg",
+        "output_unit": "-",
+        "sweep_default_param": "twist_in_per_turn",
+        "params": [
+            {"name": "m_grains", "label": "Bullet Weight", "unit": "gr", "default": 175.0, "min": 40.0, "max": 750.0, "step": 5.0},
+            {"name": "d_in", "label": "Bullet Diameter", "unit": "in", "default": 0.308, "min": 0.17, "max": 0.51, "step": 0.01},
+            {"name": "length_in", "label": "Bullet Length", "unit": "in", "default": 1.24, "min": 0.5, "max": 2.5, "step": 0.05},
+            {"name": "twist_in_per_turn", "label": "Rifling Twist", "unit": "in/turn", "default": 10.0, "min": 5.0, "max": 20.0, "step": 0.5},
+            {"name": "v_fps", "label": "Muzzle Velocity", "unit": "fps", "default": 2650.0, "min": 1000.0, "max": 3800.0, "step": 50.0},
+            {"name": "h_ft", "label": "Altitude", "unit": "ft", "default": 0.0, "min": 0.0, "max": 12000.0, "step": 500.0},
+        ],
+    },
+    "EB-09": {
+        "formula_id": "EB-09",
+        "primary_output_key": "_scalar",
+        "output_label": "Muzzle Spin Rate p0",
+        "output_unit": "rad/s",
+        "sweep_default_param": "twist_cal_per_turn",
+        "params": [
+            {"name": "v0_mps", "label": "Muzzle Velocity", "unit": "m/s", "default": 827.0, "min": 200.0, "max": 1500.0, "step": 25.0},
+            {"name": "twist_cal_per_turn", "label": "Twist Rate", "unit": "cal/turn", "default": 20.0, "min": 10.0, "max": 45.0, "step": 1.0},
+            {"name": "d_m", "label": "Calibre Diameter", "unit": "m", "default": 0.155, "min": 0.005, "max": 0.25, "step": 0.005},
+        ],
+    },
+    "EB-11": {
+        "formula_id": "EB-11",
+        "primary_output_key": "_scalar",
+        "output_label": "Vacuum Ballistic Range",
+        "output_unit": "m",
+        "sweep_default_param": "theta_deg",
+        "params": [
+            {"name": "v0_mps", "label": "Muzzle Velocity", "unit": "m/s", "default": 827.0, "min": 100.0, "max": 1600.0, "step": 25.0},
+            {"name": "theta_deg", "label": "Launch Elevation", "unit": "deg", "default": 45.0, "min": 5.0, "max": 85.0, "step": 2.5},
+        ],
+    },
+    "EB-17": {
+        "formula_id": "EB-17",
+        "primary_output_key": "_scalar",
+        "output_label": "Remaining Fragment Velocity",
+        "output_unit": "m/s",
+        "sweep_default_param": "R_m",
+        "params": [
+            {"name": "v0_mps", "label": "Initial Velocity", "unit": "m/s", "default": 1200.0, "min": 200.0, "max": 2500.0, "step": 50.0},
+            {"name": "R_m", "label": "Stand-Off Range", "unit": "m", "default": 50.0, "min": 5.0, "max": 400.0, "step": 10.0},
+            {"name": "m_kg", "label": "Fragment Mass", "unit": "kg", "default": 0.015, "min": 0.001, "max": 0.5, "step": 0.005},
+            {"name": "A_p_m2", "label": "Presented Area", "unit": "m^2", "default": 0.00025, "min": 1e-5, "max": 0.005, "step": 5e-5},
+            {"name": "cd", "label": "Drag Coefficient", "unit": "-", "default": 1.29, "min": 0.4, "max": 1.8, "step": 0.05},
+        ],
+    },
+    "DA-03": {
+        "formula_id": "DA-03",
+        "primary_output_key": "_scalar",
+        "output_label": "Circular CEP",
+        "output_unit": "m",
+        "sweep_default_param": "sigma",
+        "params": [
+            {"name": "sigma", "label": "1D Standard Deviation (sigma)", "unit": "m", "default": 25.0, "min": 0.5, "max": 200.0, "step": 2.5},
+        ],
+    },
+    "DA-04": {
+        "formula_id": "DA-04",
+        "primary_output_key": "_scalar",
+        "output_label": "Elliptical CEP Approx",
+        "output_unit": "m",
+        "sweep_default_param": "sigma_x",
+        "params": [
+            {"name": "sigma_x", "label": "Range Sigma (x)", "unit": "m", "default": 35.0, "min": 1.0, "max": 200.0, "step": 5.0},
+            {"name": "sigma_y", "label": "Deflection Sigma (y)", "unit": "m", "default": 18.0, "min": 1.0, "max": 200.0, "step": 2.0},
+        ],
+    },
+    "DA-05": {
+        "formula_id": "DA-05",
+        "primary_output_key": "_scalar",
+        "output_label": "Radial Miss CDF P(r <= R)",
+        "output_unit": "-",
+        "sweep_default_param": "R_m",
+        "params": [
+            {"name": "R_m", "label": "Target Circle Radius", "unit": "m", "default": 30.0, "min": 1.0, "max": 200.0, "step": 5.0},
+            {"name": "sigma", "label": "1D Radial Sigma", "unit": "m", "default": 25.0, "min": 1.0, "max": 150.0, "step": 2.5},
+        ],
+    },
+    "DA-07": {
+        "formula_id": "DA-07",
+        "primary_output_key": "_scalar",
+        "output_label": "Linear Dispersion Sigma",
+        "output_unit": "m",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "range_m", "label": "Range", "unit": "m", "default": 1000.0, "min": 50.0, "max": 20000.0, "step": 100.0},
+            {"name": "sigma_mils", "label": "Angular Error (NATO mils)", "unit": "mils", "default": 2.0, "min": 0.1, "max": 20.0, "step": 0.2},
+        ],
+    },
+    "TB-01": {
+        "formula_id": "TB-01",
+        "primary_output_key": "_scalar",
+        "output_label": "Scaled Distance Z",
+        "output_unit": "m/kg^(1/3)",
+        "sweep_default_param": "R_m",
+        "params": [
+            {"name": "R_m", "label": "Standoff Distance", "unit": "m", "default": 25.0, "min": 1.0, "max": 500.0, "step": 5.0},
+            {"name": "W_kg", "label": "TNT Mass", "unit": "kg", "default": 100.0, "min": 0.1, "max": 5000.0, "step": 10.0},
+        ],
+    },
+    "TB-04": {
+        "formula_id": "TB-04",
+        "primary_output_key": "_scalar",
+        "output_label": "Kinney-Graham Overpressure",
+        "output_unit": "kPa",
+        "sweep_default_param": "Z",
+        "params": [
+            {"name": "Z", "label": "Scaled Distance (Z)", "unit": "m/kg^(1/3)", "default": 3.0, "min": 0.2, "max": 30.0, "step": 0.5},
+            {"name": "Pa_kPa", "label": "Ambient Pressure", "unit": "kPa", "default": 101.325, "min": 50.0, "max": 110.0, "step": 1.0},
+        ],
+    },
+    "TB-05": {
+        "formula_id": "TB-05",
+        "primary_output_key": "_scalar",
+        "output_label": "Dynamic Blast Pressure q",
+        "output_unit": "kPa",
+        "sweep_default_param": "Ps",
+        "params": [
+            {"name": "Ps", "label": "Incident Overpressure (Ps)", "unit": "kPa", "default": 150.0, "min": 5.0, "max": 2000.0, "step": 25.0},
+            {"name": "Pa", "label": "Ambient Pressure", "unit": "kPa", "default": 101.325, "min": 50.0, "max": 110.0, "step": 1.0},
+        ],
+    },
+    "TB-07": {
+        "formula_id": "TB-07",
+        "primary_output_key": "_scalar",
+        "output_label": "Normal Reflected Pressure Pr",
+        "output_unit": "kPa",
+        "sweep_default_param": "Ps",
+        "params": [
+            {"name": "Ps", "label": "Incident Overpressure (Ps)", "unit": "kPa", "default": 150.0, "min": 5.0, "max": 2000.0, "step": 25.0},
+            {"name": "Pa", "label": "Ambient Pressure", "unit": "kPa", "default": 101.325, "min": 50.0, "max": 110.0, "step": 1.0},
+        ],
+    },
+    "TB-08": {
+        "formula_id": "TB-08",
+        "primary_output_key": "_scalar",
+        "output_label": "Friedlander Pressure p(t)",
+        "output_unit": "kPa",
+        "sweep_default_param": "t_ms",
+        "params": [
+            {"name": "t_ms", "label": "Time Since Arrival", "unit": "ms", "default": 2.0, "min": 0.0, "max": 25.0, "step": 0.5},
+            {"name": "Ps_kPa", "label": "Peak Overpressure", "unit": "kPa", "default": 120.0, "min": 5.0, "max": 1000.0, "step": 10.0},
+            {"name": "td_ms", "label": "Positive Duration", "unit": "ms", "default": 10.0, "min": 1.0, "max": 50.0, "step": 1.0},
+        ],
+    },
+    "TB-10": {
+        "formula_id": "TB-10",
+        "primary_output_key": "_scalar",
+        "output_label": "Brick-House Damage Range",
+        "output_unit": "m",
+        "sweep_default_param": "M_kg",
+        "params": [
+            {"name": "M_kg", "label": "Explosive Mass (NEQ)", "unit": "kg", "default": 500.0, "min": 1.0, "max": 20000.0, "step": 50.0},
+        ],
+    },
+    "TB-16": {
+        "formula_id": "TB-16",
+        "primary_output_key": "dose",
+        "output_label": "Thermal Dose Units",
+        "output_unit": "TDU",
+        "sweep_default_param": "q_kw_m2",
+        "params": [
+            {"name": "q_kw_m2", "label": "Thermal Flux", "unit": "kW/m^2", "default": 15.0, "min": 1.0, "max": 100.0, "step": 2.0},
+            {"name": "t_exposure_s", "label": "Exposure Duration", "unit": "s", "default": 10.0, "min": 0.5, "max": 60.0, "step": 1.0},
+        ],
+    },
+    "TF-04": {
+        "formula_id": "TF-04",
+        "primary_output_key": "total_fragments",
+        "output_label": "Mott Total Fragment Count",
+        "output_unit": "count",
+        "sweep_default_param": "t_in",
+        "params": [
+            {"name": "M0_kg", "label": "Casing Mass", "unit": "kg", "default": 32.0, "min": 0.5, "max": 150.0, "step": 1.0},
+            {"name": "t_in", "label": "Wall Thickness", "unit": "in", "default": 0.5, "min": 0.08, "max": 2.0, "step": 0.05},
+            {"name": "d_in", "label": "Casing Inner Diameter", "unit": "in", "default": 5.0, "min": 1.0, "max": 12.0, "step": 0.5},
+            {"name": "B", "label": "Mott Constant (B)", "unit": "lb^0.5/in^...", "default": 0.0779, "min": 0.04, "max": 0.14, "step": 0.005},
+        ],
+    },
+    "TF-06": {
+        "formula_id": "TF-06",
+        "primary_output_key": "A_m2",
+        "output_label": "Fragment Presented Area",
+        "output_unit": "m^2",
+        "sweep_default_param": "m_kg",
+        "params": [
+            {"name": "m_kg", "label": "Fragment Mass", "unit": "kg", "default": 0.015, "min": 0.0005, "max": 0.5, "step": 0.005},
+        ],
+    },
+    "TF-08": {
+        "formula_id": "TF-08",
+        "primary_output_key": "_scalar",
+        "output_label": "Taylor Spray Angle",
+        "output_unit": "rad",
+        "sweep_default_param": "v0_mps",
+        "params": [
+            {"name": "v0_mps", "label": "Initial Fragment Speed", "unit": "m/s", "default": 1200.0, "min": 300.0, "max": 2500.0, "step": 50.0},
+            {"name": "D_det_mps", "label": "Detonation Velocity", "unit": "m/s", "default": 7980.0, "min": 4000.0, "max": 9200.0, "step": 100.0},
+        ],
+    },
+    "TF-09": {
+        "formula_id": "TF-09",
+        "primary_output_key": "p_kill",
+        "output_label": "Poisson Kill Probability",
+        "output_unit": "-",
+        "sweep_default_param": "rho_f_m2",
+        "params": [
+            {"name": "rho_f_m2", "label": "Fragment Density", "unit": "frags/m^2", "default": 1.5, "min": 0.05, "max": 10.0, "step": 0.25},
+            {"name": "A_target_m2", "label": "Target Vulnerable Area", "unit": "m^2", "default": 0.56, "min": 0.01, "max": 5.0, "step": 0.05},
+            {"name": "pk_given_hit", "label": "Conditional P(kill|hit)", "unit": "-", "default": 0.75, "min": 0.05, "max": 1.0, "step": 0.05},
+        ],
+    },
+    "TP-02": {
+        "formula_id": "TP-02",
+        "primary_output_key": "_scalar",
+        "output_label": "Hydrodynamic Jet Penetration",
+        "output_unit": "m",
+        "sweep_default_param": "L_jet_m",
+        "params": [
+            {"name": "L_jet_m", "label": "Effective Jet Length", "unit": "m", "default": 0.35, "min": 0.05, "max": 1.2, "step": 0.05},
+            {"name": "rho_jet_kg_m3", "label": "Jet Density (Cu)", "unit": "kg/m^3", "default": 8960.0, "min": 2700.0, "max": 19000.0, "step": 200.0},
+            {"name": "rho_target_kg_m3", "label": "Target Density (RHA)", "unit": "kg/m^3", "default": 7850.0, "min": 2000.0, "max": 10000.0, "step": 200.0},
+        ],
+    },
+    "TP-04": {
+        "formula_id": "TP-04",
+        "primary_output_key": "_scalar",
+        "output_label": "Lambert-Jonas Residual Speed",
+        "output_unit": "m/s",
+        "sweep_default_param": "v_s_mps",
+        "params": [
+            {"name": "v_s_mps", "label": "Striking Velocity", "unit": "m/s", "default": 800.0, "min": 100.0, "max": 2000.0, "step": 25.0},
+            {"name": "v_bl_mps", "label": "Ballistic Limit Vbl", "unit": "m/s", "default": 420.0, "min": 50.0, "max": 1200.0, "step": 20.0},
+            {"name": "a", "label": "LJ Scaling Factor (a)", "unit": "-", "default": 0.92, "min": 0.4, "max": 1.0, "step": 0.02},
+            {"name": "p", "label": "LJ Exponent (p)", "unit": "-", "default": 2.0, "min": 1.5, "max": 3.5, "step": 0.1},
+        ],
+    },
+    "TP-05": {
+        "formula_id": "TP-05",
+        "primary_output_key": "_scalar",
+        "output_label": "Line-of-Sight Armor Thickness",
+        "output_unit": "m",
+        "sweep_default_param": "obliquity_deg",
+        "params": [
+            {"name": "t_plate_m", "label": "Normal Plate Thickness", "unit": "m", "default": 0.05, "min": 0.005, "max": 0.5, "step": 0.005},
+            {"name": "obliquity_deg", "label": "Obliquity Angle", "unit": "deg", "default": 45.0, "min": 0.0, "max": 80.0, "step": 2.5},
+        ],
+    },
+    "TP-06": {
+        "formula_id": "TP-06",
+        "primary_output_key": "_scalar",
+        "output_label": "Perforation Probability",
+        "output_unit": "-",
+        "sweep_default_param": "v_striking_mps",
+        "params": [
+            {"name": "v_striking_mps", "label": "Striking Velocity", "unit": "m/s", "default": 450.0, "min": 100.0, "max": 1000.0, "step": 10.0},
+            {"name": "v50_mps", "label": "V50 Limit", "unit": "m/s", "default": 420.0, "min": 100.0, "max": 900.0, "step": 10.0},
+            {"name": "sigma_v50_mps", "label": "V50 Std Dev", "unit": "m/s", "default": 25.0, "min": 2.0, "max": 80.0, "step": 2.0},
+        ],
+    },
+    "TV-03": {
+        "formula_id": "TV-03",
+        "primary_output_key": "_scalar",
+        "output_label": "Cookie-Cutter SSPK",
+        "output_unit": "-",
+        "sweep_default_param": "lethal_radius_m",
+        "params": [
+            {"name": "lethal_radius_m", "label": "Lethal Radius", "unit": "m", "default": 18.0, "min": 1.0, "max": 100.0, "step": 2.0},
+            {"name": "sigma_m", "label": "1D Delivery Sigma", "unit": "m", "default": 25.0, "min": 1.0, "max": 150.0, "step": 2.5},
+        ],
+    },
+    "TV-04": {
+        "formula_id": "TV-04",
+        "primary_output_key": "_scalar",
+        "output_label": "Carleton SSPK",
+        "output_unit": "-",
+        "sweep_default_param": "sigma_m",
+        "params": [
+            {"name": "R_m", "label": "Effective Lethal Radius", "unit": "m", "default": 18.0, "min": 1.0, "max": 100.0, "step": 2.0},
+            {"name": "sigma_m", "label": "1D Delivery Sigma", "unit": "m", "default": 25.0, "min": 1.0, "max": 150.0, "step": 2.5},
+            {"name": "bias_m", "label": "Mean Bias Offset", "unit": "m", "default": 5.0, "min": 0.0, "max": 60.0, "step": 2.0},
+            {"name": "p_dud", "label": "Fuze Dud Rate", "unit": "-", "default": 0.02, "min": 0.0, "max": 0.5, "step": 0.01},
+        ],
+    },
+    "MC-02": {
+        "formula_id": "MC-02",
+        "primary_output_key": "p_hat",
+        "output_label": "Wilson Proportion Estimate",
+        "output_unit": "-",
+        "sweep_default_param": "k",
+        "params": [
+            {"name": "k", "label": "Successes (k)", "unit": "count", "default": 18, "min": 0, "max": 100, "step": 1},
+            {"name": "n", "label": "Trials (n)", "unit": "count", "default": 20, "min": 1, "max": 100, "step": 1},
+            {"name": "confidence", "label": "Confidence Level", "unit": "-", "default": 0.95, "min": 0.50, "max": 0.99, "step": 0.01},
+        ],
+    },
 }
 
 
@@ -1273,6 +1819,13 @@ def _invoke_sandbox_formula(fid: str, merged: dict[str, Any]) -> Any:
             "a_up": float(a_vec[2]),
             "magnitude_mps2": float(np.linalg.norm(a_vec)),
         }
+    if fid == "IB-06":
+        e_m, eff = fn(**merged)
+        return {"muzzle_energy_J": float(e_m), "efficiency": float(eff)}
+    if fid == "EB-11":
+        return fn(v0_mps=merged["v0_mps"], theta_rad=math.radians(float(merged["theta_deg"])))
+    if fid == "TP-05":
+        return fn(t_plate_m=merged["t_plate_m"], obliquity_rad=math.radians(float(merged["obliquity_deg"])))
     return fn(**merged)
 
 
@@ -1366,11 +1919,80 @@ def sweep_sandbox_equation(
     }
 
 
+def sweep_sandbox_equation_2d(
+    formula_id: str,
+    param_x: str | None = None,
+    param_y: str | None = None,
+    x_start: float | None = None,
+    x_stop: float | None = None,
+    y_start: float | None = None,
+    y_stop: float | None = None,
+    nx: int = 18,
+    ny: int = 18,
+    base_params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Generate a 2D trade-surface contour matrix across two sandbox parameters."""
+    fid = str(formula_id).strip().upper()
+    if fid not in EQUATION_SANDBOX_SPECS:
+        raise KeyError(f"Formula '{fid}' is not configured in EQUATION_SANDBOX_SPECS.")
+    spec = EQUATION_SANDBOX_SPECS[fid]
+    p_list = spec["params"]
+    if len(p_list) < 2:
+        raise ValueError(f"Formula '{fid}' has fewer than 2 parameters; 2D sweep requires at least 2.")
+
+    px_name = param_x or str(p_list[0]["name"])
+    py_name = param_y or str(p_list[1]["name"])
+    if px_name == py_name:
+        raise ValueError("param_x and param_y must be distinct for a 2D trade surface.")
+
+    px_meta = next((p for p in p_list if p["name"] == px_name), None)
+    py_meta = next((p for p in p_list if p["name"] == py_name), None)
+    if px_meta is None or py_meta is None:
+        raise KeyError(f"Unknown sweep parameter(s) ({px_name}, {py_name}) for '{fid}'.")
+
+    gx = np.linspace(float(px_meta["min"] if x_start is None else x_start), float(px_meta["max"] if x_stop is None else x_stop), max(5, min(60, int(nx))))
+    gy = np.linspace(float(py_meta["min"] if y_start is None else y_start), float(py_meta["max"] if y_stop is None else y_stop), max(5, min(60, int(ny))))
+
+    base = {
+        p["name"]: (int(round(float((base_params or {}).get(p["name"], p["default"]))))
+                    if isinstance(p["default"], int)
+                    else float((base_params or {}).get(p["name"], p["default"])))
+        for p in p_list
+    }
+
+    z_mat: list[list[float]] = []
+    for y_val in gy:
+        row_vals: list[float] = []
+        yv = int(round(float(y_val))) if isinstance(py_meta["default"], int) else float(y_val)
+        for x_val in gx:
+            cur = dict(base)
+            cur[px_name] = int(round(float(x_val))) if isinstance(px_meta["default"], int) else float(x_val)
+            cur[py_name] = yv
+            res = _invoke_sandbox_formula(fid, cur)
+            row_vals.append(_extract_primary_scalar(res, spec["primary_output_key"]))
+        z_mat.append(row_vals)
+
+    return {
+        "formula_id": fid,
+        "param_x": px_name,
+        "param_y": py_name,
+        "x_label": f"{px_meta['label']} ({px_meta['unit']})",
+        "y_label": f"{py_meta['label']} ({py_meta['unit']})",
+        "output_key": str(spec["primary_output_key"]),
+        "output_label": str(spec["output_label"]),
+        "output_unit": str(spec["output_unit"]),
+        "x_values": [int(round(float(v))) if isinstance(px_meta["default"], int) else float(v) for v in gx],
+        "y_values": [int(round(float(v))) if isinstance(py_meta["default"], int) else float(v) for v in gy],
+        "z_matrix": z_mat,
+    }
+
+
 __all__ = [
     "EQUATION_SANDBOX_SPECS",
     "evaluate_sandbox_equation",
     "get_equation_catalog",
     "sweep_sandbox_equation",
+    "sweep_sandbox_equation_2d",
     "ea_01_sutherland_viscosity",
     "ea_02_cipm2007_air_density",
     "ea_03_morrison_sphere_drag",
@@ -1380,6 +2002,8 @@ __all__ = [
     "ea_07_mach_cone_angle",
     "ea_08_normal_shock_jump",
     "ea_09_mach_stem_triple_point",
+    "ea_10_oblique_shock_theta_beta_m",
+    "ea_11_prandtl_meyer_expansion",
     "cu_01_optimal_pattern_radius",
     "cu_02_negative_binomial_hit_prob",
     "cu_03_recht_ipson_residual_velocity",
@@ -1399,6 +2023,7 @@ __all__ = [
     "se_06_beer_lambert_transmission",
     "se_07_acoustic_spl_db",
     "se_08_urban_canyon_reflection",
+    "se_09_acoustic_ray_refraction",
     "fc_01_proportional_navigation",
     "fc_02_singer_maneuver_correlation",
     "fc_03_wilkening_sls_salvo",

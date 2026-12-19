@@ -1,6 +1,6 @@
 # Scientific Equations & Literature Library Compendium (`ammo_mc`)
 
-> **Registry Scope:** **140** governed equations across **16** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
+> **Registry Scope:** **143** governed equations across **16** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
 
 > **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.
 
@@ -17,9 +17,9 @@
 - [Target vulnerability (8)](#target-vulnerability)
 - [MC statistics (8)](#mc-statistics)
 - [MC numerics (2)](#mc-numerics)
-- [Compressible aero & shock physics (9)](#compressible-aero-shock-physics)
+- [Compressible aero & shock physics (11)](#compressible-aero-shock-physics)
 - [C-UAS ballistics & armor terminal effects (11)](#c-uas-ballistics-armor-terminal-effects)
-- [Sensors, radar, optics & EW (8)](#sensors-radar-optics-ew)
+- [Sensors, radar, optics & EW (9)](#sensors-radar-optics-ew)
 - [Fire control, doctrine & surveillance (8)](#fire-control-doctrine-surveillance)
 - [Statistical V&V, sensitivity & surrogates (8)](#statistical-v-v-sensitivity-surrogates)
 - [Bibliography & Primary Sources Appendix (`S01`–`S120`)](#bibliography--primary-sources-appendix-s01s120)
@@ -1332,6 +1332,30 @@ $$
 - **Monte Carlo / Solver Role:** Explains airburst triple-point coalescence vs ground burst in UFC 3-340-02
 - **Primary Sources:** `S11; S01` | **Status:** `VERIFIED-SRC`
 
+### `EA-10` — Oblique shock theta-beta-M relation
+
+$$
+\tan\theta = 2\cot\beta\,\frac{M_1^2\sin^2\beta - 1}{M_1^2(\gamma + \cos 2\beta) + 2}, \quad M_{n1} = M_1\sin\beta
+$$
+
+- **Variables & Units:** M1 upstream Mach; theta wedge deflection (deg); beta shock angle (deg); gamma specific heat ratio
+- **Code Form:** `ea_10_oblique_shock_theta_beta_m(mach, wedge_deg, gamma=1.4)`
+- **Validity & Assumptions:** 2D steady inviscid attached weak oblique shock (falls back to detached normal shock when theta > theta_max)
+- **Monte Carlo / Solver Role:** Supersonic ogive nose shock angle, wave drag, and stagnation pressure loss
+- **Primary Sources:** `S27; S105` | **Status:** `STD-FORM`
+
+### `EA-11` — Prandtl-Meyer supersonic expansion fan
+
+$$
+\nu(M) = \sqrt{\frac{\gamma+1}{\gamma-1}}\arctan\!\sqrt{\frac{\gamma-1}{\gamma+1}(M^2-1)} - \arctan\!\sqrt{M^2-1}, \quad \nu(M_2) = \nu(M_1) + \theta
+$$
+
+- **Variables & Units:** M1/M2 Mach numbers >= 1; theta expansion turn angle (deg); nu Prandtl-Meyer angle (deg)
+- **Code Form:** `ea_11_prandtl_meyer_expansion(mach, turn_deg, gamma=1.4)`
+- **Validity & Assumptions:** Steady 2D isentropic supersonic expansion around convex boattail/shoulder corner
+- **Monte Carlo / Solver Role:** Boattail shoulder expansion pressure drop & base-pressure estimation
+- **Primary Sources:** `S15; S27` | **Status:** `STD-FORM`
+
 ---
 
 ## C-UAS ballistics & armor terminal effects
@@ -1567,6 +1591,18 @@ $$
 - **Validity & Assumptions:** Image-source incoherent energy summation for parallel urban street facades
 - **Monte Carlo / Solver Role:** Inflates acoustic 140/165 dB contours & accounts for pellet facade arrest
 - **Primary Sources:** `S112; S99` | **Status:** `VERIFIED-SRC`
+
+### `SE-09` — Atmospheric thermal & wind-gradient acoustic ray refraction
+
+$$
+c_{\mathrm{eff}}(z) = \sqrt{\gamma R T(z)} + u_{\parallel}(z), \quad R_{\mathrm{curv}} = \frac{c_0}{|dc_{\mathrm{eff}}/dz|}, \quad r_{\mathrm{shadow}} = \sqrt{2 h_s R_{\mathrm{curv}}}
+$$
+
+- **Variables & Units:** h_s source height (m); dT/dz lapse (C/100m); du/dz wind shear (m/s per 100m); dL_refr delta SPL (dB)
+- **Code Form:** `se_09_acoustic_ray_refraction(range_m, source_height_m, temp_grad_c_per_100m, wind_grad_mps_per_100m, temp_c=15.0)`
+- **Validity & Assumptions:** Linear effective sound-speed profile in lower atmospheric surface layer
+- **Monte Carlo / Solver Role:** Models nocturnal downward ducting (+dB) vs daytime upward shadow zones (-dB)
+- **Primary Sources:** `S112; S113` | **Status:** `VERIFIED-SRC`
 
 ---
 

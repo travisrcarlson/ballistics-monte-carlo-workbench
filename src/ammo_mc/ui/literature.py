@@ -14,6 +14,7 @@ from ammo_mc.equations_library import (
     evaluate_sandbox_equation,
     get_equation_catalog,
     sweep_sandbox_equation,
+    sweep_sandbox_equation_2d,
 )
 from ammo_mc.literature import (
     build_literature_audit_summary,
@@ -313,7 +314,7 @@ def tab_literature() -> None:
             )
 
         with st.container(border=True):
-            st.markdown(f"#### 🧪 Interactive Equation Sandbox & 1D Sensitivity Plotter ({len(EQUATION_SANDBOX_SPECS)} Live Solvers)")
+            st.markdown(f"#### 🧪 Interactive Equation Sandbox & 1D/2D Trade-Surface Plotter ({len(EQUATION_SANDBOX_SPECS)} Live Solvers)")
             sb_ids = list(EQUATION_SANDBOX_SPECS.keys())
             sb_labels = {
                 fid: f"{fid} — {kb.formulas_by_id[fid]['name']} [{kb.formulas_by_id[fid]['module']}]"
@@ -350,16 +351,33 @@ def tab_literature() -> None:
 
             sweep_options = [p["name"] for p in sb_spec["params"]]
             def_sw_idx = sweep_options.index(sb_spec["sweep_default_param"]) if sb_spec["sweep_default_param"] in sweep_options else 0
-            sw_param = st.selectbox(
-                "1D Sensitivity Sweep Parameter",
-                sweep_options,
-                index=def_sw_idx,
-                key=f"lit_sb_sweep_{sel_sb_id}",
-            )
+            pm_c1, pm_c2 = st.columns([1.0, 1.4])
+            with pm_c1:
+                plot_mode = st.radio(
+                    "Plot Mode",
+                    ["1D Sensitivity Curve", "2D Trade-Surface Contour"],
+                    horizontal=True,
+                    index=0,
+                    key=f"lit_sb_plot_mode_{sel_sb_id}",
+                )
+            with pm_c2:
+                if plot_mode == "1D Sensitivity Curve" or len(sweep_options) < 2:
+                    sw_param = st.selectbox(
+                        "1D Sensitivity Sweep Parameter",
+                        sweep_options,
+                        index=def_sw_idx,
+                        key=f"lit_sb_sweep_{sel_sb_id}",
+                    )
+                    sw_param_y = None
+                else:
+                    sc_x, sc_y = st.columns(2)
+                    with sc_x:
+                        sw_param = st.selectbox("X Parameter", sweep_options, index=0, key=f"lit_sb_swx_{sel_sb_id}")
+                    y_opts = [p for p in sweep_options if p != sw_param]
+                    with sc_y:
+                        sw_param_y = st.selectbox("Y Parameter", y_opts, index=0, key=f"lit_sb_swy_{sel_sb_id}")
 
             eval_out = evaluate_sandbox_equation(sel_sb_id, sb_inputs)
-            sweep_out = sweep_sandbox_equation(sel_sb_id, sweep_param=sw_param, points=36, base_params=sb_inputs)
-
             res_c1, res_c2 = st.columns([0.9, 1.4])
             with res_c1:
                 st.metric(
@@ -369,29 +387,67 @@ def tab_literature() -> None:
                 if isinstance(eval_out["result"], dict):
                     st.json(eval_out["result"], expanded=False)
             with res_c2:
-                fig_sw = go.Figure(
-                    go.Scatter(
-                        x=sweep_out["x_values"],
-                        y=sweep_out["y_values"],
-                        mode="lines",
-                        line=dict(color="#DC2626", width=2.5),
-                        name=eval_out["output_label"],
+                if plot_mode == "2D Trade-Surface Contour" and sw_param_y is not None:
+                    surf = sweep_sandbox_equation_2d(
+                        sel_sb_id,
+                        param_x=sw_param,
+                        param_y=sw_param_y,
+                        nx=18,
+                        ny=18,
+                        base_params=sb_inputs,
                     )
-                )
-                fig_sw.add_vline(
-                    x=sb_inputs[sw_param],
-                    line_dash="dash",
-                    line_color="#64748B",
-                    annotation_text="Operating pt",
-                )
-                fig_sw.update_layout(
-                    title=f"{sel_sb_id} Sensitivity: {eval_out['output_label']} vs. {sw_param}",
-                    xaxis_title=sweep_out["sweep_label"],
-                    yaxis_title=f"{eval_out['output_label']} ({eval_out['output_unit']})",
-                    height=260,
-                    margin=dict(l=20, r=20, t=40, b=30),
-                )
-                st.plotly_chart(fig_sw, width="stretch")
+                    fig_sw = go.Figure(
+                        go.Contour(
+                            x=surf["x_values"],
+                            y=surf["y_values"],
+                            z=surf["z_matrix"],
+                            colorscale="RdBu_r",
+                            colorbar=dict(title=surf["output_unit"]),
+                            contours=dict(showlabels=True),
+                        )
+                    )
+                    fig_sw.add_trace(
+                        go.Scatter(
+                            x=[sb_inputs[sw_param]],
+                            y=[sb_inputs[sw_param_y]],
+                            mode="markers",
+                            marker=dict(size=10, color="#FACC15", line=dict(color="#0F172A", width=1.5)),
+                            name="Operating pt",
+                        )
+                    )
+                    fig_sw.update_layout(
+                        title=f"{sel_sb_id} Trade Surface: {eval_out['output_label']}",
+                        xaxis_title=surf["x_label"],
+                        yaxis_title=surf["y_label"],
+                        height=300,
+                        margin=dict(l=20, r=20, t=40, b=30),
+                    )
+                    st.plotly_chart(fig_sw, width="stretch")
+                else:
+                    sweep_out = sweep_sandbox_equation(sel_sb_id, sweep_param=sw_param, points=36, base_params=sb_inputs)
+                    fig_sw = go.Figure(
+                        go.Scatter(
+                            x=sweep_out["x_values"],
+                            y=sweep_out["y_values"],
+                            mode="lines",
+                            line=dict(color="#DC2626", width=2.5),
+                            name=eval_out["output_label"],
+                        )
+                    )
+                    fig_sw.add_vline(
+                        x=sb_inputs[sw_param],
+                        line_dash="dash",
+                        line_color="#64748B",
+                        annotation_text="Operating pt",
+                    )
+                    fig_sw.update_layout(
+                        title=f"{sel_sb_id} Sensitivity: {eval_out['output_label']} vs. {sw_param}",
+                        xaxis_title=sweep_out["sweep_label"],
+                        yaxis_title=f"{eval_out['output_label']} ({eval_out['output_unit']})",
+                        height=260,
+                        margin=dict(l=20, r=20, t=40, b=30),
+                    )
+                    st.plotly_chart(fig_sw, width="stretch")
 
         st.caption(f"Displaying **{len(f_rows)} / {len(kb.formulas)}** governed Knowledge Base formulas.")
         f_df = pd.DataFrame(

@@ -1504,11 +1504,12 @@ def cmd_equations(
     query: str = typer.Option("", "--query", "-q", help="Search by formula ID, name, variable, or source."),
     formula_id: Optional[str] = typer.Option(None, "--formula-id", "-f", help="Evaluate a specific sandbox formula ID (e.g. EA-08)."),
     eval_json: str = typer.Option("{}", "--eval-json", help="JSON dictionary of parameter overrides for --formula-id."),
+    sweep_2d: Optional[str] = typer.Option(None, "--sweep-2d", help="Optional comma-separated pair 'param_x,param_y' for 2D trade surface."),
     export_md: Optional[Path] = typer.Option(None, "--export-md", help="Export full LaTeX equations compendium to Markdown."),
     as_json: bool = typer.Option(False, "--json", help="Output results as JSON."),
 ) -> None:
-    """Browse, evaluate, or export the 140 governed scientific equations library."""
-    from ammo_mc.equations_library import evaluate_sandbox_equation, get_equation_catalog
+    """Browse, evaluate, sweep (1D/2D), or export the 143 governed scientific equations library."""
+    from ammo_mc.equations_library import evaluate_sandbox_equation, get_equation_catalog, sweep_sandbox_equation_2d
     from ammo_mc.literature import export_equations_markdown
 
     if export_md is not None:
@@ -1520,11 +1521,18 @@ def cmd_equations(
     if formula_id is not None:
         params = json.loads(eval_json) if eval_json.strip() else {}
         res = evaluate_sandbox_equation(formula_id, params=params)
+        if sweep_2d:
+            parts = [p.strip() for p in sweep_2d.split(",") if p.strip()]
+            if len(parts) != 2:
+                raise typer.BadParameter("--sweep-2d expects 'param_x,param_y'.")
+            res["surface_2d"] = sweep_sandbox_equation_2d(formula_id, param_x=parts[0], param_y=parts[1], nx=12, ny=12, base_params=params)
         if as_json:
             typer.echo(json.dumps(res, indent=2, default=str))
         else:
             typer.echo(f"[{res['formula_id']}] {res['name']} -> {res['output_label']}: {res['primary_value']:.6g} {res['output_unit']}")
             typer.echo(f"  LaTeX: {res['equation_latex']}")
+            if "surface_2d" in res:
+                typer.echo(f"  2D surface: {len(res['surface_2d']['y_values'])}x{len(res['surface_2d']['x_values'])} ({res['surface_2d']['param_x']} vs {res['surface_2d']['param_y']})")
         return
 
     rows = get_equation_catalog(domain=domain, query=query)
@@ -1539,7 +1547,7 @@ def cmd_equations(
 
 @app.command("explainer")
 def cmd_explainer(
-    mode: str = typer.Option("eotvos", "--mode", "-m", help="Explainer mode: eotvos, coriolis, magnus, cuas_lead, transonic_shock, or mach_stem."),
+    mode: str = typer.Option("eotvos", "--mode", "-m", help="Explainer mode: eotvos, coriolis, magnus, cuas_lead, transonic_shock, mach_stem, or 6dof_epicyclic."),
     aspect: str = typer.Option("16:9", "--aspect", help="Storyboard aspect ratio: 16:9 or 9:16."),
     latitude: float = typer.Option(45.0, "--latitude", help="Launch latitude (deg) for Eotvos/Coriolis/Magnus."),
     exaggeration: float = typer.Option(12.0, "--exaggeration", help="Visual delta exaggeration multiplier."),
@@ -1565,6 +1573,27 @@ def cmd_explainer(
         return
     if out_html is None and out_gif is None:
         typer.echo(f"{res['title']} -> metrics={res['metrics']}")
+
+
+@app.command("build-site")
+def cmd_build_site(
+    out_dir: Path = typer.Option(Path("_site"), "--out-dir", help="Target directory for static scientific portal HTML."),
+    fast: bool = typer.Option(True, "--fast/--full", help="Use fast V&V sample count for static build."),
+    no_explainers: bool = typer.Option(False, "--no-explainers", help="Skip generating embedded HTML5 explainer pages."),
+    as_json: bool = typer.Option(False, "--json", help="Output build manifest as JSON."),
+) -> None:
+    """Build the static GitHub Pages scientific equations, literature, V&V, and explainer portal."""
+    from ammo_mc.site_builder import build_static_docs_site
+
+    manifest = build_static_docs_site(out_dir, fast_vv=fast, include_explainers=not no_explainers)
+    if as_json:
+        typer.echo(json.dumps(manifest, indent=2))
+        return
+    typer.echo(
+        f"Static scientific portal written to {manifest['output_dir']}: "
+        f"{len(manifest['files_written'])} files | {manifest['equations_count']} equations | "
+        f"{manifest['sources_count']} sources | V&V {manifest['vv_physics_passed']}/{manifest['vv_physics_total']}"
+    )
 
 
 if __name__ == "__main__":

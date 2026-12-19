@@ -7,11 +7,11 @@ A physics-grounded stochastic Monte Carlo simulation engine and Streamlit workbe
 > **GOVERNANCE & USE LIMITATION NOTICE:**
 > Models and estimators herein are for engineering analysis, range safety planning, and academic research based strictly on unclassified, peer-reviewed literature and standards (IATG, STANAG, McCoy, Lowry-Journée, BRL). All bundled munition presets represent NOTIONAL generic class archetypes.
 
-### 🎬 Interactive Visual Physics Explainer Gallery (`v2.4`)
+### 🎬 Interactive Visual Physics Explainer Gallery (`v2.6`)
 
-| Eötvös East vs. West Lift (`eb_10`) | C-UAS 3D Lead & Oblique CFRP Ricochet | Airburst Mach-Stem Triple-Point (`UFC 3-340-02`) |
-| :---: | :---: | :---: |
-| ![Eötvös East vs West Duel](docs/assets/eotvos_duel.gif) | ![C-UAS Lead and Shot-Cloud](docs/assets/cuas_lead_shotcloud.gif) | ![Airburst Mach-Stem Blast](docs/assets/mach_stem_blast.gif) |
+| Eötvös East vs. West Lift (`eb_10`) | C-UAS 3D Lead & Oblique CFRP Ricochet | Airburst Mach-Stem Triple-Point (`UFC 3-340-02`) | 6-DoF Epicyclic Nutation & Stability (`STANAG 4355`) |
+| :---: | :---: | :---: | :---: |
+| ![Eötvös East vs West Duel](docs/assets/eotvos_duel.gif) | ![C-UAS Lead and Shot-Cloud](docs/assets/cuas_lead_shotcloud.gif) | ![Airburst Mach-Stem Blast](docs/assets/mach_stem_blast.gif) | ![6-DoF Epicyclic Nutation](docs/assets/epicyclic_6dof.gif) |
 
 ---
 
@@ -19,9 +19,8 @@ A physics-grounded stochastic Monte Carlo simulation engine and Streamlit workbe
 
 ### 1. Consolidated 6-Domain Focus Mode UX & Counter-UAS 4-Stage Workflow
 - **Task-First Navigation, 3-Click Turret Sizing Wizard, Focus Mode & URL Deep-Linking**: Streamlined 6-domain workbench switcher (`Home`, `C-UAS & Multi-Barrel`, `Ballistics & 3D Sim`, `Physics & Aero Labs`, `Safety & IATG`, `Audit & Sources`), instant **3-Click C-UAS Turret Sizing Wizard** on Home (outputs Top-3 feasible builds + 1-click PDF spec sheet & `.dxf` muzzle CAD), and global **Standard / Expert Mode (`Focus Mode`)** toggle. Supports shareable URL query parameters (`?wb=home`, `?wb=cuas&mod=array`, `?wb=cuas&mod=raid`, `?wb=cuas&mod=adversarial`, `?wb=explainer`, `?wb=validation`, `?wb=literature`).
-- **Interactive "How It Works" Visual Physics Explainer Studio v2 (`?wb=explainer`)**: High-contrast **Monochrome + Crimson-Red** trajectory visualizer & zero-CDN animated **16:9 / 9:16 HTML5 + GIF + client-side WebM (`MediaRecorder`)** exporter across **6 solver-backed mechanisms**: **Eötvös East-vs-West lift**, **Coriolis Hemisphere deflection**, **STANAG 4355 Magnus spin drift**, **C-UAS shot-cloud / 3D lead / oblique CFRP ricochet**, **Transonic Bow-Shock Wave-Drag Wall (`Singh 2020`)**, and **Airburst Mach-Stem Triple-Point Coalescence**.
-- **Deep Tactical & Physics Frontier (`v2.4`)**: **Dynamic Rotor Blade-Pass Micro-Doppler Coupling** ($R \propto \text{SNR}^{1/4}$), **Networked Multi-Turret C2 Track Fusion & Friendly-Fire Sector Lockouts** in 3D Raids, and **Urban Canyon Facade Reflection (+3–6 dB) & Building Backstop Pellet Arrest**.
-- **Scientific Literature, V&V Certificates & Paper-Grounded Priors (`v2.2` / `v2.3` / `v2.5`)**: Full CrossRef/OpenAlex **120-source** citation audit (`S01`–`S120`, 63 DOIs, 100% traceability), **`140` governed LaTeX & executable equations** (with resolved `TB-12`/`TF-12`/`TP-01` primary-source checks plus **23 interactive 1D-sweep equation sandboxes**), **25 provenance-verified empirical priors (`EP-01`–`EP-25`)** wiring **Singh et al. (2022)** universal sphere drag (`AIAA J.`), **Semkin/Farlik/Svanstrom** RCS & sensor presets, and **Balla/Phan/Pemčák** informed Bayesian Digital Twin priors alongside **47 core V&V checks (`B-01..B-25` + `V-01a..V-12`)** and **110/110 canonical C-UAS workbook oracles**. See the full [**Scientific Equations & Literature Compendium**](docs/SCIENTIFIC_EQUATIONS.md).
+- **Interactive "How It Works" Visual Physics Explainer Studio v2 (`?wb=explainer`)**: High-contrast **Monochrome + Crimson-Red** trajectory visualizer & zero-CDN animated **16:9 / 9:16 HTML5 + GIF + client-side WebM (`MediaRecorder`)** exporter across **7 solver-backed mechanisms**: **Eötvös East-vs-West lift**, **Coriolis Hemisphere deflection**, **STANAG 4355 Magnus spin drift**, **C-UAS shot-cloud / 3D lead / oblique CFRP ricochet**, **Transonic Bow-Shock Wave-Drag Wall (`Singh 2022`)**, **Airburst Mach-Stem Triple-Point Coalescence**, and **6-DoF Epicyclic Nutation & Spin Stability (`Sg < 1` tumble)**.
+- **Scientific Literature, V&V Certificates & Paper-Grounded Priors (`v2.2`–`v2.6`)**: Full CrossRef/OpenAlex **120-source** citation audit (`S01`–`S120`, 63 DOIs, 100% traceability), **`143` governed LaTeX & executable equations** (including **$\theta\text{-}\beta\text{-}M$ oblique shock**, **Prandtl–Meyer expansion**, and **atmospheric thermal/wind-shear acoustic ray refraction**, with resolved `TB-12`/`TF-12`/`TP-01` primary-source checks plus **56 interactive 1D/2D trade-surface sandboxes**), **25 provenance-verified empirical priors (`EP-01`–`EP-25`)**, **47 core V&V checks (`B-01..B-25` + `V-01a..V-12`)**, and **110/110 canonical C-UAS workbook oracles**. See the full [**Scientific Equations & Literature Compendium**](docs/SCIENTIFIC_EQUATIONS.md).
 - **v2.1 Scientific Rigor, Epistemic UQ, Doctrine Lab & Surrogate Pareto**: Every C-UAS stage carries **`V1`–`V4` weakest-link verification depth grading**, inline contextual **Counter-Evidence & Open Gaps** disclosures, **nested L0/L1 epistemic P5–P95 bands + Morris & Sobol global sensitivity**, **closing-target Usable Engagement Windows `[R_min_safe, R_max]`** with wreck carry-on inertia, **Interactive Engagement Doctrine Lab (Simultaneous, Ripple, Wilkening SLS, Whistler SAS + Gittins WTA)**, **True 3-DoF RK4 trajectory / altitude / log-law wind / iterative 3D lead solver / UXO carry-on GIS overlays**, **SHA-256 JSON/YAML Scenario & Provenance Manifests**, and a **pure-SciPy Matérn-5/2 GP Surrogate Pareto Optimizer**.
 - **Stage 1 — Multi-Shotgun Array Designer, Hardware SWaP-C/OTM, 3D `.stl` CAD Ray-Cast & Muzzle-Plate CAD (`?wb=cuas&mod=array`)**:
   - Flexible muzzle mount geometries (`circular`, `grid`, `concentric`, `honeycomb`, `fan_horizontal`, `fan_vertical`, `v_shape`, and custom `(Y, Z, choke)` coordinates), homogeneous or **hybrid dual-ring mixed-load barrels**, convergent/parallel/splay/staggered pointing, ripple schedules, 3-axis Euler drone cross-section projection ($\psi, \theta, \phi$), **vectorized batch pellet impact kinematics**, **Recht-Ipson oblique ricochet $V_{50}(\theta)$ cutoff**, **short-range shot-cup/wad separation**, **watertight ASCII/binary `.stl` drone CAD mesh ray-casting**, and a **global High-Fidelity Physics Mode sidebar toggle** synced across Stages 1–4.
@@ -49,9 +48,9 @@ A physics-grounded stochastic Monte Carlo simulation engine and Streamlit workbe
 
 ---
 
-## 📐 Core Governing Equations & Scientific Library (`140` Equations • `120` Sources)
+## 📐 Core Governing Equations & Scientific Library (`143` Equations • `120` Sources)
 
-Every governing equation in `ammo_mc` is registered via `@register_formula` with its mathematical LaTeX expression, validity bounds, and primary citation in the [**Full 140-Equation LaTeX Compendium**](docs/SCIENTIFIC_EQUATIONS.md):
+Every governing equation in `ammo_mc` is registered via `@register_formula` with its mathematical LaTeX expression, validity bounds, and primary citation in the [**Full 143-Equation LaTeX Compendium**](docs/SCIENTIFIC_EQUATIONS.md):
 
 1. **STANAG 4355 Modified Point-Mass Motion (`EB-05` / `S13`)**:
    $$\frac{d\mathbf{u}}{dt} = \mathbf{DF} + \mathbf{LF} + \mathbf{MF} + \mathbf{g} - 2\,\boldsymbol{\Omega}\times\mathbf{u}$$
@@ -88,6 +87,9 @@ pip install -e ".[dev]"
 
 # Launch the password-gated Streamlit workbench locally
 streamlit run streamlit_app.py
+
+# Or launch both Streamlit Workbench (:8501) and FastAPI (:8000) via Docker Compose
+docker compose up --build
 ```
 
 ### CLI & FastAPI REST Server
@@ -127,8 +129,10 @@ ammo-mc literature --workbench cuas
 ammo-mc literature-audit
 ammo-mc equations --domain "Compressible aero & shock physics" --json
 ammo-mc equations --formula-id EA-08 --eval-json '{"mach": 2.0}'
+ammo-mc equations --formula-id EA-10 --sweep-2d mach,wedge_deg --json
+ammo-mc build-site --out-dir _site --fast
 
-# FastAPI REST server (/cuas/calibrate/*, /cuas/cad/stl, /physics/explainer/{mode}, /formulas, /formulas/{id}, /formulas/evaluate, /formulas/compendium/markdown, /cuas/micro-doppler, /cuas/urban-canyon)
+# FastAPI REST server (/cuas/calibrate/*, /cuas/cad/stl, /physics/explainer/{mode}, /formulas, /formulas/{id}, /formulas/evaluate, /formulas/compendium/markdown, /cuas/micro-doppler, /cuas/urban-canyon, /cuas/acoustic-refraction)
 # Optional Bearer / X-API-Key guard: set AMMO_MC_API_REQUIRE_AUTH=true and AMMO_MC_PASSWORD=<secret>
 uvicorn ammo_mc.api:app --reload
 ```
@@ -159,9 +163,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs syntax verification and `pytest
 ├── pyproject.toml              # Package metadata and dependencies
 ├── Ammunition Monte Carlo Knowledge Base.xlsx
 ├── src/ammo_mc/
-│   ├── data_tables/            # Knowledge Base JSON tables (120 sources, 140 formulas, provenance map)
+│   ├── data_tables/            # Knowledge Base JSON tables (120 sources, 143 formulas, provenance map)
 │   ├── auth.py                 # Rate-limited password verification (Secrets / Env / PBKDF2)
-│   ├── equations_library.py    # 44 Extended Governing Equations (EA/CU/SE/FC/VV) & 1D Sensitivity Sandbox
+│   ├── equations_library.py    # 47 Extended Governing Equations (EA/CU/SE/FC/VV) & 56 1D/2D Sandboxes
+│   ├── site_builder.py         # Static GitHub Pages Scientific Portal & HTML5 Explainer Builder
 │   ├── literature.py           # Scientific Literature Catalog, Provenance & BibTeX/CSV/Markdown Exporters
 │   ├── terrain_dem.py          # DEM Terrain Grids, 3D Ridge LOS Masking & Slope Fallout SDZ
 │   ├── cuas_defense.py         # 5-module C-UAS FCS, swarms, airburst, recoil & SDZ

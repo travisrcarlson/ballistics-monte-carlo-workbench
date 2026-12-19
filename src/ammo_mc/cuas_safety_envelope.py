@@ -104,6 +104,59 @@ def evaluate_urban_canyon_facades(
     }
 
 
+def evaluate_acoustic_ray_refraction(
+    range_m: float = 250.0,
+    source_height_m: float = 2.0,
+    temp_grad_c_per_100m: float = -0.65,
+    wind_grad_mps_per_100m: float = 0.0,
+    temp_c: float = 15.0,
+) -> dict[str, Any]:
+    """Compute atmospheric thermal & wind-shear acoustic ray curvature, shadow onset, and SPL delta."""
+    r = max(1.0, float(range_m))
+    h_s = max(0.2, float(source_height_m))
+    t_k = max(180.0, float(temp_c) + 273.15)
+    c0 = math.sqrt(1.4 * 287.05287 * t_k)
+    # dc/dz from temperature lapse: dc/dT = c0 / (2*T); convert per 100 m -> per m
+    dc_temp_dz = (c0 / (2.0 * t_k)) * (float(temp_grad_c_per_100m) / 100.0)
+    dc_wind_dz = float(wind_grad_mps_per_100m) / 100.0
+    dc_eff_dz = dc_temp_dz + dc_wind_dz
+
+    if abs(dc_eff_dz) < 1e-6:
+        r_curv = 1.0e9
+    else:
+        r_curv = c0 / abs(dc_eff_dz)
+
+    if dc_eff_dz > 0.001:
+        regime = "downward_ducting"
+        shadow_onset = None
+        # Nocturnal / downwind ducting focuses rays toward ground (+dB up to +6 dB)
+        spl_delta = min(6.0, 1.8 * math.log10(1.0 + r / max(40.0, 0.03 * r_curv)) * (1.0 + min(2.0, dc_eff_dz * 40.0)))
+    elif dc_eff_dz < -0.001:
+        regime = "upward_shadow"
+        shadow_onset = math.sqrt(2.0 * h_s * r_curv)
+        if r <= shadow_onset:
+            spl_delta = -1.5 * (r / max(shadow_onset, 1.0)) ** 2
+        else:
+            excess = (r - shadow_onset) / max(shadow_onset, 1.0)
+            spl_delta = max(-12.0, -1.5 - 6.5 * math.log10(1.0 + 3.0 * excess))
+    else:
+        regime = "neutral"
+        shadow_onset = None
+        spl_delta = 0.0
+
+    spl_delta = max(-12.0, min(6.0, spl_delta))
+    return {
+        "range_m": float(r),
+        "source_height_m": float(h_s),
+        "sound_speed_mps": float(c0),
+        "dc_eff_dz_per_s": float(dc_eff_dz),
+        "curvature_radius_m": float(r_curv),
+        "regime": regime,
+        "shadow_onset_range_m": None if shadow_onset is None else round(float(shadow_onset), 2),
+        "spl_refraction_delta_db": float(spl_delta),
+    }
+
+
 def evaluate_cuas_collateral_safety_envelope(
     n_barrels: int = 6,
     barrels_per_burst: int = 2,
@@ -129,6 +182,8 @@ def evaluate_cuas_collateral_safety_envelope(
     warhead_blast_radius_m: float = 8.0,
     urban_buildings: list[dict[str, float]] | None = None,
     corridor_width_m: float = 18.0,
+    temp_lapse_c_per_100m: float = -0.65,
+    wind_shear_mps_per_100m: float = 0.0,
 ) -> dict[str, Any]:
     """Compute directional 12-ga muzzle-blast dB contours, friendly danger cone, & falling-pellet KE tiers."""
     cp = dict(calibration_profile or {})
@@ -406,6 +461,12 @@ def evaluate_cuas_collateral_safety_envelope(
             )
             if (str(environment_type) == "urban_canyon" or urban_buildings is not None)
             else None
+        ),
+        "acoustic_refraction": evaluate_acoustic_ray_refraction(
+            range_m=max(10.0, float(db_contours["db_140"]["max_downrange_m"])),
+            source_height_m=float(turret_height_m),
+            temp_grad_c_per_100m=float(temp_lapse_c_per_100m),
+            wind_grad_mps_per_100m=float(wind_shear_mps_per_100m),
         ),
         "scope_notice": (
             "Engineering analysis aid only; does not replace official Range Safety Officer approvals "

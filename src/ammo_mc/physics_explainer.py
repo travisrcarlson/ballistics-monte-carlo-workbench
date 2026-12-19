@@ -39,7 +39,7 @@ from ammo_mc.exterior import (
 from ammo_mc.presets import get_preset
 from ammo_mc.small_arms import get_choke_definitions, get_shotgun_presets
 
-EXPLAINER_MODES: tuple[str, ...] = ("eotvos", "coriolis", "magnus", "cuas_lead", "transonic_shock", "mach_stem")
+EXPLAINER_MODES: tuple[str, ...] = ("eotvos", "coriolis", "magnus", "cuas_lead", "transonic_shock", "mach_stem", "6dof_epicyclic")
 _BG_DARK = "#0B0F17"
 _PANEL_DARK = "#111827"
 _GRID_GRAY = "#334155"
@@ -643,8 +643,82 @@ def run_mach_stem_explainer(
     }
 
 
+def run_6dof_epicyclic_explainer(
+    v0_mps: float = 827.0,
+    elev_deg: float = 20.0,
+    stable_twist_cal: float = 20.0,
+    unstable_twist_cal: float = 42.0,
+    max_t_s: float = 4.0,
+) -> dict[str, Any]:
+    """Compare gyroscopically stable (Sg > 1.3) vs under-spun tumbling (Sg < 1) 6-DoF flights."""
+    from ammo_mc.six_dof import simulate_6dof_trajectory
+
+    sim_s = simulate_6dof_trajectory(
+        v0_mps=v0_mps,
+        elev_deg=elev_deg,
+        twist_cal_per_turn=stable_twist_cal,
+        initial_yaw_rate_rad_s=0.05,
+        initial_pitch_rate_rad_s=0.02,
+        dt_s=0.004,
+        max_t_s=max_t_s,
+    )
+    sim_u = simulate_6dof_trajectory(
+        v0_mps=v0_mps,
+        elev_deg=elev_deg,
+        twist_cal_per_turn=unstable_twist_cal,
+        initial_yaw_rate_rad_s=0.05,
+        initial_pitch_rate_rad_s=0.02,
+        dt_s=0.004,
+        max_t_s=max_t_s,
+    )
+
+    def _resample_6dof(hist: dict[str, list[float]], n_pts: int = 80) -> dict[str, list[float]]:
+        t = np.asarray(hist["t_s"], dtype=np.float64)
+        tau = np.linspace(0.0, 1.0, n_pts)
+        t_norm = (t - t[0]) / max(t[-1] - t[0], 1e-6)
+        out: dict[str, list[float]] = {"tau": tau.tolist()}
+        for k_src, k_dst in (("x_m", "x_m"), ("y_m", "y_m"), ("z_m", "z_m"), ("v_mps", "v_mps")):
+            arr = np.asarray(hist[k_src], dtype=np.float64)
+            out[k_dst] = np.interp(tau, t_norm, arr).tolist()
+        out["t_s"] = np.interp(tau, t_norm, t).tolist()
+        return out
+
+    hs = sim_s["history"]
+    hu = sim_u["history"]
+    range_loss_m = float(sim_s["final_range_m"] - sim_u["final_range_m"])
+    return {
+        "mode": "6dof_epicyclic",
+        "title": "6-DoF Epicyclic Nutation & Spin Stability (STANAG 4355)",
+        "subtitle": f"155mm rigid-body RK4 | Twist 1:{stable_twist_cal:.0f} (Sg={sim_s['muzzle_sg']:.2f}) vs 1:{unstable_twist_cal:.0f} (Sg={sim_u['muzzle_sg']:.2f})",
+        "metrics": {
+            "stable_muzzle_sg": round(float(sim_s["muzzle_sg"]), 2),
+            "unstable_muzzle_sg": round(float(sim_u["muzzle_sg"]), 2),
+            "stable_max_aoa_deg": round(float(sim_s["max_total_aoa_deg"]), 2),
+            "unstable_max_aoa_deg": round(float(sim_u["max_total_aoa_deg"]), 2),
+            "range_loss_m": round(range_loss_m, 1),
+        },
+        "trajectories": [
+            {"id": "stable", "label": f"Stable 1:{stable_twist_cal:.0f} (Sg={sim_s['muzzle_sg']:.2f})", "style": "blue", "points": _resample_6dof(hs)},
+            {"id": "unstable", "label": f"Under-Spun 1:{unstable_twist_cal:.0f} (Sg={sim_u['muzzle_sg']:.2f})", "style": "crimson", "points": _resample_6dof(hu)},
+        ],
+        "diagram": {
+            "kind": "epicyclic",
+            "stable_alpha_deg": [round(float(v), 3) for v in hs["alpha_deg"][:100]],
+            "stable_beta_deg": [round(float(v), 3) for v in hs["beta_deg"][:100]],
+            "unstable_alpha_deg": [round(float(v), 3) for v in hu["alpha_deg"][:100]],
+            "unstable_beta_deg": [round(float(v), 3) for v in hu["beta_deg"][:100]],
+        },
+        "captions": [
+            {"tau_start": 0.00, "tau_end": 0.25, "text": "MUZZLE TIP-OFF INDUCES NUTATION & PRECESSION"},
+            {"tau_start": 0.25, "tau_end": 0.55, "text": f"STABLE 1:{stable_twist_cal:.0f} (Sg={sim_s['muzzle_sg']:.2f}) DAMPS TO REPOSE"},
+            {"tau_start": 0.55, "tau_end": 0.80, "text": f"UNDER-SPUN 1:{unstable_twist_cal:.0f} (Sg={sim_u['muzzle_sg']:.2f}) DIVERGES"},
+            {"tau_start": 0.80, "tau_end": 1.00, "text": f"HIGH-YAW DRAG LOSS: {abs(range_loss_m):.1f} M IN {max_t_s:.1f} S"},
+        ],
+    }
+
+
 def run_physics_explainer(mode: str = "eotvos", **kwargs: Any) -> dict[str, Any]:
-    """Dispatch to one of the six solver-grounded visual explainers."""
+    """Dispatch to one of the seven solver-grounded visual explainers."""
     m = str(mode).strip().lower()
     if m == "eotvos":
         return run_eotvos_duel_explainer(**kwargs)
@@ -658,6 +732,8 @@ def run_physics_explainer(mode: str = "eotvos", **kwargs: Any) -> dict[str, Any]
         return run_transonic_shock_explainer(**kwargs)
     if m in ("mach_stem", "airburst"):
         return run_mach_stem_explainer(**kwargs)
+    if m in ("6dof_epicyclic", "epicyclic", "6dof"):
+        return run_6dof_epicyclic_explainer(**kwargs)
     raise ValueError(f"Unknown explainer mode '{mode}'. Valid modes: {EXPLAINER_MODES}")
 
 
@@ -847,6 +923,19 @@ def build_explainer_plotly_figures(result: dict[str, Any]) -> dict[str, go.Figur
             title="2D Shock Geometry: Ground Mach-Stem Coalescence",
             xaxis=dict(title="Ground Range (m)", gridcolor=_GRID_GRAY),
             yaxis=dict(title="Height Above Ground (m)", gridcolor=_GRID_GRAY),
+            paper_bgcolor=_PANEL_DARK,
+            plot_bgcolor=_BG_DARK,
+            font=dict(color="#F8FAFC"),
+            height=380,
+            margin=dict(l=40, r=15, t=42, b=35),
+        )
+    elif mode == "6dof_epicyclic":
+        fig2d.add_trace(go.Scatter(x=diag.get("stable_beta_deg", []), y=diag.get("stable_alpha_deg", []), mode="lines", line=dict(color=_BLUE_ACCENT, width=2.5), name="Stable (Sg > 1)"))
+        fig2d.add_trace(go.Scatter(x=diag.get("unstable_beta_deg", []), y=diag.get("unstable_alpha_deg", []), mode="lines", line=dict(color=_CRIMSON, width=2.5), name="Under-Spun (Sg < 1)"))
+        fig2d.update_layout(
+            title="2D Epicyclic Pitch (α) vs. Yaw (β) Nutation Rosette",
+            xaxis=dict(title="Sideslip / Yaw Angle β (deg)", gridcolor=_GRID_GRAY),
+            yaxis=dict(title="Angle of Attack α (deg)", gridcolor=_GRID_GRAY),
             paper_bgcolor=_PANEL_DARK,
             plot_bgcolor=_BG_DARK,
             font=dict(color="#F8FAFC"),

@@ -32,12 +32,12 @@ from ammo_mc.literature import (
 
 def test_v25_registry_140_formulas_and_120_sources_traceability() -> None:
     """Verify 140 governed formulas with LaTeX and 120 CrossRef/DOI-linked sources at 100% coverage."""
-    assert ammo_mc.__version__ == "2.5.0"
+    assert ammo_mc.__version__ == "2.6.0"
 
     kb = get_kb()
-    assert len(kb.formulas) == 140
-    assert len(FORMULA_REGISTRY) == 140
-    assert len(FORMULA_META) == 140
+    assert len(kb.formulas) == 143
+    assert len(FORMULA_REGISTRY) == 143
+    assert len(FORMULA_META) == 143
     assert set(kb.formulas_by_id.keys()) == set(FORMULA_REGISTRY.keys())
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
 
@@ -62,7 +62,7 @@ def test_v25_registry_140_formulas_and_120_sources_traceability() -> None:
 
     summary = build_literature_audit_summary()
     assert summary["total_sources"] == 120
-    assert summary["total_formulas"] == 140
+    assert summary["total_formulas"] == 143
     assert summary["linked_source_coverage_pct"] == 100.0
     assert len(get_provenance_map()) >= 54
 
@@ -183,7 +183,7 @@ def test_v25_interactive_sandbox_sweep_and_markdown_compendium() -> None:
         assert all(math.isfinite(y) for y in sw["y_values"])
 
     cat_ea = get_equation_catalog(domain="Compressible aero & shock physics")
-    assert len(cat_ea) == 9
+    assert len(cat_ea) == 11
 
     md_text = export_equations_markdown()
     csv_text = export_equations_csv()
@@ -202,11 +202,11 @@ def test_v25_interactive_sandbox_sweep_and_markdown_compendium() -> None:
 def test_v25_api_and_cli_equations_endpoints() -> None:
     """Verify FastAPI /formulas/* routes and Typer `ammo-mc equations` CLI commands."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.5.0"
+    assert client.get("/health").json()["version"] == "2.6.0"
 
     r_all = client.get("/formulas")
     assert r_all.status_code == 200
-    assert len(r_all.json()) == 140
+    assert len(r_all.json()) == 143
 
     r_sb_list = client.get("/formulas/sandbox/list")
     assert r_sb_list.status_code == 200

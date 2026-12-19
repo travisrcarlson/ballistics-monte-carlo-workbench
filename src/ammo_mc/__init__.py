@@ -23,7 +23,7 @@ from ammo_mc.validation import (
     run_extended_vv_benchmarks,
 )
 
-__version__ = "2.5.0"
+__version__ = "2.6.0"
 
 __all__ = [
     "__version__",

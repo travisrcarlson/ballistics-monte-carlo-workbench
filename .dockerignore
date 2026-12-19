@@ -1,0 +1,14 @@
+.git
+.github
+.licenses
+.pytest_cache
+__pycache__
+*.py[cod]
+*.pdf
+_site
+data/downloads
+curation_outputs
+paper_ids.txt
+tests
+*.egg-info
+.env

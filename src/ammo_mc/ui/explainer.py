@@ -23,6 +23,7 @@ _MODE_LABELS: dict[str, str] = {
     "cuas_lead": "🛸 C-UAS Shot-Cloud, Lead Triangle & Oblique Ricochet",
     "transonic_shock": "🌊 Transonic Bow-Shock & Drag Wall (Singh 2020)",
     "mach_stem": "💥 Airburst Mach-Stem & Triple-Point Formation",
+    "6dof_epicyclic": "🛰️ 6-DoF Epicyclic Nutation & Spin Stability",
 }
 
 
@@ -84,6 +85,10 @@ def tab_explainer() -> None:
             w_tnt = st.slider("Charge Mass (kg TNT)", 1.0, 200.0, 25.0, 1.0, key="explainer_mach_w")
             hob_m = st.slider("Height of Burst (m)", 2.0, 25.0, 8.0, 0.5, key="explainer_mach_hob")
             kwargs.update(w_tnt_kg=float(w_tnt), hob_m=float(hob_m))
+        elif mode == "6dof_epicyclic":
+            s_twist = st.slider("Stable Twist (cal/turn)", 14.0, 28.0, 20.0, 1.0, key="explainer_6dof_st")
+            u_twist = st.slider("Under-Spun Twist (cal/turn)", 32.0, 58.0, 42.0, 2.0, key="explainer_6dof_ut")
+            kwargs.update(stable_twist_cal=float(s_twist), unstable_twist_cal=float(u_twist))
         else:
             ammo_preset = st.selectbox(
                 "Shotgun Payload",

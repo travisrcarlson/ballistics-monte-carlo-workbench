@@ -2238,5 +2238,53 @@
     "verification_status": "VERIFIED-SRC",
     "is_flagged": false,
     "source_url": "https://doi.org/10.7551/mitpress/3206.001.0001"
+  },
+  {
+    "formula_id": "EA-10",
+    "module": "Compressible aero & shock physics",
+    "name": "Oblique shock theta-beta-M relation",
+    "equation_math": "tan(theta) = 2*cot(beta)*(M^2*sin^2(beta) - 1) / (M^2*(gamma + cos(2*beta)) + 2)",
+    "equation_latex": "\\tan\\theta = 2\\cot\\beta\\,\\frac{M_1^2\\sin^2\\beta - 1}{M_1^2(\\gamma + \\cos 2\\beta) + 2}, \\quad M_{n1} = M_1\\sin\\beta",
+    "code_form": "ea_10_oblique_shock_theta_beta_m(mach, wedge_deg, gamma=1.4)",
+    "variables_units": "M1 upstream Mach; theta wedge deflection (deg); beta shock angle (deg); gamma specific heat ratio",
+    "validity_assumptions": "2D steady inviscid attached weak oblique shock (falls back to detached normal shock when theta > theta_max)",
+    "mc_role": "Supersonic ogive nose shock angle, wave drag, and stagnation pressure loss",
+    "applies_to_classes": "Supersonic projectiles, fragments, nose cones",
+    "source_id": "S27; S105",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ"
+  },
+  {
+    "formula_id": "EA-11",
+    "module": "Compressible aero & shock physics",
+    "name": "Prandtl-Meyer supersonic expansion fan",
+    "equation_math": "nu(M) = sqrt((gamma+1)/(gamma-1))*atan(sqrt((gamma-1)/(gamma+1)*(M^2-1))) - atan(sqrt(M^2-1))",
+    "equation_latex": "\\nu(M) = \\sqrt{\\frac{\\gamma+1}{\\gamma-1}}\\arctan\\!\\sqrt{\\frac{\\gamma-1}{\\gamma+1}(M^2-1)} - \\arctan\\!\\sqrt{M^2-1}, \\quad \\nu(M_2) = \\nu(M_1) + \\theta",
+    "code_form": "ea_11_prandtl_meyer_expansion(mach, turn_deg, gamma=1.4)",
+    "variables_units": "M1/M2 Mach numbers >= 1; theta expansion turn angle (deg); nu Prandtl-Meyer angle (deg)",
+    "validity_assumptions": "Steady 2D isentropic supersonic expansion around convex boattail/shoulder corner",
+    "mc_role": "Boattail shoulder expansion pressure drop & base-pressure estimation",
+    "applies_to_classes": "Boattail projectiles, supersonic fins",
+    "source_id": "S15; S27",
+    "verification_status": "STD-FORM",
+    "is_flagged": false,
+    "source_url": "https://jbmballistics.com/downloads.html"
+  },
+  {
+    "formula_id": "SE-09",
+    "module": "Sensors, radar, optics & EW",
+    "name": "Atmospheric thermal & wind-gradient acoustic ray refraction",
+    "equation_math": "c_eff(z) = sqrt(gamma*R*T(z)) + u_wind(z); R_curv = c_eff / |dc_eff/dz|; r_shadow = sqrt(2*h_s*R_curv)",
+    "equation_latex": "c_{\\mathrm{eff}}(z) = \\sqrt{\\gamma R T(z)} + u_{\\parallel}(z), \\quad R_{\\mathrm{curv}} = \\frac{c_0}{|dc_{\\mathrm{eff}}/dz|}, \\quad r_{\\mathrm{shadow}} = \\sqrt{2 h_s R_{\\mathrm{curv}}}",
+    "code_form": "se_09_acoustic_ray_refraction(range_m, source_height_m, temp_grad_c_per_100m, wind_grad_mps_per_100m, temp_c=15.0)",
+    "variables_units": "h_s source height (m); dT/dz lapse (C/100m); du/dz wind shear (m/s per 100m); dL_refr delta SPL (dB)",
+    "validity_assumptions": "Linear effective sound-speed profile in lower atmospheric surface layer",
+    "mc_role": "Models nocturnal downward ducting (+dB) vs daytime upward shadow zones (-dB)",
+    "applies_to_classes": "C-UAS acoustic detection & range noise safety",
+    "source_id": "S112; S113",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1121/1.412989"
   }
 ]
