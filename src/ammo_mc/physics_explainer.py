@@ -39,7 +39,7 @@ from ammo_mc.exterior import (
 from ammo_mc.presets import get_preset
 from ammo_mc.small_arms import get_choke_definitions, get_shotgun_presets
 
-EXPLAINER_MODES: tuple[str, ...] = ("eotvos", "coriolis", "magnus", "cuas_lead", "transonic_shock", "mach_stem", "6dof_epicyclic")
+EXPLAINER_MODES: tuple[str, ...] = ("eotvos", "coriolis", "magnus", "cuas_lead", "transonic_shock", "mach_stem", "6dof_epicyclic", "drone_intercept_killchain")
 _BG_DARK = "#0B0F17"
 _PANEL_DARK = "#111827"
 _GRID_GRAY = "#334155"
@@ -717,8 +717,94 @@ def run_6dof_epicyclic_explainer(
     }
 
 
+def run_drone_intercept_killchain_explainer(
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    approach_speed_mps: float = 32.0,
+    dive_angle_deg: float = 25.0,
+    intercept_range_m: float = 48.0,
+    intercept_altitude_m: float = 22.0,
+    weapon_type: str = "12g_shotgun_array",
+) -> dict[str, Any]:
+    """Contrast safe early intercept vs late dead-drone ballistic carry into a protected asset."""
+    from ammo_mc.cuas_drone_ops import compute_coupled_drone_attitude, evaluate_dead_drone_carry
+
+    safe_carry = evaluate_dead_drone_carry(
+        intercept_range_m=intercept_range_m,
+        intercept_altitude_m=intercept_altitude_m,
+        approach_speed_mps=approach_speed_mps,
+        dive_angle_deg=dive_angle_deg,
+        drone_model=drone_model,
+    )
+    r_min_safe = float(safe_carry["min_safe_intercept_range_m"])
+    late_r = max(8.0, min(r_min_safe * 0.52, intercept_range_m * 0.45))
+    late_z = max(4.0, late_r * math.tan(math.radians(max(5.0, dive_angle_deg))))
+    late_carry = evaluate_dead_drone_carry(
+        intercept_range_m=late_r,
+        intercept_altitude_m=late_z,
+        approach_speed_mps=approach_speed_mps,
+        dive_angle_deg=dive_angle_deg,
+        drone_model=drone_model,
+    )
+
+    vx = -float(approach_speed_mps) * math.cos(math.radians(dive_angle_deg))
+    vz = -float(approach_speed_mps) * math.sin(math.radians(dive_angle_deg))
+    att = compute_coupled_drone_attitude(vx, 0.0, vz, ax_mps2=-3.0, ay_mps2=0.0, az_mps2=0.0)
+
+    def _to_pts(xs: list[float], zs: list[float], ts: list[float]) -> dict[str, list[float]]:
+        n = max(2, len(xs))
+        src = np.linspace(0.0, 1.0, n)
+        tau = np.linspace(0.0, 1.0, 60)
+        return {
+            "tau": [round(float(u), 4) for u in tau],
+            "t_s": [round(float(u), 4) for u in np.interp(tau, src, ts)],
+            "x_m": [round(float(u), 3) for u in np.interp(tau, src, xs)],
+            "y_m": [0.0 for _ in tau],
+            "z_m": [round(float(max(0.0, u)), 3) for u in np.interp(tau, src, zs)],
+            "v_mps": [round(float(approach_speed_mps), 2) for _ in tau],
+        }
+
+    dive_rad = math.radians(max(5.0, dive_angle_deg))
+    r_start = max(intercept_range_m + 30.0, r_min_safe + 35.0)
+    inc_x = np.linspace(r_start, 0.0, 40).tolist()
+    inc_z = [max(0.0, x * math.tan(dive_rad)) for x in inc_x]
+    inc_t = np.linspace(0.0, r_start / max(1.0, approach_speed_mps), 40).tolist()
+
+    return {
+        "mode": "drone_intercept_killchain",
+        "title": "Drone Intercept Kill Chain & Dead-Drone Carry Cutoff",
+        "subtitle": f"{drone_model} | {approach_speed_mps:.0f} m/s @ {dive_angle_deg:.0f}° dive | R_min,safe = {r_min_safe:.1f} m",
+        "metrics": {
+            "r_min_safe_m": round(r_min_safe, 1),
+            "safe_carry_m": round(float(safe_carry["carry_ground_distance_m"]), 1),
+            "blast_standoff_m": round(float(safe_carry["warhead_blast_safe_radius_m"]), 1),
+            "coupled_pitch_deg": round(float(att["pitch_deg"]), 1),
+            "late_kill_survives": "YES" if late_carry["asset_survived"] else "NO (DEBRIS/BLAST HIT)",
+        },
+        "trajectories": [
+            {"id": "incoming", "label": "Incoming FPV Dive Path", "style": "baseline", "points": _to_pts(inc_x, inc_z, inc_t)},
+            {"id": "safe_carry", "label": f"Safe Early Kill ({intercept_range_m:.0f}m — Clears Asset)", "style": "blue", "points": _to_pts(safe_carry["trajectory"]["x_m"], safe_carry["trajectory"]["z_m"], safe_carry["trajectory"]["t_s"])},
+            {"id": "late_carry", "label": f"Late Kill ({late_r:.0f}m — Carry Hits Asset)", "style": "crimson", "points": _to_pts(late_carry["trajectory"]["x_m"], late_carry["trajectory"]["z_m"], late_carry["trajectory"]["t_s"])},
+        ],
+        "diagram": {
+            "r_min_safe_m": r_min_safe,
+            "r_max_eff_m": 65.0 if weapon_type == "12g_shotgun_array" else 350.0,
+            "blast_r_m": float(safe_carry["warhead_blast_safe_radius_m"]),
+            "safe_x_m": safe_carry["trajectory"]["x_m"],
+            "safe_z_m": safe_carry["trajectory"]["z_m"],
+            "late_x_m": late_carry["trajectory"]["x_m"],
+            "late_z_m": late_carry["trajectory"]["z_m"],
+        },
+        "captions": [
+            {"tau_start": 0.00, "tau_end": 0.28, "text": f"FAST FPV DIVING @ {approach_speed_mps:.0f} m/s (PITCH {att['pitch_deg']:.0f}°)"},
+            {"tau_start": 0.28, "tau_end": 0.56, "text": f"DEAD-DRONE CARRY + BLAST CUTOFF = {r_min_safe:.1f} M"},
+            {"tau_start": 0.56, "tau_end": 0.80, "text": f"KILL AT {intercept_range_m:.0f} M: {'CLEARS ASSET' if safe_carry['asset_survived'] else 'CLOSE MARGIN'}"},
+            {"tau_start": 0.80, "tau_end": 1.00, "text": f"KILL AT {late_r:.0f} M: DEAD WARHEAD STILL HITS TARGET"},
+        ],
+    }
+
+
 def run_physics_explainer(mode: str = "eotvos", **kwargs: Any) -> dict[str, Any]:
-    """Dispatch to one of the seven solver-grounded visual explainers."""
+    """Dispatch to one of the eight solver-grounded visual explainers."""
     m = str(mode).strip().lower()
     if m == "eotvos":
         return run_eotvos_duel_explainer(**kwargs)
@@ -734,6 +820,8 @@ def run_physics_explainer(mode: str = "eotvos", **kwargs: Any) -> dict[str, Any]
         return run_mach_stem_explainer(**kwargs)
     if m in ("6dof_epicyclic", "epicyclic", "6dof"):
         return run_6dof_epicyclic_explainer(**kwargs)
+    if m in ("drone_intercept_killchain", "killchain", "dead_drone"):
+        return run_drone_intercept_killchain_explainer(**kwargs)
     raise ValueError(f"Unknown explainer mode '{mode}'. Valid modes: {EXPLAINER_MODES}")
 
 
@@ -936,6 +1024,23 @@ def build_explainer_plotly_figures(result: dict[str, Any]) -> dict[str, go.Figur
             title="2D Epicyclic Pitch (α) vs. Yaw (β) Nutation Rosette",
             xaxis=dict(title="Sideslip / Yaw Angle β (deg)", gridcolor=_GRID_GRAY),
             yaxis=dict(title="Angle of Attack α (deg)", gridcolor=_GRID_GRAY),
+            paper_bgcolor=_PANEL_DARK,
+            plot_bgcolor=_BG_DARK,
+            font=dict(color="#F8FAFC"),
+            height=380,
+            margin=dict(l=40, r=15, t=42, b=35),
+        )
+    elif mode == "drone_intercept_killchain":
+        r_min = float(diag.get("r_min_safe_m", 25.0))
+        r_max = float(diag.get("r_max_eff_m", 65.0))
+        fig2d.add_vrect(x0=0.0, x1=r_min, fillcolor="rgba(239,68,68,0.22)", line_width=0, annotation_text="R_min,safe Cutoff", annotation_position="top left")
+        fig2d.add_vrect(x0=r_min, x1=max(r_min + 5.0, r_max), fillcolor="rgba(56,189,248,0.12)", line_width=0, annotation_text="Safe Intercept Corridor", annotation_position="top right")
+        fig2d.add_trace(go.Scatter(x=diag.get("safe_x_m", []), y=diag.get("safe_z_m", []), mode="lines", line=dict(color=_BLUE_ACCENT, width=3.0), name="Safe Early Kill Carry"))
+        fig2d.add_trace(go.Scatter(x=diag.get("late_x_m", []), y=diag.get("late_z_m", []), mode="lines", line=dict(color=_CRIMSON, width=3.0), name="Late Kill (Hits Asset)"))
+        fig2d.update_layout(
+            title=f"Range vs Altitude: Dead-Drone Carry Cutoff (R_min,safe = {r_min:.1f} m)",
+            xaxis=dict(title="Distance From Protected Asset (m)", gridcolor=_GRID_GRAY),
+            yaxis=dict(title="Altitude AGL (m)", gridcolor=_GRID_GRAY),
             paper_bgcolor=_PANEL_DARK,
             plot_bgcolor=_BG_DARK,
             font=dict(color="#F8FAFC"),

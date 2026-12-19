@@ -60,7 +60,7 @@ from ammo_mc.vis_cuas_vv import (
 
 def test_track2_110_workbook_oracles_and_12_empirical_anchors() -> None:
     """Verify all 110 canonical VC-001..110 workbook checks + 6 extended checks + 12 empirical anchors."""
-    assert ammo_mc.__version__ == "2.6.0"
+    assert ammo_mc.__version__ == "2.7.0"
     res = run_workbook_validation_cases(tier="fast")
     sm = res["summary"]
     assert sm["canonical_vc_total"] == 110

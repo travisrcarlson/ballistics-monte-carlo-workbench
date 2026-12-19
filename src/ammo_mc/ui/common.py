@@ -44,6 +44,15 @@ from ammo_mc.small_arms import (
 # WORKBENCH & MODULE NAVIGATION CONSTANTS + URL SLUGS
 # -------------------------------------------------------------------------
 
+_UI_SIMPLICITY_TIERS: tuple[str, ...] = ("Simple", "Standard", "Expert")
+_SIMPLE_WORKBENCH_OPTIONS: list[str] = ["Home", "C-UAS & Multi-Barrel", "How It Works"]
+_SIMPLE_CUAS_TOOLS: list[str] = [
+    "Drone Defense Mission Card",
+    "Anti-Drone Multi-Shotgun Array",
+    "Closed-Loop FCS & Evasive Drones",
+    "3D Animated Intercept Replay",
+]
+
 _WORKBENCH_OPTIONS = [
     "Home",
     "C-UAS & Multi-Barrel",
@@ -72,6 +81,7 @@ _AUDIT_SUBVIEWS = [
 
 _WORKBENCH_SLUGS: dict[str, str] = {
     "Home": "home",
+    "How It Works": "explainer",
     "C-UAS & Multi-Barrel": "cuas",
     "Ballistics & 3D Sim": "sim",
     "Physics & Aero Labs": "physics",
@@ -137,6 +147,7 @@ _CUAS_STAGES = [
 _CUAS_STAGE_TOOLS: dict[str, list[str]] = {
     _CUAS_STAGES[0]: [
         "Anti-Drone Multi-Shotgun Array",
+        "Drone Defense Mission Card",
         "Single-Shotgun Pattern & Shot Stringing",
         "Range Sweep & 3D Plume Slices",
         "Barrel Length Comparison",
@@ -167,6 +178,7 @@ _CUAS_STAGE_TOOLS: dict[str, list[str]] = {
 # Maps friendly UI tool label -> (suite_name, internal_mode_or_module, url_mod_slug)
 _CUAS_TOOL_TO_INTERNAL: dict[str, tuple[str, str, str]] = {
     "Anti-Drone Multi-Shotgun Array": (_CUAS_SUITES[1], _SMALL_ARMS_MODES[4], "array"),
+    "Drone Defense Mission Card": (_CUAS_SUITES[1], "MISSION_CARD", "mission_card"),
     "Single-Shotgun Pattern & Shot Stringing": (_CUAS_SUITES[1], _SMALL_ARMS_MODES[0], "small_arms"),
     "Range Sweep & 3D Plume Slices": (_CUAS_SUITES[1], _SMALL_ARMS_MODES[1], "range_sweep"),
     "Barrel Length Comparison": (_CUAS_SUITES[1], _SMALL_ARMS_MODES[2], "barrel_lengths"),
@@ -1786,23 +1798,139 @@ def render_digital_twin_sidebar_control() -> None:
         else:
             st.caption("No range measurements applied yet — fit data in Tab 13 Calibration or select a saved profile.")
 
+def get_ui_tier() -> str:
+    """Return active interface simplicity tier ('Simple', 'Standard', or 'Expert')."""
+    val = str(st.session_state.get("ui_simplicity_tier", "Standard"))
+    return val if val in _UI_SIMPLICITY_TIERS else "Standard"
+
+
+def is_simple_mode() -> bool:
+    """Return True when the user has selected the streamlined 'Simple' mission tier."""
+    return get_ui_tier() == "Simple"
+
+
 def is_expert_mode() -> bool:
     """Return True when the user has unlocked Expert Mode in the sidebar."""
-    return bool(st.session_state.get("ui_expert_mode", False))
+    return bool(st.session_state.get("ui_expert_mode", False)) or (get_ui_tier() == "Expert")
+
+
+def _on_tier_radio_change() -> None:
+    st.session_state["ui_expert_mode"] = (get_ui_tier() == "Expert")
+
+
+def _on_expert_toggle_change() -> None:
+    st.session_state["ui_simplicity_tier"] = "Expert" if bool(st.session_state.get("ui_expert_mode", False)) else "Standard"
+
+
+def set_ui_tier(tier: str) -> None:
+    """Programmatically switch UI simplicity tier and sync backward-compatible expert flag."""
+    t = str(tier).title()
+    if t not in _UI_SIMPLICITY_TIERS:
+        t = "Standard"
+    st.session_state["ui_simplicity_tier"] = t
+    st.session_state["ui_expert_mode"] = (t == "Expert")
 
 
 def render_focus_mode_toggle() -> bool:
-    """Render the global Standard / Expert Mode switch in the sidebar."""
+    """Render the 3-tier Simple / Standard / Expert interface switcher + legacy Expert toggle."""
+    if st.session_state.get("ui_simplicity_tier") not in _UI_SIMPLICITY_TIERS:
+        st.session_state["ui_simplicity_tier"] = "Expert" if st.session_state.get("ui_expert_mode", False) else "Standard"
+    st.radio(
+        "Interface Tier",
+        list(_UI_SIMPLICITY_TIERS),
+        horizontal=True,
+        key="ui_simplicity_tier",
+        on_change=_on_tier_radio_change,
+        help=(
+            "**Simple**: 1-screen Drone Defense Mission Card & 4 core C-UAS tools. "
+            "**Standard**: full engineering workbench. "
+            "**Expert**: all error budgets, FMEA overrides, aero diagnostics & equations."
+        ),
+    )
+    if get_ui_tier() == "Simple":
+        st.session_state["ui_expert_mode"] = False
+        st.caption("Mission Quick tier: streamlined controls for rapid drone-defense planning.")
+        return False
     return bool(
         st.toggle(
             "Expert Mode",
             value=bool(st.session_state.get("ui_expert_mode", False)),
             key="ui_expert_mode",
+            on_change=_on_expert_toggle_change,
             help=(
                 "Standard mode surfaces the primary inputs and results. "
                 "Enable Expert Mode for FMEA, aero overrides, full telemetry, and advanced labs."
             ),
         )
+    )
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_drone_mission_card(
+    asset_type: str = "fixed_site",
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    guidance_mode: str = "",
+    attack_profile: str = "head_on_fast",
+    weather: str = "clear_day",
+    urban_collateral_limit: str = "suburban",
+    vehicle_speed_mps: float = 0.0,
+    threat_altitude_m: float = 30.0,
+    turret_max_elev_deg: float = 78.0,
+) -> dict[str, Any]:
+    from ammo_mc.cuas_drone_ops import build_drone_defense_mission_card
+
+    return build_drone_defense_mission_card(
+        asset_type=asset_type,
+        drone_model=drone_model,
+        guidance_mode=guidance_mode or None,
+        attack_profile=attack_profile,
+        weather=weather,
+        urban_collateral_limit=urban_collateral_limit,
+        vehicle_speed_mps=vehicle_speed_mps,
+        threat_altitude_m=threat_altitude_m,
+        turret_max_elev_deg=turret_max_elev_deg,
+    )
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_effector_comparison(
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    guidance_mode: str = "",
+    weather: str = "clear_day",
+    drone_speed_mps: float = 32.0,
+    dive_angle_deg: float = 20.0,
+) -> dict[str, Any]:
+    from ammo_mc.cuas_drone_ops import compare_cuas_effector_suite
+
+    return compare_cuas_effector_suite(
+        drone_model=drone_model,
+        guidance_mode=guidance_mode or None,
+        weather=weather,
+        drone_speed_mps=drone_speed_mps,
+        dive_angle_deg=dive_angle_deg,
+    )
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_convoy_otm(
+    vehicle_speed_mps: float = 15.0,
+    road_surface: str = "gravel",
+    attack_geometry: str = "head_on",
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    drone_speed_mps: float = 30.0,
+    engagement_range_m: float = 45.0,
+    stabilized_gimbal: bool = True,
+) -> dict[str, Any]:
+    from ammo_mc.cuas_drone_ops import simulate_convoy_otm_engagement_mc
+
+    return simulate_convoy_otm_engagement_mc(
+        vehicle_speed_mps=vehicle_speed_mps,
+        road_surface=road_surface,
+        attack_geometry=attack_geometry,
+        drone_model=drone_model,
+        drone_speed_mps=drone_speed_mps,
+        engagement_range_m=engagement_range_m,
+        stabilized_gimbal=stabilized_gimbal,
     )
 
 
@@ -1892,7 +2020,15 @@ def init_from_query_params() -> None:
         if isinstance(mod_slug, list):
             mod_slug = mod_slug[0] if mod_slug else None
 
+        tier_slug = qp.get("tier")
+        if isinstance(tier_slug, list):
+            tier_slug = tier_slug[0] if tier_slug else None
+        if tier_slug and str(tier_slug).strip().title() in _UI_SIMPLICITY_TIERS:
+            set_ui_tier(str(tier_slug).strip().title())
+
         if wb_slug and str(wb_slug).lower() in _SLUG_TO_ROUTE:
+            if get_ui_tier() == "Simple" and str(wb_slug).lower() not in ("home", "cuas", "explainer"):
+                set_ui_tier("Standard")
             _navigate_to(str(wb_slug).lower(), cuas_mod_slug=str(mod_slug).lower() if mod_slug else None)
         else:
             st.session_state.setdefault("active_workbench", _WORKBENCH_OPTIONS[0])

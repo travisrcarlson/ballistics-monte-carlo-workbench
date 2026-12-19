@@ -20,8 +20,12 @@ from ammo_mc.ui.common import (
     _navigate_to,
     _render_sidebar_header,
     get_active_calibration_profile,
+    get_ui_tier,
     is_expert_mode,
+    is_simple_mode,
+    set_ui_tier,
 )
+from ammo_mc.ui.cuas_pkg.mission_card import render_drone_mission_card
 
 
 @st.cache_data(ttl=600, show_spinner=False)
@@ -108,43 +112,67 @@ def tab_home() -> None:
     kb = get_kb()
     presets = list_presets()
     expert = is_expert_mode()
+    tier = get_ui_tier()
 
     with st.sidebar:
         _render_sidebar_header(
             "Quick-Start Home",
-            f"v{__version__} • {'Expert Mode' if expert else 'Standard Mode'}",
+            f"v{__version__} • {tier} Tier",
         )
         st.caption(
-            "Choose a workflow card on the canvas or switch modes above. "
-            "**Standard Mode** highlights the essential controls; toggle **Expert Mode** to expose full error budgets, "
-            "FMEA toggles, aero overrides, and diagnostic plots."
+            "Choose a workflow card on the canvas or switch tiers above: "
+            "**Simple** (Mission Card & 4 drone tools), **Standard** (full workbench), "
+            "**Expert** (all error budgets, FMEA toggles & diagnostics)."
+        )
+        st.button(
+            "🛡️ Open Drone Mission Card",
+            type="primary",
+            on_click=_navigate_to,
+            args=("cuas", None, "mission_card"),
+            width="stretch",
+            key="home_sb_mission_card_btn",
         )
         st.button(
             "Open Multi-Shotgun C-UAS Array",
-            type="primary",
             on_click=_navigate_to,
             args=("cuas", None, "array"),
             width="stretch",
             key="home_sb_cuas_btn",
         )
-        st.button(
-            "Open Monte Carlo Simulator",
-            on_click=_navigate_to,
-            args=("sim",),
-            width="stretch",
-            key="home_sb_sim_btn",
-        )
-        st.button(
-            "Open Safety & IATG Tools",
-            on_click=_navigate_to,
-            args=("iatg",),
-            width="stretch",
-            key="home_sb_iatg_btn",
-        )
+        if not is_simple_mode():
+            st.button(
+                "Open Monte Carlo Simulator",
+                on_click=_navigate_to,
+                args=("sim",),
+                width="stretch",
+                key="home_sb_sim_btn",
+            )
+            st.button(
+                "Open Safety & IATG Tools",
+                on_click=_navigate_to,
+                args=("iatg",),
+                width="stretch",
+                key="home_sb_iatg_btn",
+            )
+
+    if is_simple_mode():
+        render_drone_mission_card(compact=True)
+        sc1, sc2, sc3 = st.columns(3)
+        sc1.button("🎯 Multi-Shotgun Array", on_click=_navigate_to, args=("cuas", None, "array"), width="stretch", key="home_simple_arr")
+        sc2.button("📡 Closed-Loop FCS", on_click=_navigate_to, args=("cuas", None, "fcs"), width="stretch", key="home_simple_fcs")
+        sc3.button("⚙️ Unlock All 20+ Tools (Standard)", on_click=set_ui_tier, args=("Standard",), width="stretch", key="home_simple_std")
+        return
 
     st.subheader("What would you like to analyze today?")
     st.caption(
         "Pick an engineering workflow below or use the 3-Click Turret Sizing Wizard to size a C-UAS platform in seconds."
+    )
+    st.button(
+        "🛡️ Open 1-Screen Drone Defense Mission Card (ATAK CoT XML + 6 Effectors)",
+        on_click=_navigate_to,
+        args=("cuas", None, "mission_card"),
+        width="stretch",
+        key="home_open_mission_card_btn",
     )
 
     drone_specs = get_drone_target_specs()

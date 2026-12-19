@@ -8,3 +8,4 @@ plotly>=5.24
 streamlit>=1.50
 python-pptx>=1.0
 pyyaml>=6.0
+Pillow>=10.0

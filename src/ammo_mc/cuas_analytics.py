@@ -438,6 +438,7 @@ def simulate_layered_cuas_defense_mc(
     drone_model: str = "fpv_quad_small",
     n_trials: int = 60,
     seed: int = 42,
+    use_physics_outer_layer: bool = True,
 ) -> dict[str, Any]:
     """Paired Monte Carlo comparison of Layered (Outer + Inner Turret) vs Inner Turret Only."""
     rng = np.random.default_rng(seed)
@@ -470,6 +471,38 @@ def simulate_layered_cuas_defense_mc(
     )
 
     weather_mult = float(outer_spec["weather_penalty_fog"]) if weather == "heavy_fog_rain" else 1.0
+    outer_layer_physics: dict[str, Any] = {"mode": "scalar_catalog"}
+    eff_pk_rf = float(outer_spec["base_pk_rf"]) * weather_mult
+    eff_pk_fo = float(outer_spec["base_pk_fiber_optic"]) * weather_mult
+    if use_physics_outer_layer:
+        from ammo_mc.cuas_drone_ops import (
+            evaluate_ew_jammer_link_budget,
+            evaluate_hel_dwell_engagement,
+            evaluate_interceptor_drone_pn_engagement,
+            evaluate_programmable_airburst_engagement,
+        )
+
+        rep_r = min(float(outer_spec["effective_range_m"]) * 0.65, 600.0)
+        if outer_layer_id == "rf_gnss_jammer":
+            ew_rf = evaluate_ew_jammer_link_budget(rep_r, guidance_mode="rf_piloted", weather=weather)
+            ew_fo = evaluate_ew_jammer_link_budget(rep_r, guidance_mode="fiber_optic", weather=weather)
+            eff_pk_rf, eff_pk_fo = float(ew_rf["pk"]), 0.0
+            outer_layer_physics = {"mode": "physics_backed", "rep_range_m": round(rep_r, 1), "pk_rf": round(eff_pk_rf, 4), "pk_fo": 0.0, "js_ratio_db": ew_rf["js_ratio_db"], "fo_immune_reason": ew_fo["immune_reason"]}
+        elif outer_layer_id == "interceptor_drone_fpv":
+            pn = evaluate_interceptor_drone_pn_engagement(rep_r, drone_model=drone_model)
+            eff_pk_rf = float(pn["pk"]) * weather_mult
+            eff_pk_fo = eff_pk_rf
+            outer_layer_physics = {"mode": "physics_backed", "rep_range_m": round(rep_r, 1), "pk_rf": round(eff_pk_rf, 4), "pk_fo": round(eff_pk_fo, 4), "miss_distance_m": pn["miss_distance_m"]}
+        elif outer_layer_id == "autocannon_30mm_airburst":
+            abm = evaluate_programmable_airburst_engagement(min(rep_r, 900.0), drone_model=drone_model, caliber="30mm_ahead")
+            eff_pk_rf = float(abm["pk"]) * (0.94 if weather == "heavy_fog_rain" else 1.0)
+            eff_pk_fo = eff_pk_rf
+            outer_layer_physics = {"mode": "physics_backed", "rep_range_m": round(min(rep_r, 900.0), 1), "pk_rf": round(eff_pk_rf, 4), "pk_fo": round(eff_pk_fo, 4), "subprojectile_ke_j": abm["subprojectile_ke_j"]}
+        elif outer_layer_id == "directed_energy_hel":
+            hel = evaluate_hel_dwell_engagement(min(rep_r, 700.0), drone_model=drone_model, weather=weather)
+            eff_pk_rf = float(hel["pk"])
+            eff_pk_fo = eff_pk_rf
+            outer_layer_physics = {"mode": "physics_backed", "rep_range_m": round(min(rep_r, 700.0), 1), "pk_rf": round(eff_pk_rf, 4), "pk_fo": round(eff_pk_fo, 4), "required_dwell_s": hel["required_dwell_s"]}
     c_steel = 0.49
     barrel_mass_kg = 1.15
     tau_cool_s = 180.0
@@ -530,9 +563,7 @@ def simulate_layered_cuas_defense_mc(
                 if outer_rem > 0:
                     outer_rem -= 1
                     lay_outer_shots_tot += 1
-                    p_outer = (
-                        float(outer_spec["base_pk_fiber_optic"]) if is_fo else float(outer_spec["base_pk_rf"])
-                    ) * weather_mult
+                    p_outer = eff_pk_fo if is_fo else eff_pk_rf
                     if float(rng.random()) < p_outer:
                         killed_outer = True
                         lay_kills_tot += 1
@@ -597,7 +628,9 @@ def simulate_layered_cuas_defense_mc(
             "peak_temp_reduction_c": round(mean_base_peak - mean_lay_peak, 1),
             "blended_cost_per_kill_usd": round(blended_cpk, 2),
             "inner_only_cost_per_kill_usd": round(inner_only_cpk, 2),
+            "outer_layer_physics_mode": outer_layer_physics["mode"],
         },
+        "outer_layer_physics": outer_layer_physics,
         "wave_timeline": wave_rows,
     }
 

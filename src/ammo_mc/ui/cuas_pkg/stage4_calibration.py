@@ -65,8 +65,11 @@ from ammo_mc.cuas_scientific_vv import (
 )
 from ammo_mc.cuas_track_replay import (
     generate_sample_drone_track_csv,
+    generate_sample_dji_flight_csv,
+    generate_sample_kml_track,
     generate_sample_px4_flight_csv,
     parse_ardupilot_px4_flight_log,
+    parse_dji_or_kml_flight_track,
 )
 from ammo_mc.presets import list_presets
 from ammo_mc.small_arms import get_choke_definitions
@@ -524,7 +527,7 @@ def _render_pillar_tracks_lethality(drone_specs_18: dict[str, Any]) -> None:
             "Replay your Stage 1 active turret (plus any applied Calibration Digital Twin) directly against measured local ENU (`t_s, x_m, y_m, z_m`), "
             "GPS/MAVLink (`lat_deg, lon_deg, alt_m`), or PX4/ArduPilot ULog CSV telemetry."
         )
-        ts1, ts2, ts3, ts_px4, ts4 = st.columns([1.0, 1.0, 1.0, 1.0, 1.2])
+        ts1, ts2, ts3, ts_px4, ts_dji, ts_kml, ts4 = st.columns([0.9, 0.9, 0.9, 0.9, 0.9, 0.8, 1.2])
         if ts1.button("📋 Sample: Evasive FPV Dive", key="cal_trk_s1", width="stretch"):
             st.session_state["_cal_trk_csv"] = generate_sample_drone_track_csv("evasive_fpv_dive")
         if ts2.button("📋 Sample: 3-Drone Pincer", key="cal_trk_s2", width="stretch"):
@@ -533,13 +536,19 @@ def _render_pillar_tracks_lethality(drone_specs_18: dict[str, Any]) -> None:
             st.session_state["_cal_trk_csv"] = generate_sample_drone_track_csv("low_altitude_terrain_pop")
         if ts_px4.button("📋 Sample: PX4/ArduPilot Log", key="cal_trk_s_px4", width="stretch"):
             st.session_state["_cal_trk_csv"] = generate_sample_px4_flight_csv("evasive_fpv_dive")
+        if ts_dji.button("📋 Sample: DJI CSV", key="cal_trk_s_dji", width="stretch"):
+            st.session_state["_cal_trk_csv"] = generate_sample_dji_flight_csv()
+        if ts_kml.button("📋 Sample: KML", key="cal_trk_s_kml", width="stretch"):
+            st.session_state["_cal_trk_csv"] = generate_sample_kml_track()
         with ts4:
             trk_breach_r = st.slider("Keepout Breach Radius (m)", 8.0, 20.0, 12.0, 1.0, key="cal_trk_breach")
 
-        trk_up = st.file_uploader("Upload Recorded Track CSV (`t_s,x_m,y_m,z_m` or PX4/ArduPilot ULog CSV)", type=["csv"], key="cal_trk_up")
+        trk_up = st.file_uploader("Upload Recorded Track CSV / DJI FlightRecord / KML", type=["csv", "kml"], key="cal_trk_up")
         trk_csv_raw = trk_up.getvalue().decode("utf-8", errors="replace") if trk_up is not None else st.session_state.get("_cal_trk_csv") or generate_sample_drone_track_csv("evasive_fpv_dive")
         trk_header_low = trk_csv_raw.splitlines()[0].lower() if trk_csv_raw.strip() else ""
-        if (
+        if "<kml" in trk_csv_raw.lower() or "osd.latitude" in trk_header_low or "osd.longitude" in trk_header_low:
+            trk_csv = parse_dji_or_kml_flight_track(trk_csv_raw)["enu_csv"]
+        elif (
             ("timestamp" in trk_header_low and "x" in trk_header_low and "t_s" not in trk_header_low)
             or "timeus" in trk_header_low
             or "local_position" in trk_header_low
@@ -574,6 +583,11 @@ def _render_pillar_tracks_lethality(drone_specs_18: dict[str, Any]) -> None:
             tm4.metric("Rounds / Wave Cost", f"{tsm['mean_rounds_expended']:.1f} rds", delta=f"${tsm['mean_ammo_cost_usd']:.2f} ({tsm['turret_name'][:20]})")
             st.plotly_chart(create_recorded_track_replay_figure(trk_res), width="stretch", key="cal_trk_fig")
             st.dataframe(pd.DataFrame(trk_res["tracks"]), width="stretch", hide_index=True)
+            timelines = trk_res.get("engagement_opportunity_timelines") or {}
+            if timelines:
+                first_tid = next(iter(timelines))
+                with st.expander(f"⏱️ Engagement Opportunity Timeline & Coupled Attitude ({first_tid})", expanded=False):
+                    st.dataframe(pd.DataFrame(timelines[first_tid]), width="stretch", hide_index=True)
         except Exception as exc:
             st.error(f"Track replay error: {exc}")
 

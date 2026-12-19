@@ -1050,6 +1050,140 @@ def vv_08_matern52_kernel(
 
 
 # =============================================================================
+# 5b. v2.7 OPERATIONAL DRONE DEFENSE EQUATIONS (CU-12..CU-14, SE-10..SE-11)
+# =============================================================================
+
+
+@register_formula("CU-12")
+def cu_12_dead_drone_carry_range(
+    intercept_alt_m: float = 22.0,
+    approach_speed_mps: float = 32.0,
+    dive_angle_deg: float = 20.0,
+    mass_kg: float = 2.1,
+    drag_area_m2: float = 0.042,
+    warhead_tnt_kg: float = 0.35,
+) -> dict[str, float]:
+    """Post-kill dead-drone tumbling ballistic carry and R_min,safe (`S10; S15`)."""
+    from ammo_mc.cuas_drone_ops import evaluate_dead_drone_carry
+
+    res = evaluate_dead_drone_carry(
+        intercept_range_m=50.0,
+        intercept_altitude_m=intercept_alt_m,
+        approach_speed_mps=approach_speed_mps,
+        dive_angle_deg=dive_angle_deg,
+        drone_mass_kg=mass_kg,
+        drag_area_m2=drag_area_m2,
+        warhead_tnt_kg=warhead_tnt_kg,
+    )
+    return {
+        "carry_ground_distance_m": float(res["carry_ground_distance_m"]),
+        "warhead_blast_safe_radius_m": float(res["warhead_blast_safe_radius_m"]),
+        "min_safe_intercept_range_m": float(res["min_safe_intercept_range_m"]),
+        "debris_impact_ke_j": float(res["debris_impact_ke_j"]),
+    }
+
+
+@register_formula("CU-13")
+def cu_13_multirotor_attitude_tilt(
+    speed_mps: float = 25.0,
+    accel_fwd_mps2: float = 4.0,
+    accel_lat_mps2: float = 8.0,
+    mass_kg: float = 2.1,
+    drag_area_m2: float = 0.042,
+) -> dict[str, float]:
+    """Multirotor thrust-coupled dynamic pitch/roll tilt (`S66`)."""
+    from ammo_mc.cuas_drone_ops import compute_coupled_drone_attitude
+
+    return compute_coupled_drone_attitude(
+        vx_mps=speed_mps,
+        vy_mps=0.0,
+        vz_mps=0.0,
+        ax_mps2=accel_fwd_mps2,
+        ay_mps2=accel_lat_mps2,
+        az_mps2=0.0,
+        drone_type="quadcopter",
+        mass_kg=mass_kg,
+        drag_area_m2=drag_area_m2,
+    )
+
+
+@register_formula("CU-14")
+def cu_14_airburst_cone_pk(
+    slant_range_m: float = 350.0,
+    standoff_m: float = 12.0,
+    fuze_jitter_ms: float = 0.65,
+    n_sub: int = 152,
+    cone_half_deg: float = 7.5,
+    target_area_m2: float = 0.028,
+) -> dict[str, float]:
+    """Programmable airburst tungsten sub-projectile cone & fuze-jitter Pk (`S102; S119`)."""
+    v_b = 920.0 * math.exp(-0.00045 * max(0.0, float(slant_range_m)))
+    sigma_x = v_b * max(0.05, float(fuze_jitter_ms)) * 1e-3
+    tan_h = math.tan(math.radians(max(1.0, float(cone_half_deg))))
+    offsets = np.linspace(-2.0 * sigma_x, 2.0 * sigma_x, 7)
+    weights = np.exp(-0.5 * (offsets / max(0.1, sigma_x)) ** 2)
+    weights /= np.sum(weights)
+    pk_1 = 0.0
+    for off, w in zip(offsets, weights):
+        s_act = float(standoff_m) + float(off)
+        if s_act <= 0.2:
+            continue
+        r_c = s_act * tan_h
+        lam = max(1, int(n_sub)) * (max(1e-4, float(target_area_m2)) / max(0.05, math.pi * r_c * r_c))
+        pk_1 += float(w) * (1.0 - math.exp(-lam))
+    return {
+        "single_round_pk": float(pk_1),
+        "axial_jitter_sigma_m": float(sigma_x),
+        "cone_radius_m": float(float(standoff_m) * tan_h),
+    }
+
+
+@register_formula("SE-10")
+def se_10_hel_dwell_time(
+    slant_range_m: float = 400.0,
+    laser_power_kw: float = 15.0,
+    extinction_per_km: float = 0.08,
+    fluence_j_cm2: float = 850.0,
+    drone_speed_mps: float = 25.0,
+) -> dict[str, float]:
+    """HEL Beer-Lambert irradiance & required burn-through dwell time (`S112; S113`)."""
+    r_m = max(10.0, float(slant_range_m))
+    trans = math.exp(-max(0.0, float(extinction_per_km)) * (r_m / 1000.0))
+    w_diff = (1.8 * 1.22 * 1.064e-6 * r_m) / 0.15
+    w_jit = 12.0e-6 * r_m
+    spot_r_cm = max(0.4, math.hypot(w_diff, w_jit) * 100.0)
+    irr = (max(0.5, float(laser_power_kw)) * 1000.0 * 0.85 * trans) / (math.pi * spot_r_cm * spot_r_cm)
+    t_dwell = max(1.0, float(fluence_j_cm2)) / max(1e-3, irr)
+    t_avail = max(0.1, (r_m - 20.0) / max(1.0, float(drone_speed_mps)))
+    return {
+        "required_dwell_s": float(t_dwell),
+        "irradiance_w_cm2": float(irr),
+        "transmission": float(trans),
+        "available_window_s": float(t_avail),
+    }
+
+
+@register_formula("SE-11")
+def se_11_ew_jammer_js_ratio(
+    jammer_range_m: float = 300.0,
+    jammer_erp_w: float = 50.0,
+    controller_erp_w: float = 1.0,
+    controller_range_m: float = 1500.0,
+    fhss_gain_db: float = 12.0,
+) -> dict[str, float]:
+    """Friis RF / EW Jammer-to-Signal (J/S) link budget (`S113; S115`)."""
+    js_db = (
+        10.0 * math.log10(max(0.1, float(jammer_erp_w)) / max(0.01, float(controller_erp_w)))
+        + 20.0 * math.log10(max(10.0, float(controller_range_m)) / max(5.0, float(jammer_range_m)))
+        - float(fhss_gain_db)
+    )
+    return {
+        "js_ratio_db": float(js_db),
+        "margin_above_6db": float(js_db - 6.0),
+    }
+
+
+# =============================================================================
 # 6. INTERACTIVE SANDBOX CATALOG, EVALUATION & 1D SWEEP ENGINE
 # =============================================================================
 
@@ -1749,6 +1883,78 @@ EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
             {"name": "k", "label": "Successes (k)", "unit": "count", "default": 18, "min": 0, "max": 100, "step": 1},
             {"name": "n", "label": "Trials (n)", "unit": "count", "default": 20, "min": 1, "max": 100, "step": 1},
             {"name": "confidence", "label": "Confidence Level", "unit": "-", "default": 0.95, "min": 0.50, "max": 0.99, "step": 0.01},
+        ],
+    },
+    "CU-12": {
+        "formula_id": "CU-12",
+        "primary_output_key": "min_safe_intercept_range_m",
+        "output_label": "Minimum Safe Intercept Range (R_min,safe)",
+        "output_unit": "m",
+        "sweep_default_param": "approach_speed_mps",
+        "params": [
+            {"name": "intercept_alt_m", "label": "Intercept Altitude", "unit": "m", "default": 22.0, "min": 5.0, "max": 80.0, "step": 5.0},
+            {"name": "approach_speed_mps", "label": "Approach Speed", "unit": "m/s", "default": 32.0, "min": 5.0, "max": 80.0, "step": 5.0},
+            {"name": "dive_angle_deg", "label": "Dive Angle", "unit": "deg", "default": 20.0, "min": 5.0, "max": 75.0, "step": 5.0},
+            {"name": "mass_kg", "label": "Drone Mass", "unit": "kg", "default": 2.1, "min": 0.5, "max": 50.0, "step": 0.5},
+            {"name": "drag_area_m2", "label": "Drag Area CdA", "unit": "m^2", "default": 0.042, "min": 0.01, "max": 0.25, "step": 0.01},
+            {"name": "warhead_tnt_kg", "label": "Warhead TNT Eq.", "unit": "kg", "default": 0.35, "min": 0.0, "max": 10.0, "step": 0.1},
+        ],
+    },
+    "CU-13": {
+        "formula_id": "CU-13",
+        "primary_output_key": "total_tilt_deg",
+        "output_label": "Total Coupled Tilt Angle",
+        "output_unit": "deg",
+        "sweep_default_param": "speed_mps",
+        "params": [
+            {"name": "speed_mps", "label": "Forward Speed", "unit": "m/s", "default": 25.0, "min": 0.0, "max": 45.0, "step": 2.5},
+            {"name": "accel_fwd_mps2", "label": "Forward Accel", "unit": "m/s^2", "default": 4.0, "min": -10.0, "max": 20.0, "step": 1.0},
+            {"name": "accel_lat_mps2", "label": "Lateral Accel", "unit": "m/s^2", "default": 8.0, "min": -25.0, "max": 25.0, "step": 1.0},
+            {"name": "mass_kg", "label": "Drone Mass", "unit": "kg", "default": 2.1, "min": 0.5, "max": 20.0, "step": 0.5},
+            {"name": "drag_area_m2", "label": "Drag Area CdA", "unit": "m^2", "default": 0.042, "min": 0.01, "max": 0.20, "step": 0.01},
+        ],
+    },
+    "CU-14": {
+        "formula_id": "CU-14",
+        "primary_output_key": "single_round_pk",
+        "output_label": "Single-Round Airburst Pk",
+        "output_unit": "-",
+        "sweep_default_param": "fuze_jitter_ms",
+        "params": [
+            {"name": "slant_range_m", "label": "Slant Range", "unit": "m", "default": 350.0, "min": 50.0, "max": 1200.0, "step": 50.0},
+            {"name": "standoff_m", "label": "Burst Standoff", "unit": "m", "default": 12.0, "min": 3.0, "max": 30.0, "step": 1.0},
+            {"name": "fuze_jitter_ms", "label": "Fuze Timing Jitter", "unit": "ms", "default": 0.65, "min": 0.1, "max": 3.0, "step": 0.1},
+            {"name": "n_sub", "label": "Sub-Projectiles", "unit": "count", "default": 152, "min": 20, "max": 400, "step": 10},
+            {"name": "cone_half_deg", "label": "Cone Half-Angle", "unit": "deg", "default": 7.5, "min": 3.0, "max": 18.0, "step": 0.5},
+            {"name": "target_area_m2", "label": "Target Area", "unit": "m^2", "default": 0.028, "min": 0.005, "max": 0.20, "step": 0.005},
+        ],
+    },
+    "SE-10": {
+        "formula_id": "SE-10",
+        "primary_output_key": "required_dwell_s",
+        "output_label": "Required HEL Dwell Time",
+        "output_unit": "s",
+        "sweep_default_param": "slant_range_m",
+        "params": [
+            {"name": "slant_range_m", "label": "Slant Range", "unit": "m", "default": 400.0, "min": 50.0, "max": 1500.0, "step": 50.0},
+            {"name": "laser_power_kw", "label": "Laser Power", "unit": "kW", "default": 15.0, "min": 2.0, "max": 100.0, "step": 2.0},
+            {"name": "extinction_per_km", "label": "Atm. Extinction", "unit": "1/km", "default": 0.08, "min": 0.02, "max": 4.0, "step": 0.05},
+            {"name": "fluence_j_cm2", "label": "Burn-Through Fluence", "unit": "J/cm^2", "default": 850.0, "min": 150.0, "max": 2000.0, "step": 50.0},
+            {"name": "drone_speed_mps", "label": "Drone Speed", "unit": "m/s", "default": 25.0, "min": 5.0, "max": 80.0, "step": 5.0},
+        ],
+    },
+    "SE-11": {
+        "formula_id": "SE-11",
+        "primary_output_key": "js_ratio_db",
+        "output_label": "Jammer-to-Signal Ratio (J/S)",
+        "output_unit": "dB",
+        "sweep_default_param": "jammer_range_m",
+        "params": [
+            {"name": "jammer_range_m", "label": "Jammer Range", "unit": "m", "default": 300.0, "min": 25.0, "max": 1500.0, "step": 25.0},
+            {"name": "jammer_erp_w", "label": "Jammer ERP", "unit": "W", "default": 50.0, "min": 1.0, "max": 500.0, "step": 10.0},
+            {"name": "controller_erp_w", "label": "Controller ERP", "unit": "W", "default": 1.0, "min": 0.1, "max": 10.0, "step": 0.2},
+            {"name": "controller_range_m", "label": "Controller Range", "unit": "m", "default": 1500.0, "min": 100.0, "max": 5000.0, "step": 100.0},
+            {"name": "fhss_gain_db", "label": "FHSS Processing Gain", "unit": "dB", "default": 12.0, "min": 0.0, "max": 30.0, "step": 1.0},
         ],
     },
 }

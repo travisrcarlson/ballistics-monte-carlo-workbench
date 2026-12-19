@@ -28,6 +28,7 @@ from ammo_mc.ui.common import (
     _cached_calibration_design_delta,
     _cached_compare_ab,
     _cached_cuas_tornado,
+    _cached_effector_comparison,
     _cached_layered_defense,
     _cached_sustained_logistics,
     get_active_calibration_profile,
@@ -478,6 +479,19 @@ def render_stage4_trade_studies(active_cuas_mod: str, expert: bool, sg_presets_1
 
             st.plotly_chart(create_layered_defense_figure(layer_res), width="stretch")
             st.dataframe(pd.DataFrame(layer_res["wave_timeline"]), width="stretch")
+
+            with st.expander("⚔️ 6-Effector Physics Comparison (Shotgun vs Rifle vs 30mm ABM vs Interceptor vs HEL vs EW)", expanded=False):
+                eff_cmp = _cached_effector_comparison(
+                    drone_model="fpv_7in_18cm_pg7m",
+                    guidance_mode="fiber_optic" if float(ly_fo_pct) >= 50.0 else "rf_piloted",
+                    weather=str(ly_wx),
+                )
+                st.caption(
+                    f"Physics outer-layer mode: **{lsm2.get('outer_layer_physics_mode', 'physics_backed')}** | "
+                    f"Dead-drone R_min,safe = **{eff_cmp['min_safe_intercept_range_m']:.1f} m** | "
+                    f"Best Effector = **{eff_cmp['best_effector']}**"
+                )
+                st.dataframe(pd.DataFrame(eff_cmp["summary_table"]), width="stretch", hide_index=True)
 
     # --- TAB 18.11: SENSITIVITY, MORRIS/SOBOL & GP SURROGATE PARETO ---
     elif active_cuas_mod == _CUAS18_MODULES[10]:

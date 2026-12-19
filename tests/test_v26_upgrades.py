@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for ammo-mc v2.6.0 upgrades."""
+"""Comprehensive regression tests for ammo-mc v2.7.0 upgrades."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from ammo_mc.six_dof import _compute_6dof_derivatives, _deriv_scalar_impl, get_6
 
 def test_v26_56_sandboxes_2d_sweeps_and_new_gas_acoustics() -> None:
     """Verify all 56 sandboxes evaluate, 2D contour sweeps work, and EA-10/EA-11/SE-09 match theory."""
-    assert ammo_mc.__version__ == "2.6.0"
+    assert ammo_mc.__version__ == "2.7.0"
     assert len(EQUATION_SANDBOX_SPECS) >= 52
 
     for fid in EQUATION_SANDBOX_SPECS:
@@ -138,7 +138,7 @@ def test_v26_static_portal_packaging_api_cli_and_compendium_freshness(tmp_path: 
     assert "8501:8501" in docker_txt and "8000:8000" in docker_txt
 
     manifest = build_static_docs_site(tmp_path / "site", fast_vv=True, include_explainers=True)
-    assert manifest["equations_count"] == 143
+    assert manifest["equations_count"] == 148
     assert manifest["sources_count"] == 120
     for expected in (
         "index.html",
@@ -153,7 +153,7 @@ def test_v26_static_portal_packaging_api_cli_and_compendium_freshness(tmp_path: 
         assert (tmp_path / "site" / expected).is_file(), f"Missing generated site file: {expected}"
 
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.6.0"
+    assert client.get("/health").json()["version"] == "2.7.0"
 
     r_eval = client.post(
         "/formulas/evaluate",
@@ -173,4 +173,4 @@ def test_v26_static_portal_packaging_api_cli_and_compendium_freshness(tmp_path: 
 
     cli_site = runner.invoke(cli_app, ["build-site", "--out-dir", str(tmp_path / "cli_site"), "--fast", "--no-explainers", "--json"])
     assert cli_site.exit_code == 0, cli_site.output
-    assert json.loads(cli_site.output)["equations_count"] == 143
+    assert json.loads(cli_site.output)["equations_count"] == 148

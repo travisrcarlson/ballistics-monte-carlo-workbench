@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.6.0",
+    version="2.7.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.6.0"
+    version: str = "2.7.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.6.0",
+        version="2.7.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -1974,5 +1974,123 @@ def get_cuas_acoustic_refraction(
             temp_grad_c_per_100m=temp_grad_c_per_100m,
             wind_grad_mps_per_100m=wind_grad_mps_per_100m,
             temp_c=temp_c,
+        )
+    )
+
+
+class CuasDeadDroneCarryRequest(BaseModel):
+    intercept_range_m: float = Field(default=30.0, ge=1.0, le=500.0)
+    intercept_altitude_m: float = Field(default=18.0, ge=1.0, le=300.0)
+    approach_speed_mps: float = Field(default=32.0, ge=0.0, le=120.0)
+    dive_angle_deg: float = Field(default=20.0, ge=0.0, le=85.0)
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    asset_radius_m: float = Field(default=5.0, ge=0.5, le=50.0)
+
+
+@app.post("/cuas/dead-drone-carry", tags=["C-UAS", "Safety"], dependencies=[Depends(_verify_api_auth)])
+def post_cuas_dead_drone_carry(req: CuasDeadDroneCarryRequest) -> dict[str, Any]:
+    """Compute post-kill dead-drone ballistic carry, blast stand-off, and R_min,safe."""
+    from ammo_mc.cuas_drone_ops import evaluate_dead_drone_carry
+
+    return _to_json_safe(
+        evaluate_dead_drone_carry(
+            intercept_range_m=req.intercept_range_m,
+            intercept_altitude_m=req.intercept_altitude_m,
+            approach_speed_mps=req.approach_speed_mps,
+            dive_angle_deg=req.dive_angle_deg,
+            drone_model=req.drone_model,
+            asset_radius_m=req.asset_radius_m,
+        )
+    )
+
+
+class CuasEffectorCompareRequest(BaseModel):
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    guidance_mode: Optional[str] = None
+    weather: str = Field(default="clear_day")
+    drone_speed_mps: Optional[float] = Field(default=None, ge=1.0, le=100.0)
+    dive_angle_deg: float = Field(default=20.0, ge=0.0, le=80.0)
+
+
+@app.post("/cuas/effectors/compare", tags=["C-UAS"], dependencies=[Depends(_verify_api_auth)])
+def post_cuas_effectors_compare(req: CuasEffectorCompareRequest) -> dict[str, Any]:
+    """Compare all 6 physics-backed C-UAS effectors across slant range & safe intercept corridor."""
+    from ammo_mc.cuas_drone_ops import compare_cuas_effector_suite
+
+    return _to_json_safe(
+        compare_cuas_effector_suite(
+            drone_model=req.drone_model,
+            guidance_mode=req.guidance_mode,
+            weather=req.weather,
+            drone_speed_mps=req.drone_speed_mps,
+            dive_angle_deg=req.dive_angle_deg,
+        )
+    )
+
+
+class CuasConvoyOtmRequest(BaseModel):
+    vehicle_speed_mps: float = Field(default=15.0, ge=0.0, le=40.0)
+    road_surface: str = Field(default="gravel")
+    attack_geometry: str = Field(default="head_on")
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    drone_speed_mps: float = Field(default=30.0, ge=5.0, le=90.0)
+    engagement_range_m: float = Field(default=45.0, ge=10.0, le=150.0)
+    turret_max_elev_deg: float = Field(default=78.0, ge=45.0, le=90.0)
+    stabilized_gimbal: bool = Field(default=True)
+    n_trials: int = Field(default=40, ge=10, le=500)
+
+
+@app.post("/cuas/convoy-otm", tags=["C-UAS"], dependencies=[Depends(_verify_api_auth)])
+def post_cuas_convoy_otm(req: CuasConvoyOtmRequest) -> dict[str, Any]:
+    """Simulate moving-convoy / vehicle-mounted C-UAS engagement including zenith blind cone."""
+    from ammo_mc.cuas_drone_ops import simulate_convoy_otm_engagement_mc
+
+    return _to_json_safe(
+        simulate_convoy_otm_engagement_mc(
+            vehicle_speed_mps=req.vehicle_speed_mps,
+            road_surface=req.road_surface,
+            attack_geometry=req.attack_geometry,
+            drone_model=req.drone_model,
+            drone_speed_mps=req.drone_speed_mps,
+            engagement_range_m=req.engagement_range_m,
+            turret_max_elev_deg=req.turret_max_elev_deg,
+            stabilized_gimbal=req.stabilized_gimbal,
+            n_trials=req.n_trials,
+        )
+    )
+
+
+class CuasMissionCardRequest(BaseModel):
+    asset_type: str = Field(default="fixed_site")
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    guidance_mode: Optional[str] = None
+    attack_profile: str = Field(default="head_on_fast")
+    weather: str = Field(default="clear_day")
+    urban_collateral_limit: str = Field(default="suburban")
+    vehicle_speed_mps: float = Field(default=0.0, ge=0.0, le=40.0)
+    threat_altitude_m: float = Field(default=30.0, ge=5.0, le=200.0)
+    turret_max_elev_deg: float = Field(default=78.0, ge=45.0, le=90.0)
+    origin_lat: float = Field(default=32.9000, ge=-90.0, le=90.0)
+    origin_lon: float = Field(default=-106.4000, ge=-180.0, le=180.0)
+
+
+@app.post("/cuas/mission-card", tags=["C-UAS", "Planning"], dependencies=[Depends(_verify_api_auth)])
+def post_cuas_mission_card(req: CuasMissionCardRequest) -> dict[str, Any]:
+    """Generate a unified 1-Screen Drone Defense Mission Card with ATAK/WinTAK CoT XML."""
+    from ammo_mc.cuas_drone_ops import build_drone_defense_mission_card
+
+    return _to_json_safe(
+        build_drone_defense_mission_card(
+            asset_type=req.asset_type,
+            drone_model=req.drone_model,
+            guidance_mode=req.guidance_mode,
+            attack_profile=req.attack_profile,
+            weather=req.weather,
+            urban_collateral_limit=req.urban_collateral_limit,
+            vehicle_speed_mps=req.vehicle_speed_mps,
+            threat_altitude_m=req.threat_altitude_m,
+            turret_max_elev_deg=req.turret_max_elev_deg,
+            origin_lat=req.origin_lat,
+            origin_lon=req.origin_lon,
         )
     )

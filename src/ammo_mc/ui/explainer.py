@@ -24,6 +24,7 @@ _MODE_LABELS: dict[str, str] = {
     "transonic_shock": "🌊 Transonic Bow-Shock & Drag Wall (Singh 2020)",
     "mach_stem": "💥 Airburst Mach-Stem & Triple-Point Formation",
     "6dof_epicyclic": "🛰️ 6-DoF Epicyclic Nutation & Spin Stability",
+    "drone_intercept_killchain": "🛡️ Drone Intercept & Dead-Drone Carry Cutoff",
 }
 
 
@@ -89,6 +90,15 @@ def tab_explainer() -> None:
             s_twist = st.slider("Stable Twist (cal/turn)", 14.0, 28.0, 20.0, 1.0, key="explainer_6dof_st")
             u_twist = st.slider("Under-Spun Twist (cal/turn)", 32.0, 58.0, 42.0, 2.0, key="explainer_6dof_ut")
             kwargs.update(stable_twist_cal=float(s_twist), unstable_twist_cal=float(u_twist))
+        elif mode == "drone_intercept_killchain":
+            from ammo_mc.small_arms import get_drone_target_specs
+
+            d_specs_ex = get_drone_target_specs()
+            d_mod = st.selectbox("Threat Drone", list(d_specs_ex.keys()), format_func=lambda k: d_specs_ex[k]["name"], index=0, key="explainer_kc_drone")
+            d_spd = st.slider("Approach Speed (m/s)", 12.0, 75.0, 32.0, 2.0, key="explainer_kc_spd")
+            d_dive = st.slider("Dive Angle (deg)", 5.0, 70.0, 25.0, 5.0, key="explainer_kc_dive")
+            d_rng = st.slider("Early Intercept Range (m)", 20.0, 120.0, 48.0, 4.0, key="explainer_kc_rng")
+            kwargs.update(drone_model=d_mod, approach_speed_mps=float(d_spd), dive_angle_deg=float(d_dive), intercept_range_m=float(d_rng))
         else:
             ammo_preset = st.selectbox(
                 "Shotgun Payload",

@@ -1,4 +1,4 @@
-"""Unified namespace exporting all 140 pure formula functions from the Knowledge Base."""
+"""Unified namespace exporting all 148 pure formula functions from the Knowledge Base."""
 
 from __future__ import annotations
 
@@ -15,6 +15,9 @@ from ammo_mc.equations_library import (
     cu_09_ndrc_concrete_limits,
     cu_10_tate_alekseevskii_interface,
     cu_11_era_flyer_velocity,
+    cu_12_dead_drone_carry_range,
+    cu_13_multirotor_attitude_tilt,
+    cu_14_airburst_cone_pk,
     ea_01_sutherland_viscosity,
     ea_02_cipm2007_air_density,
     ea_03_morrison_sphere_drag,
@@ -45,6 +48,8 @@ from ammo_mc.equations_library import (
     se_07_acoustic_spl_db,
     se_08_urban_canyon_reflection,
     se_09_acoustic_ray_refraction,
+    se_10_hel_dwell_time,
+    se_11_ew_jammer_js_ratio,
     sweep_sandbox_equation,
     sweep_sandbox_equation_2d,
     vv_01_asme_vv20_validation,
@@ -303,6 +308,9 @@ __all__ = [
     "cu_09_ndrc_concrete_limits",
     "cu_10_tate_alekseevskii_interface",
     "cu_11_era_flyer_velocity",
+    "cu_12_dead_drone_carry_range",
+    "cu_13_multirotor_attitude_tilt",
+    "cu_14_airburst_cone_pk",
     # SE
     "se_01_radar_range_equation",
     "se_02_projectile_rcs_po",
@@ -313,6 +321,8 @@ __all__ = [
     "se_07_acoustic_spl_db",
     "se_08_urban_canyon_reflection",
     "se_09_acoustic_ray_refraction",
+    "se_10_hel_dwell_time",
+    "se_11_ew_jammer_js_ratio",
     # FC
     "fc_01_proportional_navigation",
     "fc_02_singer_maneuver_correlation",

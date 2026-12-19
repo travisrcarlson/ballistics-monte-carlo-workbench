@@ -598,6 +598,71 @@ def simulate_recorded_track_engagement_mc(
 
     mean_kr = float(np.mean([r["kill_rate_pct"] for r in track_rows])) if track_rows else 0.0
     all_int_r = [r for sub in track_int_ranges.values() for r in sub]
+
+    # Build v2.7 Engagement Opportunity Timeline with coupled dynamic attitude & dead-drone cutoff
+    from ammo_mc.cuas_drone_ops import compute_coupled_drone_attitude, evaluate_dead_drone_carry
+
+    opportunity_timelines: dict[str, list[dict[str, Any]]] = {}
+    for tid, tr in tracks_raw.items():
+        d_sp = track_meta[tid]["spec"]
+        pos = tr["pos_m"]
+        ts = tr["t_s"]
+        vel = tr["vel_m"] if "vel_m" in tr else np.gradient(pos, ts, axis=0)
+        acc = np.gradient(vel, ts, axis=0) if len(ts) >= 3 else np.zeros_like(vel)
+        tl: list[dict[str, Any]] = []
+        # Sample up to 40 evenly spaced points for crisp timeline display
+        idxs = np.linspace(0, len(ts) - 1, min(40, len(ts)), dtype=int)
+        for k in idxs:
+            p = pos[k]
+            v = vel[k]
+            a = acc[k]
+            rng_m = float(np.linalg.norm(p))
+            spd_k = float(np.linalg.norm(v))
+            el_deg = math.degrees(math.atan2(float(p[2]), max(1e-4, math.hypot(float(p[0]), float(p[1])))))
+            att = compute_coupled_drone_attitude(
+                float(v[0]), float(v[1]), float(v[2]),
+                float(a[0]), float(a[1]), float(a[2]),
+                drone_type=str(d_sp.get("drone_type", "quadcopter")),
+                mass_kg=float(d_sp.get("mass_kg", 2.0)),
+                drag_area_m2=float(d_sp.get("drag_area_m2", 0.045)),
+            )
+            carry = evaluate_dead_drone_carry(
+                intercept_range_m=max(5.0, rng_m),
+                intercept_altitude_m=max(2.0, float(p[2])),
+                approach_speed_mps=spd_k,
+                dive_angle_deg=max(5.0, abs(min(0.0, math.degrees(math.atan2(float(v[2]), max(0.5, math.hypot(float(v[0]), float(v[1])))))))),
+                drone_model=tr["drone_model"],
+            )
+            r_min_s = float(carry["min_safe_intercept_range_m"])
+            if rng_m > max(engage_max * 2.2, 180.0):
+                zone = "beyond_sensor"
+            elif el_deg > 78.0:
+                zone = "zenith_blind_cone"
+            elif rng_m < r_min_s:
+                zone = "inside_dead_drone_cutoff"
+            elif rng_m <= engage_max:
+                zone = "safe_intercept_window"
+            else:
+                zone = "tracking_pre_fire"
+            tl.append(
+                {
+                    "t_s": round(float(ts[k]), 2),
+                    "slant_range_m": round(rng_m, 1),
+                    "elevation_deg": round(el_deg, 1),
+                    "dynamic_pitch_deg": att["pitch_deg"],
+                    "dynamic_roll_deg": att["roll_deg"],
+                    "min_safe_range_m": round(r_min_s, 1),
+                    "zone": zone,
+                }
+            )
+        opportunity_timelines[tid] = tl
+
+    for row in track_rows:
+        tl = opportunity_timelines.get(row["track_id"], [])
+        row["safe_window_samples"] = sum(1 for item in tl if item["zone"] == "safe_intercept_window")
+        row["zenith_blind_samples"] = sum(1 for item in tl if item["zone"] == "zenith_blind_cone")
+        row["cutoff_samples"] = sum(1 for item in tl if item["zone"] == "inside_dead_drone_cutoff")
+
     return {
         "summary": {
             "coord_mode": parsed["coord_mode"],
@@ -614,6 +679,7 @@ def simulate_recorded_track_engagement_mc(
             "physics_fidelity_mode": "high_fidelity" if pf else "standard",
         },
         "tracks": track_rows,
+        "engagement_opportunity_timelines": opportunity_timelines,
         "track_paths": {
             tid: {
                 "x_m": [round(float(v), 2) for v in tr["pos_m"][:, 0]],
@@ -704,3 +770,137 @@ def parse_ardupilot_px4_flight_log(csv_text: str) -> dict[str, Any]:
         "track_csv": track_csv,
         "enu_csv": track_csv,
     }
+
+
+def generate_sample_dji_flight_csv(seed: int = 42) -> str:
+    """Synthesize a DJI FlightRecord-style CSV (`OSD.flyTime [s]`, `OSD.latitude`, `OSD.longitude`, `OSD.altitude`)."""
+    rng = np.random.default_rng(seed)
+    lat0, lon0 = 32.9000, -106.4000
+    cos_lat = math.cos(math.radians(lat0))
+    lines = ["OSD.flyTime [s],OSD.latitude,OSD.longitude,OSD.altitude [m]"]
+    n_pts = 30
+    for k in range(n_pts):
+        t_s = k * 0.25
+        east_m = 115.0 - 3.6 * k + 3.0 * math.sin(0.55 * t_s) + float(rng.normal(0.0, 0.1))
+        north_m = 45.0 - 1.4 * k + 2.5 * math.cos(0.45 * t_s) + float(rng.normal(0.0, 0.1))
+        alt_m = max(6.0, 32.0 - 0.65 * k)
+        lat = lat0 + math.degrees(north_m / EARTH_RADIUS_M)
+        lon = lon0 + math.degrees(east_m / (EARTH_RADIUS_M * cos_lat))
+        lines.append(f"{t_s:.2f},{lat:.7f},{lon:.7f},{alt_m:.2f}")
+    return "\n".join(lines) + "\n"
+
+
+def generate_sample_kml_track() -> str:
+    """Synthesize a valid KML LineString flight path approaching local ENU origin."""
+    lat0, lon0 = 32.9000, -106.4000
+    cos_lat = math.cos(math.radians(lat0))
+    coords: list[str] = []
+    for k in range(25):
+        east_m = 120.0 - 4.4 * k
+        north_m = 30.0 * math.sin(k * 0.18)
+        alt_m = max(5.0, 36.0 - 1.0 * k)
+        lat = lat0 + math.degrees(north_m / EARTH_RADIUS_M)
+        lon = lon0 + math.degrees(east_m / (EARTH_RADIUS_M * cos_lat))
+        coords.append(f"{lon:.7f},{lat:.7f},{alt_m:.2f}")
+    coord_str = " ".join(coords)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<kml xmlns="http://www.opengis.net/kml/2.2">'
+        "<Document><Placemark><name>KML-UAS-01</name>"
+        f"<LineString><altitudeMode>relativeToGround</altitudeMode><coordinates>{coord_str}</coordinates></LineString>"
+        "</Placemark></Document></kml>"
+    )
+
+
+def parse_dji_or_kml_flight_track(
+    raw_text: str,
+    origin_lat: float | None = None,
+    origin_lon: float | None = None,
+    turret_alt_m: float = 0.0,
+) -> dict[str, Any]:
+    """Parse KML LineString, DJI FlightRecord CSV, or standard ENU/GPS drone-track CSV."""
+    import xml.etree.ElementTree as ET
+
+    text = str(raw_text or "").strip()
+    if not text:
+        raise ValueError("Flight track text is empty.")
+
+    # 1. KML LineString detection
+    if "<kml" in text.lower() or "<coordinates>" in text.lower():
+        root = ET.fromstring(text)
+        coord_text = ""
+        for elem in root.iter():
+            tag = elem.tag.split("}")[-1].lower()
+            if tag == "coordinates" and elem.text and elem.text.strip():
+                coord_text = elem.text.strip()
+                break
+        if not coord_text:
+            raise ValueError("KML file contains no <coordinates> element.")
+        pts: list[tuple[float, float, float]] = []
+        for token in coord_text.replace("\n", " ").split():
+            parts = token.split(",")
+            if len(parts) >= 2:
+                lon_v = float(parts[0])
+                lat_v = float(parts[1])
+                alt_v = float(parts[2]) if len(parts) >= 3 else 25.0
+                pts.append((lon_v, lat_v, alt_v))
+        if len(pts) < 2:
+            raise ValueError("KML <coordinates> must include at least 2 waypoints.")
+        lat0 = float(origin_lat) if origin_lat is not None else pts[-1][1]
+        lon0 = float(origin_lon) if origin_lon is not None else pts[-1][0]
+        cos_lat = max(0.05, math.cos(math.radians(lat0)))
+        lines = ["track_id,t_s,x_m,y_m,z_m,drone_model"]
+        for i, (lon_v, lat_v, alt_v) in enumerate(pts):
+            e_m = math.radians(lon_v - lon0) * EARTH_RADIUS_M * cos_lat
+            n_m = math.radians(lat_v - lat0) * EARTH_RADIUS_M
+            lines.append(f"KML-01,{i * 0.25:.2f},{e_m:.3f},{n_m:.3f},{max(1.0, alt_v - float(turret_alt_m)):.3f},fpv_7in_18cm_pg7m")
+        enu_csv = "\n".join(lines) + "\n"
+        parsed = parse_drone_track_csv(enu_csv)
+        parsed["source_format"] = "kml"
+        parsed["enu_csv"] = enu_csv
+        return parsed
+
+    # 2. DJI FlightRecord CSV detection
+    reader = csv.DictReader(io.StringIO(text))
+    if reader.fieldnames:
+        low_map = {f.strip().lower(): f for f in reader.fieldnames}
+        lat_k = next((low_map[k] for k in ("osd.latitude", "latitude_dji", "osd_lat") if k in low_map), None)
+        lon_k = next((low_map[k] for k in ("osd.longitude", "longitude_dji", "osd_lon") if k in low_map), None)
+        if lat_k and lon_k:
+            alt_k = next((low_map[k] for k in ("osd.altitude [m]", "osd.altitude", "osd.height [m]", "osd.alt") if k in low_map), None)
+            t_k = next((low_map[k] for k in ("osd.flytime [s]", "osd.flytime", "flytime", "t_s", "time_s") if k in low_map), None)
+            raw_rows = list(reader)
+            lats: list[float] = []
+            lons: list[float] = []
+            alts: list[float] = []
+            ts_list: list[float] = []
+            for idx, r in enumerate(raw_rows):
+                try:
+                    lats.append(float(r[lat_k]))
+                    lons.append(float(r[lon_k]))
+                    alts.append(float(r[alt_k]) if alt_k else 25.0)
+                    ts_list.append(float(r[t_k]) if t_k else idx * 0.25)
+                except (TypeError, ValueError):
+                    continue
+            if len(lats) < 2:
+                raise ValueError("DJI CSV has fewer than 2 valid coordinate rows.")
+            lat0 = float(origin_lat) if origin_lat is not None else lats[-1]
+            lon0 = float(origin_lon) if origin_lon is not None else lons[-1]
+            cos_lat = max(0.05, math.cos(math.radians(lat0)))
+            t0 = ts_list[0]
+            lines = ["track_id,t_s,x_m,y_m,z_m,drone_model"]
+            for tv, lat_v, lon_v, alt_v in zip(ts_list, lats, lons, alts):
+                e_m = math.radians(lon_v - lon0) * EARTH_RADIUS_M * cos_lat
+                n_m = math.radians(lat_v - lat0) * EARTH_RADIUS_M
+                lines.append(f"DJI-01,{tv - t0:.2f},{e_m:.3f},{n_m:.3f},{max(1.0, alt_v - float(turret_alt_m)):.3f},commercial_quad_medium")
+            enu_csv = "\n".join(lines) + "\n"
+            parsed = parse_drone_track_csv(enu_csv)
+            parsed["source_format"] = "dji_csv"
+            parsed["enu_csv"] = enu_csv
+            return parsed
+
+    # 3. Fallback to standard ENU/GPS CSV
+    parsed = parse_drone_track_csv(text, origin_lat=origin_lat, origin_lon=origin_lon, turret_alt_m=turret_alt_m)
+    parsed["source_format"] = parsed.get("coord_mode", "enu_csv")
+    parsed["enu_csv"] = text
+    return parsed

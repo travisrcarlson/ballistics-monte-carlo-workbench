@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ammo-mc"
-version = "2.6.0"
+version = "2.7.0"
 description = "Stochastic Ammunition Effects & Dispersion Monte Carlo Simulator (launch -> flight -> fuze -> terminal -> vulnerability -> hazard statistics)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,7 @@ dependencies = [
     "streamlit>=1.50",
     "python-pptx>=1.0",
     "pyyaml>=6.0",
+    "Pillow>=10.0",
 ]
 
 [project.optional-dependencies]

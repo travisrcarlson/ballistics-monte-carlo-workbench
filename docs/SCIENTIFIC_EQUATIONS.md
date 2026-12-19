@@ -1,6 +1,6 @@
 # Scientific Equations & Literature Library Compendium (`ammo_mc`)
 
-> **Registry Scope:** **143** governed equations across **16** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
+> **Registry Scope:** **148** governed equations across **17** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
 
 > **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.
 
@@ -19,9 +19,10 @@
 - [MC numerics (2)](#mc-numerics)
 - [Compressible aero & shock physics (11)](#compressible-aero-shock-physics)
 - [C-UAS ballistics & armor terminal effects (11)](#c-uas-ballistics-armor-terminal-effects)
-- [Sensors, radar, optics & EW (9)](#sensors-radar-optics-ew)
+- [Sensors, radar, optics & EW (11)](#sensors-radar-optics-ew)
 - [Fire control, doctrine & surveillance (8)](#fire-control-doctrine-surveillance)
 - [Statistical V&V, sensitivity & surrogates (8)](#statistical-v-v-sensitivity-surrogates)
+- [C-UAS & advanced terminal mechanics (3)](#c-uas-advanced-terminal-mechanics)
 - [Bibliography & Primary Sources Appendix (`S01`–`S120`)](#bibliography--primary-sources-appendix-s01s120)
 
 ---
@@ -1604,6 +1605,30 @@ $$
 - **Monte Carlo / Solver Role:** Models nocturnal downward ducting (+dB) vs daytime upward shadow zones (-dB)
 - **Primary Sources:** `S112; S113` | **Status:** `VERIFIED-SRC`
 
+### `SE-10` — High-energy laser (HEL) irradiance & melt-through dwell time
+
+$$
+I(R) = \frac{\eta P \, e^{-\alpha R}}{\pi w(R)^2}, \quad w(R) = \sqrt{w_{\mathrm{diff}}^2 + w_{\mathrm{jit}}^2 + w_{\mathrm{bloom}}^2}, \quad t_{\mathrm{dwell}} = \frac{F_{\mathrm{req}}}{I(R)}
+$$
+
+- **Variables & Units:** R range (m); P laser power (kW); alpha extinction (1/km); F_req burn-through fluence (J/cm^2); t_dwell dwell time (s)
+- **Code Form:** `se_10_hel_dwell_time(slant_range_m, laser_power_kw, extinction_per_km, fluence_j_cm2, drone_speed_mps)`
+- **Validity & Assumptions:** Steady Beer-Lambert extinction with diffraction-limited Gaussian beam, jitter, and first-order thermal blooming
+- **Monte Carlo / Solver Role:** Physics-backed HEL outer-layer effector with realistic fog/rain degradation
+- **Primary Sources:** `S112; S113` | **Status:** `VERIFIED-SRC`
+
+### `SE-11` — RF / EW jammer-to-signal (J/S) Friis link budget
+
+$$
+\left(\frac{J}{S}\right)_{\mathrm{dB}} = 10\log_{10}\!\left(\frac{P_J}{P_C}\right) + 20\log_{10}\!\left(\frac{R_C}{R_J}\right) - G_p, \quad P_k = \begin{cases} 0 & \text{fiber-optic / AI} \\ \sigma\!\left(0.55\,(J/S - J/S_{\mathrm{req}})\right) & \text{RF} \end{cases}
+$$
+
+- **Variables & Units:** R_J jammer range (m); R_C controller range (m); P_J/P_C ERP (W); G_p FHSS processing gain (dB)
+- **Code Form:** `se_11_ew_jammer_js_ratio(jammer_range_m, jammer_erp_w, controller_erp_w, controller_range_m, fhss_gain_db)`
+- **Validity & Assumptions:** Free-space isotropic Friis ratio at equal carrier frequency; zero effect on non-RF guidance
+- **Monte Carlo / Solver Role:** Physics-backed EW soft-kill effector distinguishing RF-piloted from fiber-optic/AI-optical UAS
+- **Primary Sources:** `S113; S115` | **Status:** `VERIFIED-SRC`
+
 ---
 
 ## Fire control, doctrine & surveillance
@@ -1803,6 +1828,46 @@ $$
 - **Validity & Assumptions:** Twice mean-square differentiable stationary Gaussian random field
 - **Monte Carlo / Solver Role:** GP surrogate emulator & multi-objective Pareto optimizer in cuas_v21_science.py
 - **Primary Sources:** `S115` | **Status:** `VERIFIED-SRC`
+
+---
+
+## C-UAS & advanced terminal mechanics
+
+### `CU-12` — Dead-drone ballistic carry & minimum safe intercept range
+
+$$
+m\frac{d\mathbf{v}}{dt} = -\frac{1}{2}\rho (1.35 C_D A)|\mathbf{v}|\mathbf{v} - m g \hat{\mathbf{k}}, \quad R_{\min,\mathrm{safe}} = d_{\mathrm{carry}} + R_{\mathrm{asset}} + R_{\mathrm{blast}}(W_{\mathrm{TNT}})
+$$
+
+- **Variables & Units:** h_int intercept altitude (m); v0 closing speed (m/s); theta dive angle (deg); m mass (kg); CdA drag area (m^2); W_TNT warhead mass (kg)
+- **Code Form:** `cu_12_dead_drone_carry_range(intercept_alt_m, approach_speed_mps, dive_angle_deg, mass_kg, drag_area_m2, warhead_tnt_kg)`
+- **Validity & Assumptions:** 2D tumbling post-kill ballistic coasting with 1.35x nominal CdA and Kingery-Bulmash 14 kPa blast/frag stand-off
+- **Monte Carlo / Solver Role:** Establishes dead-drone cutoff R_min,safe inside Mission Card, track replay, and 6-effector corridor comparisons
+- **Primary Sources:** `S10; S15` | **Status:** `STD-FORM`
+
+### `CU-13` — Multirotor thrust-coupled attitude tilt
+
+$$
+\mathbf{t} = \mathbf{a} + g\hat{\mathbf{k}} + \frac{\rho C_D A}{2m}|\mathbf{v}|\mathbf{v}, \quad \theta = -\arctan\!\left(\frac{t_{\mathrm{fwd}}}{t_z}\right), \quad \phi = \arctan\!\left(\frac{t_{\mathrm{lat}}}{t_z}\right)
+$$
+
+- **Variables & Units:** v airspeed (m/s); a_fwd, a_lat accelerations (m/s^2); m mass (kg); CdA drag area (m^2); pitch/roll (deg)
+- **Code Form:** `cu_13_multirotor_attitude_tilt(speed_mps, accel_fwd_mps2, accel_lat_mps2, mass_kg, drag_area_m2)`
+- **Validity & Assumptions:** Quasi-steady rigid multirotor thrust vectoring aligned with body -z rotor axis
+- **Monte Carlo / Solver Role:** Couples drone silhouette aspect dynamically to flight speed and evasive G-load
+- **Primary Sources:** `S66` | **Status:** `STD-FORM`
+
+### `CU-14` — Programmable airburst sub-projectile cone & fuze-jitter Pk
+
+$$
+r_{\mathrm{cone}}(s) = s \tan\theta_{1/2}, \quad \sigma_x = v_b \sigma_t, \quad P_{k,1} = \mathbb{E}_{\delta s}\!\left[1 - \exp\!\left(-\frac{N_{\mathrm{sub}} A_{\mathrm{tgt}}}{\pi (s+\delta s)^2 \tan^2\theta_{1/2}} P_{\mathrm{leth}}\right)\right]
+$$
+
+- **Variables & Units:** R slant range (m); s standoff (m); sigma_t fuze jitter (ms); N_sub subprojectiles; theta_half cone half-angle (deg); A_tgt area (m^2)
+- **Code Form:** `cu_14_airburst_cone_pk(slant_range_m, standoff_m, fuze_jitter_ms, n_sub, cone_half_deg, target_area_m2)`
+- **Validity & Assumptions:** Uniform circular tungsten sub-projectile cone with Gaussian axial detonation-time jitter
+- **Monte Carlo / Solver Role:** Physics-backed 30 mm AHEAD / 40 mm ABM outer-layer C-UAS effector model
+- **Primary Sources:** `S102; S119` | **Status:** `VERIFIED-SRC`
 
 ---
 

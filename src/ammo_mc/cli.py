@@ -1456,6 +1456,92 @@ def cmd_cuas_urban_canyon(
     )
 
 
+@cuas_app.command("dead-drone-carry")
+def cmd_cuas_dead_drone_carry(
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone", help="Drone threat preset key."),
+    range_m: float = typer.Option(30.0, "--range-m", help="Intercept ground range (m)."),
+    alt_m: float = typer.Option(18.0, "--alt-m", help="Intercept altitude AGL (m)."),
+    speed_mps: float = typer.Option(32.0, "--speed-mps", help="Closing speed (m/s)."),
+    dive_deg: float = typer.Option(20.0, "--dive-deg", help="Dive angle (deg)."),
+    as_json: bool = typer.Option(False, "--json", help="Output JSON."),
+) -> None:
+    """Compute post-kill dead-drone ballistic carry, blast stand-off, and R_min,safe."""
+    from ammo_mc.cuas_drone_ops import evaluate_dead_drone_carry
+
+    res = evaluate_dead_drone_carry(
+        intercept_range_m=range_m,
+        intercept_altitude_m=alt_m,
+        approach_speed_mps=speed_mps,
+        dive_angle_deg=dive_deg,
+        drone_model=drone,
+    )
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(
+        f"{drone} @ {range_m:.0f}m: carry={res['carry_ground_distance_m']:.1f}m | "
+        f"R_min,safe={res['min_safe_intercept_range_m']:.1f}m | survived={res['asset_survived']}"
+    )
+
+
+@cuas_app.command("compare-effectors")
+def cmd_cuas_compare_effectors(
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone", help="Drone threat preset key."),
+    weather: str = typer.Option("clear_day", "--weather", help="Weather regime."),
+    guidance: Optional[str] = typer.Option(None, "--guidance", help="Optional guidance mode override."),
+    as_json: bool = typer.Option(False, "--json", help="Output JSON."),
+) -> None:
+    """Compare all 6 physics-backed C-UAS effectors across range and safe corridor."""
+    from ammo_mc.cuas_drone_ops import compare_cuas_effector_suite
+
+    res = compare_cuas_effector_suite(drone_model=drone, weather=weather, guidance_mode=guidance)
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(f"Best Effector vs {res['drone_name']} ({res['guidance_mode']}): {res['best_effector']} (R_min,safe={res['min_safe_intercept_range_m']:.1f}m)")
+    for row in res["summary_table"]:
+        cpk = f"${row['cost_per_kill_usd']:.2f}" if row["cost_per_kill_usd"] is not None else "N/A"
+        typer.echo(f"  {row['effector']:<28} Pk={row['peak_pk_pct']:5.1f}%  Rmax={row['r_max_eff_m']:5.0f}m  Corr={row['safe_corridor_m']:5.0f}m  $/Kill={cpk}")
+
+
+@cuas_app.command("mission-card")
+def cmd_cuas_mission_card(
+    asset: str = typer.Option("fixed_site", "--asset", help="Protected asset type."),
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone", help="Drone threat preset key."),
+    profile: str = typer.Option("head_on_fast", "--profile", help="Attack profile."),
+    weather: str = typer.Option("clear_day", "--weather", help="Weather regime."),
+    guidance: Optional[str] = typer.Option(None, "--guidance", help="Guidance mode override."),
+    vehicle_speed: float = typer.Option(0.0, "--vehicle-speed", help="Convoy speed (m/s)."),
+    out_cot: Optional[Path] = typer.Option(None, "--out-cot", help="Write ATAK CoT XML path."),
+    out_json: Optional[Path] = typer.Option(None, "--out-json", help="Write Mission Card JSON path."),
+    as_json: bool = typer.Option(False, "--json", help="Output JSON."),
+) -> None:
+    """Build a 1-Screen Drone Defense Mission Card with optional ATAK CoT XML export."""
+    from ammo_mc.cuas_drone_ops import build_drone_defense_mission_card
+
+    card = build_drone_defense_mission_card(
+        asset_type=asset,
+        drone_model=drone,
+        guidance_mode=guidance,
+        attack_profile=profile,
+        weather=weather,
+        vehicle_speed_mps=vehicle_speed,
+    )
+    if out_cot:
+        out_cot.parent.mkdir(parents=True, exist_ok=True)
+        out_cot.write_text(card["cot_xml"], encoding="utf-8")
+    if out_json:
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps({k: v for k, v in card.items() if k != "cot_xml"}, indent=2), encoding="utf-8")
+    if as_json:
+        typer.echo(json.dumps(card, indent=2))
+        return
+    typer.echo(
+        f"[{card['readiness_verdict']}] {card['drone_name']} | Primary: {card['recommended_primary']} | "
+        f"Corridor: {card['min_safe_intercept_range_m']:.0f}-{card['r_max_effective_m']:.0f}m | {card['limiting_bottleneck']}"
+    )
+
+
 @app.command("literature")
 def cmd_literature(
     query: str = typer.Option("", "--query", "-q", help="Filter sources by keyword, author, DOI, or formula."),

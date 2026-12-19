@@ -131,6 +131,34 @@ def evaluate_evasive_drone_state(
         vz_m = az_j * dt_j
         ay_m = ay_j * mask_j
         az_m = az_j * mask_j
+    elif maneuver_profile == "steep_top_attack_dive":
+        # Steep 60-degree terminal plunge testing zenith gimbal blind cones
+        dive_rad = math.radians(60.0)
+        vz_dive = -velocity_mps * math.sin(dive_rad)
+        vh_dive = velocity_mps * math.cos(dive_rad)
+        g_accel = 0.35 * 9.80665
+        dt_d = np.maximum(t_arr + 0.60, 0.0)
+        dy_m = 0.5 * a_amp * 0.25 * np.sin(0.5 * w * t_arr + phase_rad)
+        dz_m = -vz_dive * (-t_arr) - 0.5 * g_accel * (dt_d ** 2)
+        vy_m = 0.5 * a_amp * 0.25 * 0.5 * w * np.cos(0.5 * w * t_arr + phase_rad)
+        vz_m = vz_dive - g_accel * dt_d
+        ay_m = -0.5 * a_amp * 0.25 * (0.5 * w) ** 2 * np.sin(0.5 * w * t_arr + phase_rad)
+        az_m = -g_accel * (t_arr > -0.60).astype(np.float64)
+        vx_base = -vh_dive * math.cos(heading_rad)
+        vy_base = vh_dive * math.sin(heading_rad)
+    elif maneuver_profile == "noe_terrain_popup":
+        # Nap-of-the-Earth low cruise followed by sharp pop-up climb and terminal pushover
+        t_pop = -0.45
+        dt_p = np.maximum(t_arr - t_pop, 0.0)
+        mask_p = (t_arr > t_pop).astype(np.float64)
+        climb_rate = 14.0
+        drop_g = 0.55 * a_amp
+        dy_m = 0.4 * math.sin(phase_rad) * dt_p
+        dz_m = -12.0 + (climb_rate * dt_p - 0.5 * drop_g * (dt_p ** 2)) * mask_p
+        vy_m = np.full_like(t_arr, 0.4 * math.sin(phase_rad))
+        vz_m = (climb_rate - drop_g * dt_p) * mask_p
+        ay_m = np.zeros_like(t_arr)
+        az_m = -drop_g * mask_p
     elif maneuver_profile == "singer_correlated":
         from ammo_mc.cuas_ballistics_v2 import generate_singer_evasive_trajectory
 

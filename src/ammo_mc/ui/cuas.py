@@ -24,15 +24,19 @@ from ammo_mc.ui.common import (
     _CUAS_STAGES,
     _CUAS_SUITES,
     _CUAS_TOOL_TO_INTERNAL,
+    _SIMPLE_CUAS_TOOLS,
     _SMALL_ARMS_MODES,
     _navigate_to,
     _render_sidebar_header,
     is_expert_mode,
+    is_simple_mode,
+    set_ui_tier,
 )
 from ammo_mc.ui.cuas_pkg import (
     _render_cuas_profile_sync_bar,
     _render_effective_range_tab,
     _render_stage1_hardware_cad_tab,
+    render_drone_mission_card,
     render_stage1_small_arms,
     render_stage2_engagement,
     render_stage3_tactical,
@@ -51,14 +55,28 @@ def tab_cuas_and_small_arms() -> None:
     )
 
     with st.sidebar:
-        _render_sidebar_header("C-UAS & Multi-Barrel", "4-stage counter-drone & shotgun array workflow")
-        if st.session_state.get("cuas_stage") not in _CUAS_STAGES:
-            st.session_state["cuas_stage"] = _CUAS_STAGES[0]
-        active_stage = st.radio("Workflow Stage", _CUAS_STAGES, key="cuas_stage")
-        stage_tools = _CUAS_STAGE_TOOLS[active_stage]
-        if st.session_state.get("cuas_stage_tool") not in stage_tools:
-            st.session_state["cuas_stage_tool"] = stage_tools[0]
-        active_tool = st.radio("Analysis Tool", stage_tools, key="cuas_stage_tool")
+        if is_simple_mode():
+            _render_sidebar_header("C-UAS Mission Quick", "4 streamlined counter-drone tools")
+            cur_tool = st.session_state.get("cuas_stage_tool")
+            if cur_tool not in _SIMPLE_CUAS_TOOLS:
+                st.session_state["cuas_stage_tool"] = _SIMPLE_CUAS_TOOLS[0]
+            active_tool = st.radio("Quick Tool", _SIMPLE_CUAS_TOOLS, key="cuas_stage_tool")
+            st.button(
+                "Switch to Standard (All 20 C-UAS Tools)",
+                on_click=set_ui_tier,
+                args=("Standard",),
+                width="stretch",
+                key="cuas_simple_to_std_btn",
+            )
+        else:
+            _render_sidebar_header("C-UAS & Multi-Barrel", "4-stage counter-drone & shotgun array workflow")
+            if st.session_state.get("cuas_stage") not in _CUAS_STAGES:
+                st.session_state["cuas_stage"] = _CUAS_STAGES[0]
+            active_stage = st.radio("Workflow Stage", _CUAS_STAGES, key="cuas_stage")
+            stage_tools = _CUAS_STAGE_TOOLS[active_stage]
+            if st.session_state.get("cuas_stage_tool") not in stage_tools:
+                st.session_state["cuas_stage_tool"] = stage_tools[0]
+            active_tool = st.radio("Analysis Tool", stage_tools, key="cuas_stage_tool")
 
         cuas_suite, mapped_target, _ = _CUAS_TOOL_TO_INTERNAL[active_tool]
         st.session_state["cuas_wb_suite"] = cuas_suite
@@ -177,7 +195,10 @@ def tab_cuas_and_small_arms() -> None:
                     st.success(f"✅ {st.session_state['_cuas_upload_notice']}")
 
     if cuas_suite == _CUAS_SUITES[1]:
-        render_stage1_small_arms(arm_mode=arm_mode, expert=expert)
+        if arm_mode == "MISSION_CARD":
+            render_drone_mission_card(compact=False)
+        else:
+            render_stage1_small_arms(arm_mode=arm_mode, expert=expert)
         return
 
     st.subheader("C-UAS Turret Engineering & Mission Effectiveness")

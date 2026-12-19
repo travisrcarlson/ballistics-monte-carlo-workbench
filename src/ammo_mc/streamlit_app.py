@@ -15,6 +15,7 @@ from ammo_mc import __version__  # noqa: E402
 from ammo_mc.ui.common import (  # noqa: E402,F401
     _AUDIT_SUBVIEWS,
     _PHYSICS_SUBVIEWS,
+    _SIMPLE_WORKBENCH_OPTIONS,
     _SIM_SUBVIEWS,
     _WORKBENCH_OPTIONS,
     _configure_page_and_styles,
@@ -22,6 +23,7 @@ from ammo_mc.ui.common import (  # noqa: E402,F401
     _set_active_workbench,
     build_deeplink_query,
     init_from_query_params,
+    is_simple_mode,
     render_digital_twin_sidebar_control,
     render_focus_mode_toggle,
     render_header,
@@ -67,17 +69,19 @@ def main() -> None:
 
     with st.sidebar:
         render_focus_mode_toggle()
-        render_digital_twin_sidebar_control()
-        render_physics_fidelity_sidebar_control()
+        if not is_simple_mode():
+            render_digital_twin_sidebar_control()
+            render_physics_fidelity_sidebar_control()
         st.divider()
 
-    if st.session_state.get("active_workbench") not in _WORKBENCH_OPTIONS:
-        st.session_state["active_workbench"] = _WORKBENCH_OPTIONS[0]
+    nav_options = _SIMPLE_WORKBENCH_OPTIONS if is_simple_mode() else _WORKBENCH_OPTIONS
+    if st.session_state.get("active_workbench") not in nav_options:
+        st.session_state["active_workbench"] = nav_options[0]
 
     with st.container(border=True):
         active_wb = st.radio(
             "Select Active Workbench",
-            _WORKBENCH_OPTIONS,
+            nav_options,
             horizontal=True,
             label_visibility="collapsed",
             key="active_workbench",
@@ -85,6 +89,8 @@ def main() -> None:
 
     if active_wb == "Home":
         tab_home()
+    elif active_wb == "How It Works":
+        tab_explainer()
     elif active_wb == "C-UAS & Multi-Barrel":
         tab_cuas_and_small_arms()
     elif active_wb == "Ballistics & 3D Sim":
