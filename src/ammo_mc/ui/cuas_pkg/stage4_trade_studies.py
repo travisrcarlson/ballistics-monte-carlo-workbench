@@ -31,6 +31,7 @@ from ammo_mc.ui.common import (
     _cached_effector_comparison,
     _cached_layered_defense,
     _cached_sustained_logistics,
+    _navigate_to,
     get_active_calibration_profile,
 )
 from ammo_mc.vis_cuas_analytics import (
@@ -215,6 +216,13 @@ def render_stage4_trade_studies(active_cuas_mod: str, expert: bool, sg_presets_1
                 key="cuas18_dl_json_report",
                 width="stretch",
             )
+        st.button(
+            "📄 Open Scientific & Engineering Reports Studio (Print PDF / LaTeX+BibTeX / 7-Sheet Excel / SHA-256 ZIP)",
+            on_click=_navigate_to,
+            args=("reports",),
+            width="stretch",
+            key="cuas18_open_rpt_studio_btn",
+        )
 
         render_assumptions_and_provenance_drawer(lg_manifest, key_prefix="stage4_log")
         with st.expander("🔍 Validate / Inspect Uploaded Scenario Manifest (.json / .yaml)", expanded=False):

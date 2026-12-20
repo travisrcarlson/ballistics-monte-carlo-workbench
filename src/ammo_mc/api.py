@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.7.0",
+    version="2.8.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.7.0"
+    version: str = "2.8.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.7.0",
+        version="2.8.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -2093,4 +2093,94 @@ def post_cuas_mission_card(req: CuasMissionCardRequest) -> dict[str, Any]:
             origin_lat=req.origin_lat,
             origin_lon=req.origin_lon,
         )
+    )
+
+
+class ScientificReportRequest(BaseModel):
+    title: str = Field(default="Counter-UAS Kinetic Defense Engineering Trade Study")
+    author: str = Field(default="Ballistics Engineering Team")
+    organization: str = Field(default="ammo-mc Research Lab")
+    document_id: str = Field(default="DOC-AMMO-2026-001")
+    revision: str = Field(default="Rev A")
+    template: str = Field(default="engineering_pdr_cdr")
+    domain: str = Field(default="cuas_mission")
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    attack_profile: str = Field(default="head_on_fast")
+    weather: str = Field(default="clear_day")
+    preset_id: str = Field(default="NOTIONAL-AR-01")
+    latex_style: str = Field(default="article")
+    n_mc_samples: int = Field(default=120, ge=20, le=500)
+    seed: int = Field(default=42)
+
+
+def _build_dossier_from_req(req: ScientificReportRequest) -> dict[str, Any]:
+    from ammo_mc.scientific_reporting import build_scientific_engineering_dossier
+
+    return build_scientific_engineering_dossier(
+        title=req.title,
+        author=req.author,
+        organization=req.organization,
+        document_id=req.document_id,
+        revision=req.revision,
+        template=req.template,
+        domain=req.domain,
+        drone_model=req.drone_model,
+        attack_profile=req.attack_profile,
+        weather=req.weather,
+        preset_id=req.preset_id,
+        n_mc_samples=req.n_mc_samples,
+        seed=req.seed,
+    )
+
+
+@app.post("/reports/dossier", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
+def post_reports_dossier(req: ScientificReportRequest) -> dict[str, Any]:
+    """Generate a full auditable Scientific & Engineering Dossier JSON."""
+    return _to_json_safe(_build_dossier_from_req(req))
+
+
+@app.post("/reports/pdf", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
+def post_reports_pdf(req: ScientificReportRequest) -> Response:
+    """Return print-ready 5-page US Letter white-background technical PDF."""
+    from ammo_mc.scientific_reporting import generate_scientific_report_pdf
+
+    pdf_bytes = generate_scientific_report_pdf(_build_dossier_from_req(req))
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{req.document_id}.pdf"'},
+    )
+
+
+@app.post("/reports/xlsx", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
+def post_reports_xlsx(req: ScientificReportRequest) -> Response:
+    """Return 7-sheet live-formula Engineering Excel Dossier (.xlsx)."""
+    from ammo_mc.scientific_reporting import generate_engineering_excel_dossier
+
+    xlsx_bytes = generate_engineering_excel_dossier(_build_dossier_from_req(req))
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{req.document_id}_dossier.xlsx"'},
+    )
+
+
+@app.post("/reports/latex", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
+def post_reports_latex(req: ScientificReportRequest) -> dict[str, Any]:
+    """Return compilable article/IEEEtran LaTeX manuscript and auto-scoped BibTeX."""
+    from ammo_mc.scientific_reporting import generate_latex_manuscript_package
+
+    return generate_latex_manuscript_package(_build_dossier_from_req(req), style=req.latex_style)
+
+
+@app.post("/reports/bundle", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
+def post_reports_bundle(req: ScientificReportRequest) -> Response:
+    """Return SHA-256 Reproducibility Bundle (.zip) with PDF, HTML, LaTeX, Excel, figures & CSVs."""
+    from ammo_mc.scientific_reporting import build_reproducibility_bundle_zip
+
+    zip_bytes = build_reproducibility_bundle_zip(_build_dossier_from_req(req), latex_style=req.latex_style, figure_dpi=180)
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{req.document_id}_bundle.zip"'},
     )

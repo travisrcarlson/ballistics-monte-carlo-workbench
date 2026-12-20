@@ -1183,6 +1183,50 @@ def se_11_ew_jammer_js_ratio(
     }
 
 
+@register_formula("VV-09")
+def vv_09_gum_expanded_uncertainty(
+    u_type_a: float = 3.22,
+    u_type_b: float = 2.17,
+    coverage_k: float = 1.96,
+    dof_a: int = 50,
+    dof_b: int = 20,
+) -> dict[str, float]:
+    """JCGM 100 (GUM) combined & expanded uncertainty with Welch-Satterthwaite nu_eff (`S85; S114`)."""
+    ua = max(0.0, float(u_type_a))
+    ub = max(0.0, float(u_type_b))
+    uc = math.hypot(ua, ub)
+    u_exp = max(1.0, float(coverage_k)) * uc
+    denom = (ua ** 4) / max(1.0, float(dof_a)) + (ub ** 4) / max(1.0, float(dof_b))
+    nu_eff = (uc ** 4) / denom if denom > 1e-18 else 1e6
+    return {
+        "u_combined": float(uc),
+        "u_expanded": float(u_exp),
+        "nu_eff": float(min(1e6, nu_eff)),
+    }
+
+
+@register_formula("VV-10")
+def vv_10_mc_sample_size_convergence(
+    mean: float = 40.0,
+    std: float = 3.2,
+    n_samples: int = 120,
+    target_rel_ci_pct: float = 5.0,
+    z_crit: float = 1.96,
+) -> dict[str, float]:
+    """Monte Carlo CLT relative CI half-width and required sample count N_req (`S64; S85`)."""
+    mu = max(abs(float(mean)), 1e-6)
+    s = max(0.0, float(std))
+    n = max(1, int(n_samples))
+    z = max(0.5, float(z_crit))
+    tol_abs = (max(0.1, float(target_rel_ci_pct)) / 100.0) * mu
+    rel_hw = (z * s / math.sqrt(n)) / mu * 100.0
+    n_req = math.ceil((z * s / max(tol_abs, 1e-9)) ** 2) if s > 0 else 1
+    return {
+        "rel_halfwidth_pct": float(rel_hw),
+        "n_required": float(max(1, n_req)),
+    }
+
+
 # =============================================================================
 # 6. INTERACTIVE SANDBOX CATALOG, EVALUATION & 1D SWEEP ENGINE
 # =============================================================================
@@ -1955,6 +1999,34 @@ EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
             {"name": "controller_erp_w", "label": "Controller ERP", "unit": "W", "default": 1.0, "min": 0.1, "max": 10.0, "step": 0.2},
             {"name": "controller_range_m", "label": "Controller Range", "unit": "m", "default": 1500.0, "min": 100.0, "max": 5000.0, "step": 100.0},
             {"name": "fhss_gain_db", "label": "FHSS Processing Gain", "unit": "dB", "default": 12.0, "min": 0.0, "max": 30.0, "step": 1.0},
+        ],
+    },
+    "VV-09": {
+        "formula_id": "VV-09",
+        "primary_output_key": "u_expanded",
+        "output_label": "GUM Expanded Uncertainty U_95",
+        "output_unit": "m",
+        "sweep_default_param": "u_type_a",
+        "params": [
+            {"name": "u_type_a", "label": "Type A (Aleatory) u_A", "unit": "m", "default": 3.22, "min": 0.0, "max": 20.0, "step": 0.25},
+            {"name": "u_type_b", "label": "Type B (Epistemic) u_B", "unit": "m", "default": 2.17, "min": 0.0, "max": 20.0, "step": 0.25},
+            {"name": "coverage_k", "label": "Coverage Factor k", "unit": "-", "default": 1.96, "min": 1.0, "max": 3.0, "step": 0.05},
+            {"name": "dof_a", "label": "DoF Type A", "unit": "-", "default": 50, "min": 5, "max": 500, "step": 5},
+            {"name": "dof_b", "label": "DoF Type B", "unit": "-", "default": 20, "min": 5, "max": 500, "step": 5},
+        ],
+    },
+    "VV-10": {
+        "formula_id": "VV-10",
+        "primary_output_key": "rel_halfwidth_pct",
+        "output_label": "MC Relative CI Half-Width",
+        "output_unit": "%",
+        "sweep_default_param": "n_samples",
+        "params": [
+            {"name": "mean", "label": "Sample Mean", "unit": "m", "default": 40.0, "min": 1.0, "max": 500.0, "step": 5.0},
+            {"name": "std", "label": "Sample Std Dev", "unit": "m", "default": 3.2, "min": 0.1, "max": 50.0, "step": 0.5},
+            {"name": "n_samples", "label": "Sample Count N", "unit": "trials", "default": 120, "min": 10, "max": 2000, "step": 20},
+            {"name": "target_rel_ci_pct", "label": "Target Rel CI %", "unit": "%", "default": 5.0, "min": 0.5, "max": 20.0, "step": 0.5},
+            {"name": "z_crit", "label": "Normal Quantile z", "unit": "-", "default": 1.96, "min": 1.28, "max": 2.58, "step": 0.05},
         ],
     },
 }

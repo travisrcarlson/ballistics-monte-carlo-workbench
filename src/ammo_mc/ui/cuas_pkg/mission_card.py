@@ -196,3 +196,24 @@ def render_drone_mission_card(compact: bool = False) -> None:
         width="stretch",
         key=f"{prefix}dl_cot",
     )
+    if not compact:
+        from ammo_mc.scientific_reporting import (
+            generate_engineering_excel_dossier,
+            generate_scientific_report_pdf,
+        )
+        from ammo_mc.ui.common import _cached_scientific_dossier
+
+        if st.button("📄 Prepare Print-Ready Scientific PDF & 7-Sheet Excel Dossier", key=f"{prefix}prep_dossier", width="stretch"):
+            d_obj = _cached_scientific_dossier(
+                title=f"C-UAS Mission Dossier: {card['drone_name']}",
+                domain="cuas_mission",
+                drone_model=str(card["drone_model"]),
+                attack_profile=str(card["attack_profile"]),
+                weather=str(card["weather"]),
+            )
+            st.session_state[f"{prefix}pdf_bytes"] = generate_scientific_report_pdf(d_obj)
+            st.session_state[f"{prefix}xlsx_bytes"] = generate_engineering_excel_dossier(d_obj)
+        if st.session_state.get(f"{prefix}pdf_bytes"):
+            dp1, dp2 = st.columns(2)
+            dp1.download_button("📑 Download Technical PDF", st.session_state[f"{prefix}pdf_bytes"], f"mission_dossier_{card['drone_model']}.pdf", "application/pdf", width="stretch", key=f"{prefix}dl_pdf")
+            dp2.download_button("📊 Download Excel Dossier (.xlsx)", st.session_state[f"{prefix}xlsx_bytes"], f"mission_dossier_{card['drone_model']}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch", key=f"{prefix}dl_xlsx")

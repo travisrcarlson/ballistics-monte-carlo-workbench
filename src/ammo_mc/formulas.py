@@ -1,4 +1,4 @@
-"""Unified namespace exporting all 148 pure formula functions from the Knowledge Base."""
+"""Unified namespace exporting all 150 pure formula functions from the Knowledge Base."""
 
 from __future__ import annotations
 
@@ -60,6 +60,8 @@ from ammo_mc.equations_library import (
     vv_06_morris_elementary_effects,
     vv_07_jansen_sobol_total_index,
     vv_08_matern52_kernel,
+    vv_09_gum_expanded_uncertainty,
+    vv_10_mc_sample_size_convergence,
 )
 from ammo_mc.environment import eb_03_mach_sound_speed, eb_04_isa_atmosphere
 from ammo_mc.exterior import (
@@ -341,6 +343,8 @@ __all__ = [
     "vv_06_morris_elementary_effects",
     "vv_07_jansen_sobol_total_index",
     "vv_08_matern52_kernel",
+    "vv_09_gum_expanded_uncertainty",
+    "vv_10_mc_sample_size_convergence",
     # Sandbox helpers
     "EQUATION_SANDBOX_SPECS",
     "evaluate_sandbox_equation",

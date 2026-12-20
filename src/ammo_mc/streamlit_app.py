@@ -39,6 +39,7 @@ from ammo_mc.ui.iatg import tab_iatg  # noqa: E402
 from ammo_mc.ui.literature import tab_literature  # noqa: E402
 from ammo_mc.ui.mcdrag import tab_mcdrag  # noqa: E402
 from ammo_mc.ui.physics_labs import tab_calculators  # noqa: E402
+from ammo_mc.ui.reporting import tab_reporting  # noqa: E402
 from ammo_mc.ui.sim_3d import tab_3d_simulation  # noqa: E402
 from ammo_mc.ui.simulator import tab_simulator  # noqa: E402
 from ammo_mc.ui.validation import tab_validation  # noqa: E402
@@ -115,8 +116,10 @@ def main() -> None:
         sub = _render_subview_bar(_AUDIT_SUBVIEWS, "audit_active_subview", "Audit & Sources View")
         if sub == _AUDIT_SUBVIEWS[0]:
             tab_validation()
-        else:
+        elif sub == _AUDIT_SUBVIEWS[1]:
             tab_literature()
+        else:
+            tab_reporting()
 
     sync_query_params()
 

@@ -420,6 +420,13 @@ def tab_home() -> None:
                 width="stretch",
                 key="home_card_lit",
             )
+            st.button(
+                "📄 Scientific & Engineering Reports Studio (PDF / LaTeX / Excel / ZIP)",
+                on_click=_navigate_to,
+                args=("reports",),
+                width="stretch",
+                key="home_card_reports",
+            )
 
     st.divider()
     m1, m2, m3, m4 = st.columns(4)

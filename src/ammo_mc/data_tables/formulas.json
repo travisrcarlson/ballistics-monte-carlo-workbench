@@ -2366,5 +2366,37 @@
     "verification_status": "VERIFIED-SRC",
     "is_flagged": false,
     "source_url": "https://doi.org/10.7551/mitpress/3206.001.0001"
+  },
+  {
+    "formula_id": "VV-09",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "JCGM 100 (GUM) combined & expanded uncertainty with Welch-Satterthwaite DoF",
+    "equation_math": "u_c = sqrt(sum((c_i*u_i)^2)); U = k*u_c; nu_eff = u_c^4 / sum((c_i*u_i)^4 / nu_i)",
+    "equation_latex": "u_c = \\sqrt{\\sum_i (c_i u_i)^2}, \\quad U_{95} = k\\,u_c, \\quad \\nu_{\\mathrm{eff}} = \\frac{u_c^4}{\\sum_i \\frac{(c_i u_i)^4}{\\nu_i}}",
+    "code_form": "vv_09_gum_expanded_uncertainty(u_type_a, u_type_b, coverage_k=1.96, dof_a=30, dof_b=20)",
+    "variables_units": "u_A Type A aleatory std uncertainty; u_B Type B epistemic std uncertainty; k coverage factor; nu_eff effective degrees of freedom",
+    "validity_assumptions": "Uncorrelated Type A/B input components; linearized first-order sensitivity propagation (JCGM 100)",
+    "mc_role": "Governs GUM error-budget roll-up in scientific PDF, Excel, and LaTeX engineering dossiers",
+    "applies_to_classes": "All V&V, ballistics & C-UAS reports",
+    "source_id": "S85; S114",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/j.cma.2008.05.008"
+  },
+  {
+    "formula_id": "VV-10",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Monte Carlo required sample size & relative CI half-width",
+    "equation_math": "h_rel = 100 * (z*s / sqrt(N)) / |mu|; N_req = ceil((z*s / (tol*|mu|))^2)",
+    "equation_latex": "h_{\\mathrm{rel}} = 100\\,\\frac{z_{\\alpha/2}\\,s}{\\sqrt{N}\\,|\\mu|}, \\quad N_{\\mathrm{req}} = \\left\\lceil \\left(\\frac{z_{\\alpha/2}\\,s}{\\varepsilon_{\\mathrm{rel}}\\,|\\mu|}\\right)^2 \\right\\rceil",
+    "code_form": "vv_10_mc_sample_size_convergence(mean, std, n_samples, target_rel_ci_pct=5.0, z_crit=1.96)",
+    "variables_units": "mu sample mean; s sample std dev; N sample count; z_crit normal quantile; N_req required trials",
+    "validity_assumptions": "Asymptotic CLT confidence interval for independent identically distributed MC trials",
+    "mc_role": "Certifies MC sampling convergence & under-sampling alerts in scientific reporting dossiers",
+    "applies_to_classes": "All stochastic MC pipelines",
+    "source_id": "S64; S85",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/j.cma.2008.05.008"
   }
 ]

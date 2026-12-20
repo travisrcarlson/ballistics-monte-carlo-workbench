@@ -1682,5 +1682,86 @@ def cmd_build_site(
     )
 
 
+@app.command("report-dossier")
+def cmd_report_dossier(
+    title: str = typer.Option("Counter-UAS Kinetic Defense Engineering Trade Study", "--title"),
+    author: str = typer.Option("Ballistics Engineering Team", "--author"),
+    org: str = typer.Option("ammo-mc Research Lab", "--org"),
+    doc_id: str = typer.Option("DOC-AMMO-2026-001", "--doc-id"),
+    template: str = typer.Option("engineering_pdr_cdr", "--template"),
+    domain: str = typer.Option("cuas_mission", "--domain"),
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone"),
+    preset: str = typer.Option("NOTIONAL-AR-01", "--preset"),
+    latex_style: str = typer.Option("article", "--latex-style"),
+    samples: int = typer.Option(120, "--samples"),
+    seed: int = typer.Option(42, "--seed"),
+    out_pdf: Optional[Path] = typer.Option(None, "--out-pdf"),
+    out_xlsx: Optional[Path] = typer.Option(None, "--out-xlsx"),
+    out_tex: Optional[Path] = typer.Option(None, "--out-tex"),
+    out_bib: Optional[Path] = typer.Option(None, "--out-bib"),
+    out_html: Optional[Path] = typer.Option(None, "--out-html"),
+    out_zip: Optional[Path] = typer.Option(None, "--out-zip"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Generate publication-grade scientific PDF, LaTeX+BibTeX, 7-sheet Excel, HTML, and SHA-256 ZIP dossier."""
+    from ammo_mc.scientific_reporting import (
+        build_reproducibility_bundle_zip,
+        build_scientific_engineering_dossier,
+        generate_engineering_excel_dossier,
+        generate_latex_manuscript_package,
+        generate_scientific_report_html,
+        generate_scientific_report_pdf,
+    )
+
+    dossier = build_scientific_engineering_dossier(
+        title=title,
+        author=author,
+        organization=org,
+        document_id=doc_id,
+        template=template,
+        domain=domain,
+        drone_model=drone,
+        preset_id=preset,
+        n_mc_samples=samples,
+        seed=seed,
+    )
+    if out_pdf:
+        out_pdf.parent.mkdir(parents=True, exist_ok=True)
+        out_pdf.write_bytes(generate_scientific_report_pdf(dossier))
+    if out_xlsx:
+        out_xlsx.parent.mkdir(parents=True, exist_ok=True)
+        out_xlsx.write_bytes(generate_engineering_excel_dossier(dossier))
+    if out_tex or out_bib:
+        tex_pkg = generate_latex_manuscript_package(dossier, style=latex_style)
+        if out_tex:
+            out_tex.parent.mkdir(parents=True, exist_ok=True)
+            out_tex.write_text(tex_pkg["manuscript_tex"], encoding="utf-8")
+        if out_bib:
+            out_bib.parent.mkdir(parents=True, exist_ok=True)
+            out_bib.write_text(tex_pkg["references_bib"], encoding="utf-8")
+    if out_html:
+        out_html.parent.mkdir(parents=True, exist_ok=True)
+        out_html.write_text(generate_scientific_report_html(dossier), encoding="utf-8")
+    if out_zip:
+        out_zip.parent.mkdir(parents=True, exist_ok=True)
+        out_zip.write_bytes(build_reproducibility_bundle_zip(dossier, latex_style=latex_style, figure_dpi=180))
+    if as_json:
+        typer.echo(json.dumps({
+            "document_id": dossier["document_control"]["document_id"],
+            "release_gate": dossier["requirements_matrix"]["release_gate"],
+            "compliance_pct": dossier["requirements_matrix"]["compliance_pct"],
+            "dossier_sha256": dossier["dossier_sha256"],
+            "cited_source_ids": dossier["cited_source_ids"],
+            "used_formula_ids": dossier["used_formula_ids"],
+        }, indent=2))
+        return
+    typer.echo(
+        f"[{dossier['requirements_matrix']['release_gate']}] {doc_id} | "
+        f"Compliance={dossier['requirements_matrix']['compliance_pct']:.0f}% | "
+        f"U_95=±{dossier['error_budget']['u_expanded']:.2f} {dossier['error_budget']['unit']} | "
+        f"SHA-256={dossier['dossier_sha256'][:16]}"
+    )
+
+
 if __name__ == "__main__":
     app()

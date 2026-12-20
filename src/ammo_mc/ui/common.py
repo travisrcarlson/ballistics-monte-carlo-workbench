@@ -77,6 +77,7 @@ _PHYSICS_SUBVIEWS = [
 _AUDIT_SUBVIEWS = [
     "V&V Suite & Certificates",
     "Scientific Literature & Sources",
+    "Scientific & Engineering Reports",
 ]
 
 _WORKBENCH_SLUGS: dict[str, str] = {
@@ -224,6 +225,7 @@ _SLUG_TO_ROUTE: dict[str, tuple[str, str | None]] = {
     "iatg": ("Safety & IATG", None),
     "validation": ("Audit & Sources", _AUDIT_SUBVIEWS[0]),
     "literature": ("Audit & Sources", _AUDIT_SUBVIEWS[1]),
+    "reports": ("Audit & Sources", _AUDIT_SUBVIEWS[2]),
 }
 
 _SIM_SUBVIEW_SLUGS = {
@@ -239,6 +241,7 @@ _PHYSICS_SUBVIEW_SLUGS = {
 _AUDIT_SUBVIEW_SLUGS = {
     _AUDIT_SUBVIEWS[0]: "validation",
     _AUDIT_SUBVIEWS[1]: "literature",
+    _AUDIT_SUBVIEWS[2]: "reports",
 }
 
 _LEGACY_WORKBENCH_ALIASES: dict[str, tuple[str, str | None]] = {
@@ -1690,6 +1693,41 @@ def _cached_hil_policy_trace(
         dt_ms=dt_ms,
         breach_radius_m=breach_radius_m,
         physics_fidelity=json.loads(physics_fidelity_json) if physics_fidelity_json else None,
+    )
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _cached_scientific_dossier(
+    title: str = "Counter-UAS Kinetic Defense Engineering Trade Study",
+    author: str = "Ballistics Engineering Team",
+    organization: str = "ammo-mc Research Lab",
+    document_id: str = "DOC-AMMO-2026-001",
+    revision: str = "Rev A",
+    template: str = "engineering_pdr_cdr",
+    domain: str = "cuas_mission",
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    attack_profile: str = "head_on_fast",
+    weather: str = "clear_day",
+    preset_id: str = "NOTIONAL-AR-01",
+    n_mc_samples: int = 120,
+    seed: int = 42,
+) -> dict[str, Any]:
+    from ammo_mc.scientific_reporting import build_scientific_engineering_dossier
+
+    return build_scientific_engineering_dossier(
+        title=title,
+        author=author,
+        organization=organization,
+        document_id=document_id,
+        revision=revision,
+        template=template,
+        domain=domain,
+        drone_model=drone_model,
+        attack_profile=attack_profile,
+        weather=weather,
+        preset_id=preset_id,
+        n_mc_samples=n_mc_samples,
+        seed=seed,
     )
 
 

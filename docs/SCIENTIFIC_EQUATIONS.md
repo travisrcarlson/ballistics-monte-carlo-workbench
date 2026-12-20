@@ -1,6 +1,6 @@
 # Scientific Equations & Literature Library Compendium (`ammo_mc`)
 
-> **Registry Scope:** **148** governed equations across **17** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
+> **Registry Scope:** **150** governed equations across **17** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
 
 > **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.
 
@@ -21,7 +21,7 @@
 - [C-UAS ballistics & armor terminal effects (11)](#c-uas-ballistics-armor-terminal-effects)
 - [Sensors, radar, optics & EW (11)](#sensors-radar-optics-ew)
 - [Fire control, doctrine & surveillance (8)](#fire-control-doctrine-surveillance)
-- [Statistical V&V, sensitivity & surrogates (8)](#statistical-v-v-sensitivity-surrogates)
+- [Statistical V&V, sensitivity & surrogates (10)](#statistical-v-v-sensitivity-surrogates)
 - [C-UAS & advanced terminal mechanics (3)](#c-uas-advanced-terminal-mechanics)
 - [Bibliography & Primary Sources Appendix (`S01`–`S120`)](#bibliography--primary-sources-appendix-s01s120)
 
@@ -1828,6 +1828,30 @@ $$
 - **Validity & Assumptions:** Twice mean-square differentiable stationary Gaussian random field
 - **Monte Carlo / Solver Role:** GP surrogate emulator & multi-objective Pareto optimizer in cuas_v21_science.py
 - **Primary Sources:** `S115` | **Status:** `VERIFIED-SRC`
+
+### `VV-09` — JCGM 100 (GUM) combined & expanded uncertainty with Welch-Satterthwaite DoF
+
+$$
+u_c = \sqrt{\sum_i (c_i u_i)^2}, \quad U_{95} = k\,u_c, \quad \nu_{\mathrm{eff}} = \frac{u_c^4}{\sum_i \frac{(c_i u_i)^4}{\nu_i}}
+$$
+
+- **Variables & Units:** u_A Type A aleatory std uncertainty; u_B Type B epistemic std uncertainty; k coverage factor; nu_eff effective degrees of freedom
+- **Code Form:** `vv_09_gum_expanded_uncertainty(u_type_a, u_type_b, coverage_k=1.96, dof_a=30, dof_b=20)`
+- **Validity & Assumptions:** Uncorrelated Type A/B input components; linearized first-order sensitivity propagation (JCGM 100)
+- **Monte Carlo / Solver Role:** Governs GUM error-budget roll-up in scientific PDF, Excel, and LaTeX engineering dossiers
+- **Primary Sources:** `S85; S114` | **Status:** `VERIFIED-SRC`
+
+### `VV-10` — Monte Carlo required sample size & relative CI half-width
+
+$$
+h_{\mathrm{rel}} = 100\,\frac{z_{\alpha/2}\,s}{\sqrt{N}\,|\mu|}, \quad N_{\mathrm{req}} = \left\lceil \left(\frac{z_{\alpha/2}\,s}{\varepsilon_{\mathrm{rel}}\,|\mu|}\right)^2 \right\rceil
+$$
+
+- **Variables & Units:** mu sample mean; s sample std dev; N sample count; z_crit normal quantile; N_req required trials
+- **Code Form:** `vv_10_mc_sample_size_convergence(mean, std, n_samples, target_rel_ci_pct=5.0, z_crit=1.96)`
+- **Validity & Assumptions:** Asymptotic CLT confidence interval for independent identically distributed MC trials
+- **Monte Carlo / Solver Role:** Certifies MC sampling convergence & under-sampling alerts in scientific reporting dossiers
+- **Primary Sources:** `S64; S85` | **Status:** `VERIFIED-SRC`
 
 ---
 
