@@ -1,4 +1,4 @@
-"""Unified namespace exporting all 150 pure formula functions from the Knowledge Base."""
+"""Unified namespace exporting all 152 pure formula functions from the Knowledge Base."""
 
 from __future__ import annotations
 
@@ -62,6 +62,8 @@ from ammo_mc.equations_library import (
     vv_08_matern52_kernel,
     vv_09_gum_expanded_uncertainty,
     vv_10_mc_sample_size_convergence,
+    vv_11_topsis_closeness,
+    vv_12_gum_finite_diff_sensitivity,
 )
 from ammo_mc.environment import eb_03_mach_sound_speed, eb_04_isa_atmosphere
 from ammo_mc.exterior import (

@@ -672,7 +672,7 @@
         "CU-01", "CU-02", "CU-03", "CU-04", "CU-05", "CU-06", "CU-07", "CU-08", "CU-09", "CU-10", "CU-11", "CU-12", "CU-13", "CU-14",
         "SE-01", "SE-02", "SE-03", "SE-04", "SE-05", "SE-06", "SE-07", "SE-08", "SE-09", "SE-10", "SE-11",
         "FC-01", "FC-02", "FC-03", "FC-04", "FC-05", "FC-06", "FC-07", "FC-08",
-        "VV-01", "VV-02", "VV-03", "VV-04", "VV-05", "VV-06", "VV-07", "VV-08", "VV-09", "VV-10"
+        "VV-01", "VV-02", "VV-03", "VV-04", "VV-05", "VV-06", "VV-07", "VV-08", "VV-09", "VV-10", "VV-11", "VV-12"
       ],
       "data_tables": ["formulas.json", "sources.json", "citation_audit_summary.json"],
       "assumptions_and_limits": "Every equation executes within a bounded physical validity envelope and retains governance FLAG restrictions on TB-12, TF-12, and TP-01."
@@ -688,7 +688,7 @@
     {
       "table_name": "formulas.json",
       "domain": "Registered Governing Equations",
-      "description": "150 formal ballistics, compressible aero, gas dynamics, C-UAS, drone carry/effectors, concrete/armor, sensor/EW/acoustics/HEL, doctrine, vulnerability, GUM metrology/V&V, and Monte Carlo equations with LaTeX and governance flags (TB-12, TF-12, TP-01).",
+      "description": "152 formal ballistics, compressible aero, gas dynamics, C-UAS, drone carry/effectors, concrete/armor, sensor/EW/acoustics/HEL, doctrine, vulnerability, GUM metrology/V&V, TOPSIS MCDA, and Monte Carlo equations with LaTeX and governance flags (TB-12, TF-12, TP-01).",
       "source_ids": ["S01", "S13", "S18", "S22", "S25", "S26", "S27", "S28", "S33", "S38", "S105", "S111", "S115"]
     },
     {

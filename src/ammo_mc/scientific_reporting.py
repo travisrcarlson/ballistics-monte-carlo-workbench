@@ -1,14 +1,17 @@
-"""Publication-Grade Scientific Reporting & Engineering Dossier Engine (v2.8.0).
+"""Publication-Grade Scientific Reporting & Engineering Dossier Engine (v2.9.0).
 
 Pure Python / zero-UI-dependency engine generating:
-  - Monte Carlo convergence & split-half stationarity diagnostics
-  - JCGM 100 (GUM) / ASME V&V 20 Type A / Type B error budget with Welch-Satterthwaite nu_eff
-  - Engineering Requirements Verification Matrix (RVM) with PASS / MARGINAL / FAIL & Release Gate
-  - 300-DPI white-background Okabe-Ito publication figures (PNG, SVG, PDF)
-  - Print-ready portrait US Letter 5-page white-background PDF technical report
-  - Standalone print-CSS HTML technical report with embedded base64 figures
-  - Compilable IMRaD `article` or `IEEEtran` LaTeX manuscript + auto-scoped BibTeX
-  - 7-sheet `openpyxl` Engineering Excel Dossier with live Excel formulas
+  - Live-solver Monte Carlo convergence & split-half stationarity diagnostics
+  - Live central finite-difference JCGM 100 (GUM) / ASME V&V 20 error budget
+  - TOPSIS multi-criteria system architecture trade-off with Pareto screening
+  - Quantitative FMEA & ALARP Safety Case hazard register (pre/post-mitigation RPN)
+  - ASME V&V 20 model credibility & experimental validation pedigree (E-01..E-06)
+  - Engineering Requirements Verification Matrix (RVM) with Release Gate
+  - 5 publication-grade 300-DPI white-background Okabe-Ito figures (PNG, SVG, PDF)
+  - Print-ready portrait ISO A4 (default) or US Letter 6-page PDF technical report
+  - Standalone print-CSS HTML report with embedded base64 figures & `@page` sizing
+  - Compilable `article`, `IEEEtran`, or `nato_sto` LaTeX manuscript + scoped BibTeX
+  - 9-sheet `openpyxl` Engineering Excel Dossier with live Excel formulas
   - SHA-256 Reproducibility Bundle (.zip) with `reproduce.py` and `manifest.json`
 """
 
@@ -39,11 +42,20 @@ from scipy import stats as sp_stats
 from ammo_mc import __version__
 from ammo_mc.cuas_drone_ops import build_drone_defense_mission_card
 from ammo_mc.cuas_hardware import estimate_turret_swap_c
+from ammo_mc.cuas_mission import simulate_cuas_sustained_logistics_mc
 from ammo_mc.data import get_kb
 from ammo_mc.formulas_registry import USE_LIMITATION_NOTICE
 from ammo_mc.literature import export_literature_bibtex
 from ammo_mc.pipeline import run_simulation
 from ammo_mc.presets import get_preset
+from ammo_mc.systems_engineering import (
+    build_fmea_alarp_risk_register,
+    build_vv_credibility_summary,
+    compute_live_gum_error_budget,
+    evaluate_ballistics_topsis_tradeoff,
+    evaluate_topsis_architecture_tradeoff,
+    propagate_dead_drone_carry_mc,
+)
 
 # Okabe-Ito colorblind-safe publication palette
 _OI_BLUE = "#0072B2"
@@ -65,8 +77,19 @@ _MARG_BG = "#FEF3C7"
 _FAIL_HEX = "#B91C1C"
 _FAIL_BG = "#FEE2E2"
 
-_DEFAULT_CUAS_FORMULAS = ("CU-12", "CU-13", "CU-14", "SE-10", "SE-11", "TB-03", "CU-04", "CU-06", "VV-09", "VV-10")
-_DEFAULT_BALLISTICS_FORMULAS = ("IB-06", "EB-01", "EB-05", "EB-07", "DA-03", "DA-04", "TB-03", "TF-01", "TV-04", "VV-09", "VV-10")
+_DEFAULT_CUAS_FORMULAS = ("CU-12", "CU-13", "CU-14", "SE-10", "SE-11", "TB-03", "CU-04", "CU-06", "VV-09", "VV-10", "VV-11", "VV-12")
+_DEFAULT_BALLISTICS_FORMULAS = ("IB-06", "EB-01", "EB-05", "EB-07", "DA-03", "DA-04", "TB-03", "TF-01", "TV-04", "VV-09", "VV-10", "VV-11", "VV-12")
+
+
+def _normalize_page_size(page_size: str | None) -> str:
+    val = str(page_size or "A4").strip().lower()
+    if val in ("letter", "us_letter", "us-letter", "letterpaper"):
+        return "Letter"
+    return "A4"
+
+
+def _page_figsize_in(page_size: str | None) -> tuple[float, float]:
+    return (8.5, 11.0) if _normalize_page_size(page_size) == "Letter" else (8.27, 11.69)
 
 
 def _split_source_ids(raw: str | None) -> list[str]:
@@ -480,14 +503,27 @@ def build_scientific_engineering_dossier(
     seed: int = 42,
     requirement_overrides: dict[str, float] | None = None,
     custom_error_budget: list[dict[str, Any]] | None = None,
+    page_size: str = "A4",
+    classification: str = "UNCLASSIFIED // RESEARCH & ENGINEERING",
+    project_id: str = "PRJ-DEF-2026-01",
+    work_package: str = "WP-3.2 Systems Engineering & Lethality",
+    reviewer: str = "Principal Systems Engineer",
+    weight_profile: str = "balanced",
+    conclusions: str = "",
+    input_uncertainties: dict[str, float] | None = None,
+    calibration_profile: dict[str, Any] | None = None,
+    urban_collateral_limit: str = "suburban",
 ) -> dict[str, Any]:
     """Build a complete, auditable Scientific & Engineering Dossier from live physics solvers."""
     dom = str(domain).strip().lower()
     if dom not in ("cuas_mission", "ballistics_pipeline"):
         dom = "cuas_mission"
+    ps = _normalize_page_size(page_size)
     n_s = max(20, min(500, int(n_mc_samples)))
     rng = np.random.default_rng(int(seed))
     stamp_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    cookoff_limit_c = 220.0
+    effective_guidance = str(guidance_mode or "rf_piloted")
 
     if dom == "cuas_mission":
         card = build_drone_defense_mission_card(
@@ -496,9 +532,15 @@ def build_scientific_engineering_dossier(
             guidance_mode=guidance_mode,
             attack_profile=attack_profile,
             weather=weather,
+            urban_collateral_limit=urban_collateral_limit,
             vehicle_speed_mps=vehicle_speed_mps,
         )
-        swap = estimate_turret_swap_c(n_barrels=int(n_barrels), ammunition_preset=ammunition_preset)
+        effective_guidance = str(card.get("guidance_mode", effective_guidance))
+        swap = estimate_turret_swap_c(
+            n_barrels=int(n_barrels),
+            ammunition_preset=ammunition_preset,
+            calibration_profile=calibration_profile,
+        )
         swap_sm = swap.get("summary", {})
         primary_row = card["effector_suite"]["summary_table"][0]
         r_min = float(card["min_safe_intercept_range_m"])
@@ -506,10 +548,51 @@ def build_scientific_engineering_dossier(
         pk_pct = float(primary_row["peak_pk_pct"])
         cpk_asym = float(primary_row["cost_asymmetry_ratio"]) if primary_row.get("cost_asymmetry_ratio") is not None else 9.99
 
-        # Deterministic stochastic miss/carry sample distribution tied to dead-drone carry R_min,safe
-        carry_samples = rng.normal(loc=r_min, scale=max(1.2, 0.08 * r_min), size=n_s)
-        conv = compute_mc_convergence_diagnostics(carry_samples, target_rel_ci_pct=5.0)
-        err_budget = build_engineering_error_budget(custom_error_budget, unit="m", domain="cuas_mission")
+        ddc = card.get("dead_drone_carry", {})
+        v_nom = float(ddc.get("approach_speed_mps", 32.0))
+        ang_nom = float(ddc.get("dive_angle_deg", 15.0))
+        alt_nom = float(ddc.get("intercept_altitude_m", 25.0))
+        r_int_nom = max(r_min + 10.0, 50.0)
+
+        # Live physics-solver Monte Carlo propagation through dead-drone carry ODE
+        carry_mc = propagate_dead_drone_carry_mc(
+            drone_model=drone_model,
+            intercept_range_m=r_int_nom,
+            intercept_altitude_m=alt_nom,
+            approach_speed_mps=v_nom,
+            dive_angle_deg=ang_nom,
+            n_samples=n_s,
+            seed=int(seed),
+            input_uncertainties=input_uncertainties,
+        )
+        conv = compute_mc_convergence_diagnostics(carry_mc["min_safe_samples"], target_rel_ci_pct=5.0)
+        if custom_error_budget is not None:
+            err_budget = build_engineering_error_budget(custom_error_budget, unit="m", domain="cuas_mission")
+        else:
+            err_budget = compute_live_gum_error_budget(
+                domain="cuas_mission",
+                drone_model=drone_model,
+                intercept_range_m=r_int_nom,
+                intercept_altitude_m=alt_nom,
+                approach_speed_mps=v_nom,
+                dive_angle_deg=ang_nom,
+                input_uncertainties=input_uncertainties,
+            )
+
+        # Live Newton convective-radiative barrel thermal solver
+        sustained = simulate_cuas_sustained_logistics_mc(
+            n_waves=4,
+            drones_per_wave=3,
+            wave_interval_s=35.0,
+            n_barrels=int(n_barrels),
+            ammo_family=ammunition_preset,
+            drone_model=drone_model,
+            n_trials=16,
+            seed=int(seed),
+        )
+        sust_sm = sustained.get("summary", {})
+        peak_temp_c = float(sust_sm.get("peak_barrel_temp_c", 42.0))
+        cookoff_limit_c = float(sust_sm.get("cookoff_limit_c", 220.0))
 
         metrics = {
             "safe_corridor_m": float(card["safe_corridor_m"]),
@@ -519,26 +602,43 @@ def build_scientific_engineering_dossier(
             "warhead_blast_safe_radius_m": float(card["warhead_blast_safe_radius_m"]),
             "zenith_blind_radius_m": float(card["zenith_blind_radius_m"]),
             "peak_recoil_kn": float(swap_sm.get("peak_recoil_force_kn", 2.8)),
-            "peak_barrel_temp_c": round(112.0 + 4.5 * float(n_barrels), 1),
+            "peak_barrel_temp_c": round(peak_temp_c, 1),
             "turret_mass_kg": float(swap_sm.get("total_mass_kg", 54.0)),
             "cost_asymmetry_ratio": cpk_asym,
             "mc_rel_ci_pct": float(conv["rel_halfwidth_pct"]),
         }
+        topsis = evaluate_topsis_architecture_tradeoff(
+            drone_model=drone_model,
+            attack_profile=attack_profile,
+            weather=weather,
+            guidance_mode=guidance_mode,
+            asset_type=asset_type,
+            vehicle_speed_mps=vehicle_speed_mps,
+            weight_profile=weight_profile,
+            mission_card=card,
+            seed=int(seed),
+        )
         rvm_template = "cuas_system_pdr"
         trade_rows = card["effector_suite"]["summary_table"]
         swap_breakdown = {str(k): float(v) for k, v in (swap.get("mass_breakdown") or {}).items()}
         used_fids = list(_DEFAULT_CUAS_FORMULAS)
         abstract = (
             f"This engineering dossier evaluates layered counter-UAS defense against {card['drone_name']} "
-            f"({card['guidance_mode']} guidance, {weather} weather). Physics-backed analysis yields a minimum safe "
-            f"dead-drone cutoff of R_min,safe = {r_min:.1f} m, optimal primary effector '{card['recommended_primary']}' "
-            f"(peak Pk = {pk_pct:.1f}%, safe corridor = {card['safe_corridor_m']:.1f} m), and JCGM 100 expanded "
-            f"uncertainty U_95 = ±{err_budget['u_expanded']:.2f} m."
+            f"({effective_guidance} guidance, {weather} weather). Live ODE propagation yields a minimum safe "
+            f"dead-drone cutoff of R_min,safe = {r_min:.1f} m (MC mean {conv['mean']:.1f} m, N={n_s}), "
+            f"TOPSIS-recommended architecture '{topsis['recommended_architecture']}' (C*={topsis['recommended_closeness']:.3f}), "
+            f"and finite-difference JCGM 100 expanded uncertainty U_95 = ±{err_budget['u_expanded']:.2f} m."
         )
-        domain_payload: dict[str, Any] = {"mission_card": {k: v for k, v in card.items() if k != "cot_xml"}, "swap_c": swap}
+        domain_payload: dict[str, Any] = {
+            "mission_card": {k: v for k, v in card.items() if k != "cot_xml"},
+            "swap_c": swap,
+            "carry_mc_survival_pct": carry_mc["asset_survival_rate_pct"],
+            "cookoff_risk": str(sust_sm.get("cookoff_risk", "NOMINAL OPERATING TEMP")),
+            "cookoff_limit_c": cookoff_limit_c,
+        }
     else:
         ammo, scn = get_preset(preset_id)
-        scn_mc = scn.model_copy(update={"n_rounds": max(40, min(250, n_s)), "seed": int(seed)})
+        scn_mc = scn.model_copy(update={"n_trials": max(40, min(250, n_s)), "seed": int(seed)})
         sim = run_simulation(ammo, scn_mc)
         rng_samples = np.asarray(sim.trials.get("range_m", []), dtype=np.float64)
         def_samples = np.asarray(sim.trials.get("deflection_m", []), dtype=np.float64)
@@ -546,7 +646,16 @@ def build_scientific_engineering_dossier(
             rng_samples = rng.normal(loc=5000.0, scale=25.0, size=n_s)
             def_samples = rng.normal(loc=0.0, scale=12.0, size=n_s)
         conv = compute_mc_convergence_diagnostics(rng_samples, target_rel_ci_pct=3.0)
-        err_budget = build_engineering_error_budget(custom_error_budget, unit="m", domain="ballistics_pipeline")
+        if custom_error_budget is not None:
+            err_budget = build_engineering_error_budget(custom_error_budget, unit="m", domain="ballistics_pipeline")
+        else:
+            err_budget = compute_live_gum_error_budget(
+                domain="ballistics_pipeline",
+                ammo=ammo,
+                scn=scn_mc,
+                sim=sim,
+                input_uncertainties=input_uncertainties,
+            )
 
         cep_m = float(sim.dispersion.get("cep_m", 25.0))
         pe_d = float(sim.dispersion.get("std_deflection_m", 10.0)) * 0.6745
@@ -562,6 +671,7 @@ def build_scientific_engineering_dossier(
             "mc_rel_ci_pct": float(conv["rel_halfwidth_pct"]),
             "vv_pass_rate_pct": 100.0,
         }
+        topsis = evaluate_ballistics_topsis_tradeoff(metrics, weight_profile=weight_profile)
         rvm_template = "ballistics_dispersion_cdr"
         trade_rows = [
             {"metric": "Mean Impact Range (m)", "value": metrics["mean_range_m"]},
@@ -576,7 +686,8 @@ def build_scientific_engineering_dossier(
         abstract = (
             f"Stochastic Monte Carlo exterior ballistics assessment for {ammo.name} ({preset_id}, N={len(rng_samples)} rounds, "
             f"seed={seed}). Mean range is {metrics['mean_range_m']:.1f} m with CEP = {metrics['cep_m']:.1f} m, "
-            f"deflection PE = {metrics['deflection_pe_m']:.1f} m, and MC 95% relative half-width = {conv['rel_halfwidth_pct']:.2f}%."
+            f"deflection PE = {metrics['deflection_pe_m']:.1f} m, live RK4 GUM U_95 = ±{err_budget['u_expanded']:.2f} m, "
+            f"and MC 95% relative half-width = {conv['rel_halfwidth_pct']:.2f}%."
         )
         domain_payload = {
             "preset_id": preset_id,
@@ -593,6 +704,31 @@ def build_scientific_engineering_dossier(
                 r["threshold"] = float(requirement_overrides[r["metric_key"]])
     rvm = evaluate_engineering_requirements_matrix(metrics, requirements=reqs, template=rvm_template)
 
+    fmea_alarp = build_fmea_alarp_risk_register(
+        dom,
+        metrics,
+        attack_profile=attack_profile,
+        weather=weather,
+        guidance_mode=effective_guidance,
+        urban_collateral_limit=urban_collateral_limit,
+        mc_verdict=str(conv["verdict"]),
+        cookoff_limit_c=cookoff_limit_c,
+    )
+    vv_credibility = build_vv_credibility_summary(calibration_profile=calibration_profile)
+
+    concl_text = str(conclusions or "").strip()
+    if not concl_text:
+        concl_text = (
+            f"Release Gate stands at {rvm['release_gate']} ({rvm['compliance_pct']:.1f}% compliance). "
+            f"Under the '{topsis['weight_profile']}' TOPSIS profile, '{topsis['recommended_architecture']}' "
+            f"ranks #1 (C*={topsis['recommended_closeness']:.3f}). Dominant JCGM 100 uncertainty source is "
+            f"{err_budget['dominant_source']} ({err_budget['dominant_share_pct']:.1f}% variance share; "
+            f"U_95 = ±{err_budget['u_expanded']:.2f} {err_budget['unit']}). "
+            f"Safety Case status: {fmea_alarp['safety_case_verdict']}. "
+            f"Model credibility: {vv_credibility['credibility_grade']} "
+            f"({vv_credibility['benchmarks_passed']}/{vv_credibility['benchmarks_total']} experimental benchmarks passed)."
+        )
+
     formula_records, cited_sids = _resolve_formula_and_source_records(used_fids)
     kb = get_kb()
     cited_sources = [dict(kb.sources_by_id[s]) for s in cited_sids if s in kb.sources_by_id]
@@ -601,39 +737,60 @@ def build_scientific_engineering_dossier(
         {
             "document_id": document_id,
             "revision": revision,
+            "project_id": project_id,
+            "classification": classification,
+            "page_size": ps,
+            "weight_profile": topsis["weight_profile"],
             "domain": dom,
             "template": template,
             "seed": int(seed),
             "n_mc_samples": n_s,
             "metrics": metrics,
             "release_gate": rvm["release_gate"],
+            "conclusions": concl_text,
         },
         sort_keys=True,
     )
     sha256_hex = hashlib.sha256(digest_src.encode("utf-8")).hexdigest()
 
     return {
-        "schema_version": "2.8.0",
+        "schema_version": "2.9.0",
         "ammo_mc_version": __version__,
         "generated_utc": stamp_utc,
         "dossier_sha256": sha256_hex,
         "document_control": {
             "title": str(title),
             "author": str(author),
+            "reviewer": str(reviewer),
             "organization": str(organization),
             "document_id": str(document_id),
+            "project_id": str(project_id),
+            "work_package": str(work_package),
+            "classification": str(classification),
+            "page_size": ps,
             "revision": str(revision),
             "template": str(template),
             "domain": dom,
+            "drone_model": str(drone_model),
+            "attack_profile": str(attack_profile),
+            "weather": str(weather),
+            "n_barrels": int(n_barrels),
+            "ammunition_preset": str(ammunition_preset),
+            "preset_id": str(preset_id),
+            "weight_profile": str(topsis["weight_profile"]),
             "seed": int(seed),
             "n_mc_samples": n_s,
             "governance_notice": USE_LIMITATION_NOTICE,
         },
         "abstract": abstract,
+        "conclusions": concl_text,
         "headline_metrics": metrics,
         "convergence": conv,
         "error_budget": err_budget,
         "requirements_matrix": rvm,
+        "topsis_tradeoff": topsis,
+        "fmea_alarp": fmea_alarp,
+        "vv_credibility": vv_credibility,
         "trade_study_rows": trade_rows,
         "swap_c_breakdown_kg": swap_breakdown,
         "used_formula_ids": used_fids,
@@ -676,7 +833,7 @@ def render_publication_figures(
     formats: tuple[str, ...] = ("png", "svg", "pdf"),
     dpi: int = 300,
 ) -> dict[str, dict[str, bytes]]:
-    """Render 4 crisp white-background Okabe-Ito publication figures in PNG/SVG/PDF."""
+    """Render 5 crisp white-background Okabe-Ito publication figures in PNG/SVG/PDF."""
     dom = dossier["document_control"]["domain"]
     out: dict[str, dict[str, bytes]] = {}
 
@@ -799,11 +956,77 @@ def render_publication_figures(
         pad=10,
     )
     out["fig4_requirements_margins"] = _export_fig_formats(f4, formats, dpi)
+
+    # Figure 5: TOPSIS Architecture Trade-Off + 5x5 ALARP Risk Matrix
+    topsis = dossier.get("topsis_tradeoff") or {}
+    fmea = dossier.get("fmea_alarp") or {}
+    f5 = Figure(figsize=(7.6, 3.65), facecolor="#FFFFFF")
+    ax5l = f5.add_subplot(1, 2, 1)
+    _style_pub_ax(ax5l)
+    cands = list(topsis.get("candidates") or [])[::-1]
+    if cands:
+        c_lbls = [str(c["architecture"])[:24] + (" ★" if c.get("is_pareto_optimal") else "") for c in cands]
+        c_vals = [float(c["closeness_c_star"]) for c in cands]
+        c_cols = [_OI_BLUE if c.get("rank") == 1 else "#94A3B8" for c in cands]
+        yc = np.arange(len(c_lbls))
+        ax5l.barh(yc, c_vals, color=c_cols, height=0.60, alpha=0.92)
+        for y, val in zip(yc, c_vals):
+            ax5l.text(val + 0.015, y, f"{val:.3f}", va="center", fontsize=7.0, color="#0F172A")
+        ax5l.set_yticks(yc)
+        ax5l.set_yticklabels(c_lbls, fontsize=6.9, color="#1E293B")
+        ax5l.set_xlim(0.0, 1.15)
+    ax5l.set_xlabel("TOPSIS Closeness C* (★ = Pareto-Optimal)", fontsize=7.8, color="#1E293B")
+    ax5l.set_title(
+        f"TOPSIS Trade-Off ({topsis.get('weight_profile', 'balanced')})",
+        fontsize=8.8,
+        fontweight="bold",
+        color=_NAVY,
+        pad=8,
+    )
+
+    ax5r = f5.add_subplot(1, 2, 2)
+    ax5r.set_facecolor("#FFFFFF")
+    # Paint 5x5 ALARP risk matrix cells (x = Likelihood 1..5, y = Severity 1..5)
+    from matplotlib.patches import Rectangle
+
+    for sev in range(1, 6):
+        for lik in range(1, 6):
+            rpn = sev * lik
+            if rpn >= 15 or (sev >= 5 and lik >= 3):
+                fc = "#FECACA"
+            elif rpn >= 6:
+                fc = "#FDE68A"
+            else:
+                fc = "#BBF7D0"
+            ax5r.add_patch(Rectangle((lik - 0.5, sev - 0.5), 1.0, 1.0, facecolor=fc, edgecolor="#FFFFFF", linewidth=1.2))
+
+    # Plot hazards with deterministic small offsets when sharing cells
+    cell_counts: dict[tuple[int, int], int] = {}
+    for hz in fmea.get("hazards") or []:
+        s_i = int(hz.get("severity", 3))
+        l_i = int(hz.get("likelihood", 2))
+        cnt = cell_counts.get((l_i, s_i), 0)
+        cell_counts[(l_i, s_i)] = cnt + 1
+        off_x = ((cnt % 2) * 0.24 - 0.12) if cnt > 0 else 0.0
+        off_y = ((cnt // 2) * 0.22 - 0.08) if cnt > 1 else (0.14 if cnt > 0 else 0.0)
+        ax5r.scatter([l_i + off_x], [s_i + off_y], s=140, color=_NAVY, edgecolors="#FFFFFF", linewidths=0.8, zorder=4)
+        short_id = str(hz.get("hazard_id", "HZ")).replace("HZ-0", "H").replace("HZ-", "H")
+        ax5r.text(l_i + off_x, s_i + off_y, short_id, ha="center", va="center", fontsize=6.0, color="#FFFFFF", fontweight="bold", zorder=5)
+
+    ax5r.set_xlim(0.5, 5.5)
+    ax5r.set_ylim(0.5, 5.5)
+    ax5r.set_xticks([1, 2, 3, 4, 5])
+    ax5r.set_yticks([1, 2, 3, 4, 5])
+    ax5r.set_xlabel("Likelihood (1=Rare .. 5=Almost Certain)", fontsize=7.8, color="#1E293B")
+    ax5r.set_ylabel("Severity (1=Negl. .. 5=Catast.)", fontsize=7.8, color="#1E293B")
+    ax5r.set_title("5×5 FMEA / ALARP Risk Matrix (Initial)", fontsize=8.8, fontweight="bold", color=_NAVY, pad=8)
+    f5.subplots_adjust(wspace=0.48, left=0.22, right=0.97, top=0.86, bottom=0.18)
+    out["fig5_topsis_and_risk_matrix"] = _export_fig_formats(f5, formats, dpi)
     return out
 
 
 # -------------------------------------------------------------------------
-# 6. PRINT-READY 5-PAGE US LETTER WHITE-BACKGROUND PDF
+# 6. PRINT-READY 6-PAGE ISO A4 / US LETTER WHITE-BACKGROUND PDF
 # -------------------------------------------------------------------------
 
 
@@ -815,72 +1038,84 @@ def _embed_png_on_ax(ax: Any, png_bytes: bytes) -> None:
     ax.axis("off")
 
 
-def _pdf_page_footer(fig: Figure, doc_id: str, page_no: int, total_pages: int = 5) -> None:
-    fig.text(0.06, 0.025, f"{doc_id}  |  ammo-mc v{__version__} Scientific & Engineering Dossier", fontsize=7.5, color=_MUTED)
-    fig.text(0.94, 0.025, f"Page {page_no} of {total_pages}", fontsize=7.5, color=_MUTED, ha="right")
+def _pdf_page_chrome(
+    fig: Figure,
+    doc_id: str,
+    classification: str,
+    page_no: int,
+    total_pages: int = 6,
+) -> None:
+    fig.text(0.50, 0.980, classification, fontsize=7.0, fontweight="bold", color=_SLATE, ha="center")
+    fig.text(0.06, 0.022, f"{doc_id}  |  ammo-mc v{__version__} Technical Dossier  |  {classification}", fontsize=6.8, color=_MUTED)
+    fig.text(0.94, 0.022, f"Page {page_no} of {total_pages}", fontsize=7.0, color=_MUTED, ha="right")
 
 
-def generate_scientific_report_pdf(dossier: dict[str, Any]) -> bytes:
-    """Render print-ready 5-page US Letter portrait white-background PDF engineering dossier."""
-    figs = render_publication_figures(dossier, formats=("png",), dpi=180)
+def generate_scientific_report_pdf(dossier: dict[str, Any], page_size: str | None = None) -> bytes:
+    """Render print-ready 6-page ISO A4 (default) or US Letter white-background PDF dossier."""
+    figs = render_publication_figures(dossier, formats=("png",), dpi=170)
     dc = dossier["document_control"]
     rvm = dossier["requirements_matrix"]
     eb = dossier["error_budget"]
     conv = dossier["convergence"]
+    topsis = dossier.get("topsis_tradeoff") or {}
+    fmea = dossier.get("fmea_alarp") or {}
+    vvc = dossier.get("vv_credibility") or {}
+    ps = _normalize_page_size(page_size or dc.get("page_size", "A4"))
+    figsize = _page_figsize_in(ps)
+    cls_txt = str(dc.get("classification", "UNCLASSIFIED // RESEARCH & ENGINEERING"))
     gate = rvm["release_gate"]
     gate_col = _PASS_HEX if gate == "APPROVED" else (_MARG_HEX if gate == "CONDITIONAL" else _FAIL_HEX)
     gate_bg = _PASS_BG if gate == "APPROVED" else (_MARG_BG if gate == "CONDITIONAL" else _FAIL_BG)
+    from matplotlib.patches import Rectangle
 
     buf = io.BytesIO()
     with PdfPages(buf) as pdf:
-        # PAGE 1: Cover, Document Control, Release Gate & Abstract
-        p1 = Figure(figsize=(8.5, 11.0), facecolor="#FFFFFF")
-        p1.patches.append(
-            __import__("matplotlib.patches", fromlist=["Rectangle"]).Rectangle(
-                (0.0, 0.87), 1.0, 0.13, transform=p1.transFigure, facecolor=_NAVY, edgecolor="none"
-            )
-        )
-        p1.text(0.06, 0.948, "SCIENTIFIC & ENGINEERING TECHNICAL DOSSIER", fontsize=9, fontweight="bold", color="#93C5FD")
-        p1.text(0.06, 0.905, dc["title"][:68], fontsize=15.5, fontweight="bold", color="#FFFFFF")
+        # PAGE 1: Cover, Classification, Document Control, Release Gate & Abstract
+        p1 = Figure(figsize=figsize, facecolor="#FFFFFF")
+        p1.patches.append(Rectangle((0.0, 0.855), 1.0, 0.145, transform=p1.transFigure, facecolor=_NAVY, edgecolor="none"))
+        p1.text(0.50, 0.976, cls_txt, fontsize=7.4, fontweight="bold", color="#BAE6FD", ha="center")
+        p1.text(0.06, 0.935, "SCIENTIFIC & SYSTEMS ENGINEERING TECHNICAL DOSSIER", fontsize=8.8, fontweight="bold", color="#93C5FD")
+        p1.text(0.06, 0.892, dc["title"][:64], fontsize=14.8, fontweight="bold", color="#FFFFFF")
         p1.text(
             0.06,
-            0.84,
+            0.822,
             f"RELEASE GATE: {gate}",
-            fontsize=11,
+            fontsize=10.5,
             fontweight="bold",
             color=gate_col,
             bbox=dict(boxstyle="round,pad=0.35", facecolor=gate_bg, edgecolor=gate_col, linewidth=1.2),
         )
-        p1.text(0.94, 0.84, f"SHA-256: {dossier['dossier_sha256'][:16]}...", fontsize=8, color=_SLATE, ha="right")
+        p1.text(0.94, 0.822, f"Format: ISO {ps}  |  SHA-256: {dossier['dossier_sha256'][:14]}...", fontsize=7.8, color=_SLATE, ha="right")
 
-        ax_dc = p1.add_axes([0.06, 0.62, 0.88, 0.19])
+        ax_dc = p1.add_axes([0.06, 0.565, 0.88, 0.23])
         ax_dc.axis("off")
         dc_rows = [
-            ["Document ID / Rev", f"{dc['document_id']} / {dc['revision']}"],
-            ["Author / Organization", f"{dc['author']} — {dc['organization']}"],
-            ["Template / Domain", f"{dc['template']} ({dc['domain']})"],
-            ["Generated (UTC)", dossier["generated_utc"]],
-            ["Software / RNG Seed", f"ammo-mc v{__version__}  |  seed={dc['seed']}  |  N={dc['n_mc_samples']}"],
-            ["Verification Summary", f"PASS={rvm['pass_count']}  MARGINAL={rvm['marginal_count']}  FAIL={rvm['fail_count']} ({rvm['compliance_pct']:.0f}%)"],
+            ["Document ID / Revision", f"{dc['document_id']} / {dc['revision']}"],
+            ["Project / Work Package", f"{dc.get('project_id', 'PRJ-DEF-2026-01')}  |  {dc.get('work_package', 'WP-3.2')}"],
+            ["Author / Reviewer", f"{dc['author']}  |  Rev: {dc.get('reviewer', 'Principal Engineer')}"],
+            ["Organization / Template", f"{dc['organization']}  ({dc['template']})"],
+            ["Generated (UTC) / Software", f"{dossier['generated_utc']}  |  ammo-mc v{__version__} (seed={dc['seed']}, N={dc['n_mc_samples']})"],
+            ["ASME V&V 20 Credibility", str(vvc.get("credibility_grade", "V3 — Literature Validated"))],
+            ["RVM / ALARP Status", f"PASS={rvm['pass_count']} MARG={rvm['marginal_count']} FAIL={rvm['fail_count']}  |  {fmea.get('safety_case_verdict', 'CLEAR')}"],
         ]
-        tdc = ax_dc.table(cellText=dc_rows, colLabels=["Document Control Field", "Value"], loc="center", cellLoc="left", colWidths=[0.32, 0.68])
+        tdc = ax_dc.table(cellText=dc_rows, colLabels=["Document Control Field", "Value"], loc="center", cellLoc="left", colWidths=[0.30, 0.70])
         tdc.auto_set_font_size(False)
-        tdc.set_fontsize(8.5)
+        tdc.set_fontsize(7.8)
         for (r, _), cell in tdc.get_celld().items():
             cell.set_edgecolor("#CBD5E1")
             cell.set_facecolor(_NAVY if r == 0 else ("#F8FAFC" if r % 2 == 1 else "#FFFFFF"))
             cell.set_text_props(color="#FFFFFF" if r == 0 else "#0F172A", fontweight="bold" if r == 0 else "normal")
 
-        p1.text(0.06, 0.585, "1. Executive Abstract", fontsize=11.5, fontweight="bold", color=_NAVY)
-        p1.text(0.06, 0.562, dossier["abstract"], fontsize=9.0, color="#1E293B", va="top", wrap=True, linespacing=1.45)
+        p1.text(0.06, 0.535, "1. Executive Abstract", fontsize=11.0, fontweight="bold", color=_NAVY)
+        p1.text(0.06, 0.512, dossier["abstract"], fontsize=8.7, color="#1E293B", va="top", wrap=True, linespacing=1.42)
 
-        p1.text(0.06, 0.435, "2. Headline Engineering Metrics", fontsize=11.5, fontweight="bold", color=_NAVY)
-        ax_km = p1.add_axes([0.06, 0.16, 0.88, 0.26])
+        p1.text(0.06, 0.395, "2. Headline Engineering Metrics", fontsize=11.0, fontweight="bold", color=_NAVY)
+        ax_km = p1.add_axes([0.06, 0.145, 0.88, 0.235])
         ax_km.axis("off")
         km_rows = [[k.replace("_", " ").title(), f"{v}"] for k, v in list(dossier["headline_metrics"].items())[:10]]
         tkm = ax_km.table(cellText=km_rows, colLabels=["Engineering Metric", "Measured Value"], loc="center", cellLoc="left", colWidths=[0.60, 0.40])
         tkm.auto_set_font_size(False)
-        tkm.set_fontsize(8.5)
+        tkm.set_fontsize(8.1)
         for (r, _), cell in tkm.get_celld().items():
             cell.set_edgecolor("#CBD5E1")
             cell.set_facecolor(_NAVY if r == 0 else ("#F8FAFC" if r % 2 == 1 else "#FFFFFF"))
@@ -890,20 +1125,21 @@ def generate_scientific_report_pdf(dossier: dict[str, Any]) -> bytes:
             0.06,
             0.095,
             f"GOVERNANCE & USE LIMITATION: {dc['governance_notice']}",
-            fontsize=7.3,
+            fontsize=7.0,
             color="#92400E",
             va="top",
             wrap=True,
-            bbox=dict(boxstyle="round,pad=0.4", facecolor="#FFFBEB", edgecolor="#F59E0B", linewidth=0.9),
+            bbox=dict(boxstyle="round,pad=0.38", facecolor="#FFFBEB", edgecolor="#F59E0B", linewidth=0.9),
         )
-        _pdf_page_footer(p1, dc["document_id"], 1)
+        p1.text(0.06, 0.022, f"{dc['document_id']}  |  ammo-mc v{__version__} Technical Dossier  |  {cls_txt}", fontsize=6.8, color=_MUTED)
+        p1.text(0.94, 0.022, "Page 1 of 6", fontsize=7.0, color=_MUTED, ha="right")
         pdf.savefig(p1, facecolor="#FFFFFF")
 
         # PAGE 2: Requirements Verification Matrix + Margin Plot
-        p2 = Figure(figsize=(8.5, 11.0), facecolor="#FFFFFF")
-        p2.text(0.06, 0.94, "3. Engineering Requirements Verification Matrix (RVM)", fontsize=13, fontweight="bold", color=_NAVY)
-        p2.text(0.06, 0.912, f"Template: {rvm['template']}  |  Release Gate: {gate}  |  Compliance: {rvm['compliance_pct']:.1f}%", fontsize=9, color=_SLATE)
-        ax_rvm = p2.add_axes([0.06, 0.50, 0.88, 0.39])
+        p2 = Figure(figsize=figsize, facecolor="#FFFFFF")
+        p2.text(0.06, 0.935, "3. Engineering Requirements Verification Matrix (RVM)", fontsize=12.5, fontweight="bold", color=_NAVY)
+        p2.text(0.06, 0.908, f"Template: {rvm['template']}  |  Release Gate: {gate}  |  Compliance: {rvm['compliance_pct']:.1f}%", fontsize=8.8, color=_SLATE)
+        ax_rvm = p2.add_axes([0.06, 0.50, 0.88, 0.385])
         ax_rvm.axis("off")
         r_cells = [
             [
@@ -924,7 +1160,7 @@ def generate_scientific_report_pdf(dossier: dict[str, Any]) -> bytes:
             colWidths=[0.10, 0.33, 0.18, 0.13, 0.12, 0.14],
         )
         trvm.auto_set_font_size(False)
-        trvm.set_fontsize(8.0)
+        trvm.set_fontsize(7.8)
         for (ri, ci), cell in trvm.get_celld().items():
             cell.set_edgecolor("#CBD5E1")
             if ri == 0:
@@ -941,91 +1177,170 @@ def generate_scientific_report_pdf(dossier: dict[str, Any]) -> bytes:
                     cell.set_facecolor("#F8FAFC" if ri % 2 == 1 else "#FFFFFF")
                     cell.set_text_props(color="#0F172A")
         _embed_png_on_ax(p2.add_axes([0.07, 0.08, 0.86, 0.39]), figs["fig4_requirements_margins"]["png"])
-        _pdf_page_footer(p2, dc["document_id"], 2)
+        _pdf_page_chrome(p2, dc["document_id"], cls_txt, 2, 6)
         pdf.savefig(p2, facecolor="#FFFFFF")
 
-        # PAGE 3: Primary Physics Results & Trade-Study Table
-        p3 = Figure(figsize=(8.5, 11.0), facecolor="#FFFFFF")
-        p3.text(0.06, 0.94, "4. Physics Trade-Space & Quantitative Results", fontsize=13, fontweight="bold", color=_NAVY)
-        _embed_png_on_ax(p3.add_axes([0.05, 0.46, 0.90, 0.46]), figs["fig1_effector_corridor"]["png"])
-        ax_ts = p3.add_axes([0.06, 0.12, 0.88, 0.31])
+        # PAGE 3: Primary Physics Results, Trade Study & ASME V&V 20 Credibility
+        p3 = Figure(figsize=figsize, facecolor="#FFFFFF")
+        p3.text(0.06, 0.935, "4. Physics Trade-Space & ASME V&V 20 Credibility", fontsize=12.5, fontweight="bold", color=_NAVY)
+        _embed_png_on_ax(p3.add_axes([0.05, 0.50, 0.90, 0.42]), figs["fig1_effector_corridor"]["png"])
+        ax_ts = p3.add_axes([0.06, 0.27, 0.88, 0.215])
         ax_ts.axis("off")
         trows = dossier["trade_study_rows"]
         if trows:
             cols = list(trows[0].keys())[:6]
-            c_txt = [[str(r.get(c, ""))[:22] for c in cols] for r in trows[:10]]
+            c_txt = [[str(r.get(c, ""))[:22] for c in cols] for r in trows[:8]]
             tts = ax_ts.table(cellText=c_txt, colLabels=[c.replace("_", " ").title()[:18] for c in cols], loc="center", cellLoc="left")
             tts.auto_set_font_size(False)
-            tts.set_fontsize(7.6)
+            tts.set_fontsize(7.2)
             for (ri, _), cell in tts.get_celld().items():
                 cell.set_edgecolor("#CBD5E1")
                 cell.set_facecolor(_NAVY if ri == 0 else ("#F8FAFC" if ri % 2 == 1 else "#FFFFFF"))
                 cell.set_text_props(color="#FFFFFF" if ri == 0 else "#0F172A", fontweight="bold" if ri == 0 else "normal")
-        _pdf_page_footer(p3, dc["document_id"], 3)
+
+        p3.text(0.06, 0.238, f"ASME V&V 20 Model Credibility — {vvc.get('credibility_grade', 'V3')}", fontsize=9.8, fontweight="bold", color=_NAVY)
+        ax_vv = p3.add_axes([0.06, 0.06, 0.88, 0.165])
+        ax_vv.axis("off")
+        vv_rows = [
+            [b["benchmark_id"], b["domain"][:22], str(b["metric"])[:18], str(b["computed"]), str(b["tolerance"]), b["status"]]
+            for b in (vvc.get("benchmarks") or [])[:6]
+        ]
+        if vv_rows:
+            tvv = ax_vv.table(cellText=vv_rows, colLabels=["ID", "Domain", "Metric", "Computed", "Tolerance", "Status"], loc="center", cellLoc="left", colWidths=[0.08, 0.27, 0.23, 0.14, 0.14, 0.14])
+            tvv.auto_set_font_size(False)
+            tvv.set_fontsize(7.0)
+            for (ri, ci), cell in tvv.get_celld().items():
+                cell.set_edgecolor("#CBD5E1")
+                if ri == 0:
+                    cell.set_facecolor(_NAVY)
+                    cell.set_text_props(color="#FFFFFF", fontweight="bold")
+                elif ci == 5:
+                    ok = vv_rows[ri - 1][5] == "PASS"
+                    cell.set_facecolor(_PASS_BG if ok else _FAIL_BG)
+                    cell.set_text_props(color=_PASS_HEX if ok else _FAIL_HEX, fontweight="bold")
+                else:
+                    cell.set_facecolor("#F8FAFC" if ri % 2 == 1 else "#FFFFFF")
+                    cell.set_text_props(color="#0F172A")
+        _pdf_page_chrome(p3, dc["document_id"], cls_txt, 3, 6)
         pdf.savefig(p3, facecolor="#FFFFFF")
 
-        # PAGE 4: GUM Error Budget & MC Convergence
-        p4 = Figure(figsize=(8.5, 11.0), facecolor="#FFFFFF")
-        p4.text(0.06, 0.94, "5. Uncertainty Quantification (GUM) & MC Convergence", fontsize=13, fontweight="bold", color=_NAVY)
+        # PAGE 4: TOPSIS Multi-Architecture Trade-Off & FMEA / ALARP Safety Case
+        p4 = Figure(figsize=figsize, facecolor="#FFFFFF")
+        p4.text(0.06, 0.935, "5. Systems Architecture Trade-Off (TOPSIS) & FMEA / ALARP", fontsize=12.2, fontweight="bold", color=_NAVY)
         p4.text(
             0.06,
-            0.912,
-            f"u_A = {eb['u_type_a']:.2f} {eb['unit']} | u_B = {eb['u_type_b']:.2f} {eb['unit']} | "
-            f"u_c = {eb['u_combined']:.2f} {eb['unit']} | U_95 = ±{eb['u_expanded']:.2f} {eb['unit']} | "
-            f"nu_eff = {eb['nu_eff']:.0f} | MC = {conv['verdict']}",
-            fontsize=8.3,
+            0.908,
+            f"Recommended: {topsis.get('recommended_architecture', '—')} (C*={topsis.get('recommended_closeness', 0.0):.3f})  |  "
+            f"Safety Case: {fmea.get('safety_case_verdict', 'CLEAR')}",
+            fontsize=8.0,
             color=_SLATE,
         )
-        _embed_png_on_ax(p4.add_axes([0.07, 0.52, 0.86, 0.37]), figs["fig2_mc_convergence"]["png"])
-        _embed_png_on_ax(p4.add_axes([0.07, 0.12, 0.86, 0.37]), figs["fig3_error_budget_pareto"]["png"])
-        _pdf_page_footer(p4, dc["document_id"], 4)
+        _embed_png_on_ax(p4.add_axes([0.04, 0.505, 0.92, 0.39]), figs["fig5_topsis_and_risk_matrix"]["png"])
+        p4.text(0.06, 0.478, "FMEA & ALARP Hazard Register (Pre- & Post-Mitigation RPN)", fontsize=9.8, fontweight="bold", color=_NAVY)
+        ax_hz = p4.add_axes([0.06, 0.08, 0.88, 0.385])
+        ax_hz.axis("off")
+        hz_rows = [
+            [
+                h["hazard_id"],
+                str(h["hazard"])[:26],
+                f"{h['severity']}×{h['likelihood']}={h['rpn_initial']}",
+                h["alarp_band"],
+                str(h["engineering_mitigation"])[:30],
+                f"{h['rpn_residual']}",
+            ]
+            for h in (fmea.get("hazards") or [])[:8]
+        ]
+        if hz_rows:
+            thz = ax_hz.table(
+                cellText=hz_rows,
+                colLabels=["ID", "Hazard", "S×L=RPN", "ALARP Band", "Mitigation", "Res."],
+                loc="center",
+                cellLoc="left",
+                colWidths=[0.07, 0.25, 0.11, 0.17, 0.32, 0.08],
+            )
+            thz.auto_set_font_size(False)
+            thz.set_fontsize(6.9)
+            for (ri, ci), cell in thz.get_celld().items():
+                cell.set_edgecolor("#CBD5E1")
+                if ri == 0:
+                    cell.set_facecolor(_NAVY)
+                    cell.set_text_props(color="#FFFFFF", fontweight="bold")
+                elif ci == 3:
+                    band = hz_rows[ri - 1][3]
+                    bg = _FAIL_BG if band == "UNACCEPTABLE" else (_MARG_BG if "ALARP" in band else _PASS_BG)
+                    fg = _FAIL_HEX if band == "UNACCEPTABLE" else (_MARG_HEX if "ALARP" in band else _PASS_HEX)
+                    cell.set_facecolor(bg)
+                    cell.set_text_props(color=fg, fontweight="bold")
+                else:
+                    cell.set_facecolor("#F8FAFC" if ri % 2 == 1 else "#FFFFFF")
+                    cell.set_text_props(color="#0F172A")
+        _pdf_page_chrome(p4, dc["document_id"], cls_txt, 4, 6)
         pdf.savefig(p4, facecolor="#FFFFFF")
 
-        # PAGE 5: Equations, References & Sign-Off Block
-        p5 = Figure(figsize=(8.5, 11.0), facecolor="#FFFFFF")
-        p5.text(0.06, 0.94, "6. Governing Equations, Auto-Scoped References & Sign-Off", fontsize=13, fontweight="bold", color=_NAVY)
-        ax_eq = p5.add_axes([0.06, 0.58, 0.88, 0.33])
+        # PAGE 5: Live Finite-Difference GUM Error Budget & MC Convergence
+        p5 = Figure(figsize=figsize, facecolor="#FFFFFF")
+        p5.text(0.06, 0.935, "6. Live Uncertainty Quantification (GUM) & MC Convergence", fontsize=12.2, fontweight="bold", color=_NAVY)
+        p5.text(
+            0.06,
+            0.908,
+            f"Method: {eb.get('propagation_method', 'live_fd')}  |  u_A={eb['u_type_a']:.2f} | u_B={eb['u_type_b']:.2f} | "
+            f"u_c={eb['u_combined']:.2f} | U_95=±{eb['u_expanded']:.2f} {eb['unit']} | ν_eff={eb['nu_eff']:.0f}",
+            fontsize=7.7,
+            color=_SLATE,
+        )
+        _embed_png_on_ax(p5.add_axes([0.07, 0.505, 0.86, 0.375]), figs["fig2_mc_convergence"]["png"])
+        _embed_png_on_ax(p5.add_axes([0.07, 0.105, 0.86, 0.375]), figs["fig3_error_budget_pareto"]["png"])
+        _pdf_page_chrome(p5, dc["document_id"], cls_txt, 5, 6)
+        pdf.savefig(p5, facecolor="#FFFFFF")
+
+        # PAGE 6: Governing Equations, Scoped References, Conclusions & Sign-Off
+        p6 = Figure(figsize=figsize, facecolor="#FFFFFF")
+        p6.text(0.06, 0.935, "7. Governing Equations, References, Conclusions & Sign-Off", fontsize=12.0, fontweight="bold", color=_NAVY)
+        ax_eq = p6.add_axes([0.06, 0.625, 0.88, 0.285])
         ax_eq.axis("off")
-        eq_rows = [[f["formula_id"], str(f["name"])[:38], str(f["source_id"])] for f in dossier["formula_records"][:11]]
-        teq = ax_eq.table(cellText=eq_rows, colLabels=["ID", "Governing Equation", "Source(s)"], loc="center", cellLoc="left", colWidths=[0.12, 0.66, 0.22])
+        eq_rows = [[f["formula_id"], str(f["name"])[:40], str(f["source_id"])] for f in dossier["formula_records"][:12]]
+        teq = ax_eq.table(cellText=eq_rows, colLabels=["ID", "Governing Equation", "Source(s)"], loc="center", cellLoc="left", colWidths=[0.11, 0.67, 0.22])
         teq.auto_set_font_size(False)
-        teq.set_fontsize(7.6)
+        teq.set_fontsize(7.0)
         for (ri, _), cell in teq.get_celld().items():
             cell.set_edgecolor("#CBD5E1")
             cell.set_facecolor(_NAVY if ri == 0 else ("#F8FAFC" if ri % 2 == 1 else "#FFFFFF"))
             cell.set_text_props(color="#FFFFFF" if ri == 0 else "#0F172A", fontweight="bold" if ri == 0 else "normal")
 
-        p5.text(0.06, 0.545, "Auto-Scoped Peer-Reviewed References", fontsize=10.5, fontweight="bold", color=_NAVY)
-        y_ref = 0.520
-        for s in dossier["cited_sources"][:10]:
-            doi_s = f" DOI: {s['doi']}" if s.get("doi") else ""
-            p5.text(0.06, y_ref, f"[{s['source_id']}] {str(s.get('authors', 'Std'))[:26]} ({s.get('year', 'n.d.')}) — {str(s['title'])[:52]}.{doi_s}", fontsize=7.0, color="#1E293B")
-            y_ref -= 0.023
+        p6.text(0.06, 0.598, "Engineering Conclusions & Recommendations", fontsize=9.8, fontweight="bold", color=_NAVY)
+        p6.text(0.06, 0.578, str(dossier.get("conclusions", ""))[:520], fontsize=7.8, color="#1E293B", va="top", wrap=True, linespacing=1.35)
 
-        p5.text(0.06, 0.235, "Formal Engineering Review & Release Sign-Off", fontsize=10.5, fontweight="bold", color=_NAVY)
-        ax_so = p5.add_axes([0.06, 0.075, 0.88, 0.145])
+        p6.text(0.06, 0.455, "Auto-Scoped Peer-Reviewed References", fontsize=9.8, fontweight="bold", color=_NAVY)
+        y_ref = 0.432
+        for s in dossier["cited_sources"][:9]:
+            doi_s = f" DOI: {s['doi']}" if s.get("doi") else ""
+            p6.text(0.06, y_ref, f"[{s['source_id']}] {str(s.get('authors', 'Std'))[:24]} ({s.get('year', 'n.d.')}) — {str(s['title'])[:50]}.{doi_s}", fontsize=6.6, color="#1E293B")
+            y_ref -= 0.021
+
+        p6.text(0.06, 0.215, "Formal Engineering Review & Release Sign-Off", fontsize=9.8, fontweight="bold", color=_NAVY)
+        ax_so = p6.add_axes([0.06, 0.065, 0.88, 0.135])
         ax_so.axis("off")
         so_rows = [
             ["Author / Analyst", dc["author"], "___________________", "____-__-__"],
-            ["Technical Reviewer", "Ballistics Lead", "___________________", "____-__-__"],
-            ["Safety / Governance", "Range Safety Officer", "___________________", "____-__-__"],
+            ["Technical Reviewer", dc.get("reviewer", "Principal Systems Engineer"), "___________________", "____-__-__"],
+            ["Safety Authority", "Range / System Safety Officer", "___________________", "____-__-__"],
         ]
         tso = ax_so.table(cellText=so_rows, colLabels=["Role", "Name / Title", "Signature", "Date"], loc="center", cellLoc="left")
         tso.auto_set_font_size(False)
-        tso.set_fontsize(8.0)
+        tso.set_fontsize(7.6)
         for (ri, _), cell in tso.get_celld().items():
             cell.set_edgecolor("#CBD5E1")
             cell.set_facecolor(_NAVY if ri == 0 else "#FFFFFF")
             cell.set_text_props(color="#FFFFFF" if ri == 0 else "#0F172A", fontweight="bold" if ri == 0 else "normal")
 
-        _pdf_page_footer(p5, dc["document_id"], 5)
-        pdf.savefig(p5, facecolor="#FFFFFF")
+        _pdf_page_chrome(p6, dc["document_id"], cls_txt, 6, 6)
+        pdf.savefig(p6, facecolor="#FFFFFF")
 
     return buf.getvalue()
 
 
 # -------------------------------------------------------------------------
-# 7. PRINT-CSS STANDALONE HTML REPORT
+# 7. PRINT-CSS STANDALONE HTML REPORT (ISO A4 / US LETTER)
 # -------------------------------------------------------------------------
 
 
@@ -1041,6 +1356,11 @@ def generate_scientific_report_html(
     dc = dossier["document_control"]
     rvm = dossier["requirements_matrix"]
     eb = dossier["error_budget"]
+    topsis = dossier.get("topsis_tradeoff") or {}
+    fmea = dossier.get("fmea_alarp") or {}
+    vvc = dossier.get("vv_credibility") or {}
+    ps = _normalize_page_size(dc.get("page_size", "A4"))
+    css_page = "A4" if ps == "A4" else "letter"
 
     def _img(key: str, alt: str) -> str:
         b = figures_png.get(key)
@@ -1056,6 +1376,26 @@ def generate_scientific_report_html(
         f"<td class='st-{str(r['status']).lower()}'>{html.escape(str(r['status']))}</td></tr>"
         for r in rvm["rows"]
     )
+    topsis_trs = "".join(
+        f"<tr><td>{c['rank']}</td><td>{html.escape(str(c['architecture']))}{' ★' if c.get('is_pareto_optimal') else ''}</td>"
+        f"<td>{c['safe_corridor_m']:.1f}</td><td>{c['peak_pk_pct']:.1f}%</td>"
+        f"<td>{c['turret_mass_kg']:.1f}</td><td>{c['peak_recoil_kn']:.2f}</td>"
+        f"<td>{c['cost_per_kill_usd']:.2f}</td><td><b>{c['closeness_c_star']:.3f}</b></td></tr>"
+        for c in (topsis.get("candidates") or [])
+    )
+    fmea_trs = "".join(
+        f"<tr><td>{html.escape(str(h['hazard_id']))}</td><td>{html.escape(str(h['hazard']))}</td>"
+        f"<td>{h['severity']}&times;{h['likelihood']}={h['rpn_initial']}</td>"
+        f"<td class='st-{'fail' if h['alarp_band'] == 'UNACCEPTABLE' else ('marginal' if 'ALARP' in h['alarp_band'] else 'pass')}'>{html.escape(str(h['alarp_band']))}</td>"
+        f"<td>{html.escape(str(h['engineering_mitigation']))}</td><td>{h['rpn_residual']}</td></tr>"
+        for h in (fmea.get("hazards") or [])
+    )
+    vv_trs = "".join(
+        f"<tr><td>{html.escape(str(b['benchmark_id']))}</td><td>{html.escape(str(b['domain']))}</td>"
+        f"<td>{html.escape(str(b['metric']))}</td><td>{html.escape(str(b['computed']))}</td>"
+        f"<td>{html.escape(str(b['tolerance']))}</td><td class='st-pass'>{html.escape(str(b['status']))}</td></tr>"
+        for b in (vvc.get("benchmarks") or [])
+    )
     ref_lis = "".join(
         f"<li><b>[{html.escape(str(s['source_id']))}]</b> {html.escape(str(s.get('authors', 'Std')))} "
         f"({html.escape(str(s.get('year', 'n.d.')))}): {html.escape(str(s['title']))}"
@@ -1063,16 +1403,19 @@ def generate_scientific_report_html(
         + "</li>"
         for s in dossier["cited_sources"]
     )
+    cls_txt = html.escape(str(dc.get("classification", "UNCLASSIFIED // RESEARCH & ENGINEERING")))
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"/>
 <title>{html.escape(dc['title'])} — {html.escape(dc['document_id'])}</title>
 <style>
+  @page {{ size: {css_page}; margin: 16mm; }}
   body {{ font-family: Georgia, "Times New Roman", serif; color:#0f172a; max-width:960px; margin:0 auto; padding:24px; line-height:1.45; background:#fff; }}
+  .cls-bar {{ background:{_NAVY}; color:#e0f2fe; text-align:center; font-family:Arial,sans-serif; font-size:11px; font-weight:bold; letter-spacing:0.08em; padding:4px 8px; margin-bottom:14px; }}
   header {{ border-bottom:3px solid {_NAVY}; padding-bottom:12px; margin-bottom:18px; }}
   h1 {{ margin:0 0 6px; color:{_NAVY}; font-size:24px; }}
-  h2 {{ color:{_NAVY}; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-top:26px; font-size:17px; }}
-  table {{ width:100%; border-collapse:collapse; margin:12px 0; font-family:Arial,sans-serif; font-size:12.5px; }}
-  th,td {{ border:1px solid #cbd5e1; padding:6px 8px; text-align:left; }}
+  h2 {{ color:{_NAVY}; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-top:24px; font-size:16.5px; }}
+  table {{ width:100%; border-collapse:collapse; margin:10px 0; font-family:Arial,sans-serif; font-size:12px; }}
+  th,td {{ border:1px solid #cbd5e1; padding:5px 7px; text-align:left; }}
   th {{ background:{_NAVY}; color:#fff; }}
   .st-pass {{ background:{_PASS_BG}; color:{_PASS_HEX}; font-weight:bold; }}
   .st-marginal {{ background:{_MARG_BG}; color:{_MARG_HEX}; font-weight:bold; }}
@@ -1082,39 +1425,62 @@ def generate_scientific_report_html(
   figure img {{ max-width:100%; border:1px solid #e2e8f0; }}
   @media print {{ body {{ padding:0; }} h2 {{ page-break-after:avoid; }} }}
 </style></head><body>
+<div class="cls-bar">{cls_txt}</div>
 <header>
   <h1>{html.escape(dc['title'])}</h1>
-  <div><b>{html.escape(dc['document_id'])}</b> ({html.escape(dc['revision'])}) &bull; {html.escape(dc['author'])}, {html.escape(dc['organization'])} &bull; {html.escape(dossier['generated_utc'])}</div>
-  <div>Release Gate: <b>{html.escape(rvm['release_gate'])}</b> &bull; ammo-mc v{__version__} &bull; SHA-256: <code>{dossier['dossier_sha256'][:16]}</code></div>
+  <div><b>{html.escape(dc['document_id'])}</b> ({html.escape(dc['revision'])}) &bull; Project: <b>{html.escape(str(dc.get('project_id', '')))}</b> &bull; {html.escape(str(dc.get('work_package', '')))}</div>
+  <div>{html.escape(dc['author'])}, {html.escape(dc['organization'])} &bull; Reviewer: {html.escape(str(dc.get('reviewer', '')))} &bull; ISO {ps} &bull; {html.escape(dossier['generated_utc'])}</div>
+  <div>Release Gate: <b>{html.escape(rvm['release_gate'])}</b> &bull; Safety Case: <b>{html.escape(str(fmea.get('safety_case_verdict', '')))}</b> &bull; Credibility: <b>{html.escape(str(vvc.get('credibility_grade', '')))}</b> &bull; SHA-256: <code>{dossier['dossier_sha256'][:16]}</code></div>
 </header>
 <div class="gov"><b>Governance Notice:</b> {html.escape(dc['governance_notice'])}</div>
 <h2>1. Abstract</h2><p>{html.escape(dossier['abstract'])}</p>
 <h2>2. Engineering Requirements Verification Matrix</h2>
 <table><thead><tr><th>ID</th><th>Requirement</th><th>Target</th><th>Measured</th><th>Margin</th><th>Status</th></tr></thead><tbody>{rvm_trs}</tbody></table>
 {_img('fig4_requirements_margins', 'Requirements Margin Plot')}
-<h2>3. Primary Physics Results</h2>{_img('fig1_effector_corridor', 'Primary Trade-Space Figure')}
-<h2>4. Uncertainty Quantification (GUM) &amp; MC Convergence</h2>
-<p>Type A (aleatory) <b>u<sub>A</sub> = {eb['u_type_a']:.3f} {html.escape(eb['unit'])}</b>, Type B (epistemic) <b>u<sub>B</sub> = {eb['u_type_b']:.3f} {html.escape(eb['unit'])}</b>, combined <b>u<sub>c</sub> = {eb['u_combined']:.3f} {html.escape(eb['unit'])}</b>, expanded <b>U<sub>95</sub> = &plusmn;{eb['u_expanded']:.3f} {html.escape(eb['unit'])}</b> (&nu;<sub>eff</sub> = {eb['nu_eff']:.0f}).</p>
+<h2>3. Primary Physics Results &amp; ASME V&amp;V 20 Credibility</h2>
+{_img('fig1_effector_corridor', 'Primary Trade-Space Figure')}
+<table><thead><tr><th>ID</th><th>Domain</th><th>Metric</th><th>Computed</th><th>Tolerance</th><th>Status</th></tr></thead><tbody>{vv_trs}</tbody></table>
+<h2>4. TOPSIS Architecture Trade-Off &amp; FMEA / ALARP Safety Case</h2>
+<p>Weight profile: <b>{html.escape(str(topsis.get('weight_profile', 'balanced')))}</b> &bull; Recommended: <b>{html.escape(str(topsis.get('recommended_architecture', '')))}</b> (C*={topsis.get('recommended_closeness', 0.0):.3f})</p>
+<table><thead><tr><th>Rank</th><th>Architecture</th><th>Corridor (m)</th><th>Pk</th><th>Mass (kg)</th><th>Recoil (kN)</th><th>$/Kill</th><th>C*</th></tr></thead><tbody>{topsis_trs}</tbody></table>
+{_img('fig5_topsis_and_risk_matrix', 'TOPSIS Trade-Off and 5x5 ALARP Risk Matrix')}
+<table><thead><tr><th>ID</th><th>Hazard</th><th>S&times;L=RPN</th><th>ALARP Band</th><th>Mitigation</th><th>Residual</th></tr></thead><tbody>{fmea_trs}</tbody></table>
+<h2>5. Uncertainty Quantification (GUM) &amp; MC Convergence</h2>
+<p>Method: <code>{html.escape(str(eb.get('propagation_method', 'live_fd')))}</code> &bull; Type A <b>u<sub>A</sub> = {eb['u_type_a']:.3f} {html.escape(eb['unit'])}</b>, Type B <b>u<sub>B</sub> = {eb['u_type_b']:.3f} {html.escape(eb['unit'])}</b>, combined <b>u<sub>c</sub> = {eb['u_combined']:.3f} {html.escape(eb['unit'])}</b>, expanded <b>U<sub>95</sub> = &plusmn;{eb['u_expanded']:.3f} {html.escape(eb['unit'])}</b> (&nu;<sub>eff</sub> = {eb['nu_eff']:.0f}).</p>
 {_img('fig2_mc_convergence', 'Monte Carlo Convergence')}{_img('fig3_error_budget_pareto', 'GUM Error Budget Pareto')}
-<h2>5. Auto-Scoped References</h2><ol>{ref_lis}</ol>
+<h2>6. Engineering Conclusions &amp; Recommendations</h2><p>{html.escape(str(dossier.get('conclusions', '')))}</p>
+<h2>7. Auto-Scoped References</h2><ol>{ref_lis}</ol>
 </body></html>"""
 
 
 # -------------------------------------------------------------------------
-# 8. COMPILABLE LATEX MANUSCRIPT (`article` / `IEEEtran`) + SCOPED BIBTEX
+# 8. COMPILABLE LATEX (`article` / `IEEEtran` / `nato_sto`) + SCOPED BIBTEX
 # -------------------------------------------------------------------------
 
 
 def generate_latex_manuscript_package(
     dossier: dict[str, Any],
     style: str = "article",
+    page_size: str | None = None,
 ) -> dict[str, Any]:
-    """Generate compilable IMRaD LaTeX manuscript & auto-scoped BibTeX containing only cited sources."""
-    st_key = "IEEEtran" if str(style).strip().lower() == "ieeetran" else "article"
+    """Generate compilable LaTeX manuscript (`article`, `IEEEtran`, or `nato_sto`) + scoped BibTeX."""
+    raw_st = str(style).strip().lower()
+    if raw_st == "ieeetran":
+        st_key = "IEEEtran"
+    elif raw_st in ("nato_sto", "nato", "sto", "tech_report"):
+        st_key = "nato_sto"
+    else:
+        st_key = "article"
+
     dc = dossier["document_control"]
     rvm = dossier["requirements_matrix"]
     eb = dossier["error_budget"]
     conv = dossier["convergence"]
+    topsis = dossier.get("topsis_tradeoff") or {}
+    fmea = dossier.get("fmea_alarp") or {}
+    vvc = dossier.get("vv_credibility") or {}
+    ps = _normalize_page_size(page_size or dc.get("page_size", "A4"))
+    paper_opt = "a4paper" if ps == "A4" else "letterpaper"
     import re
 
     refs_bib = export_literature_bibtex(dossier["cited_source_ids"])
@@ -1124,8 +1490,26 @@ def generate_latex_manuscript_package(
         if m:
             sid_to_bibkey[m.group(1).upper()] = bkey
 
-    doc_cls = r"\documentclass[journal]{IEEEtran}" if st_key == "IEEEtran" else r"\documentclass[11pt,letterpaper]{article}"
-    geom_pkg = "" if st_key == "IEEEtran" else r"\usepackage[margin=1in]{geometry}" + "\n"
+    if st_key == "IEEEtran":
+        doc_cls = r"\documentclass[journal]{IEEEtran}"
+        preamble_extra = r"\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref}" "\n"
+    elif st_key == "nato_sto":
+        doc_cls = f"\\documentclass[11pt,{paper_opt}]{{article}}"
+        cls_esc = _latex_escape(str(dc.get("classification", "UNCLASSIFIED // RESEARCH & ENGINEERING")))
+        preamble_extra = (
+            r"\usepackage[margin=25mm]{geometry}" "\n"
+            r"\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref,fancyhdr}" "\n"
+            r"\pagestyle{fancy}\fancyhf{}" "\n"
+            f"\\chead{{\\footnotesize\\textbf{{{cls_esc}}}}}\n"
+            f"\\lfoot{{\\footnotesize {_latex_escape(dc['document_id'])} — {_latex_escape(str(dc.get('project_id', '')))}}}\n"
+            r"\rfoot{\footnotesize Page \thepage}" "\n"
+        )
+    else:
+        doc_cls = f"\\documentclass[11pt,{paper_opt}]{{article}}"
+        preamble_extra = (
+            r"\usepackage[margin=1in]{geometry}" "\n"
+            r"\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref}" "\n"
+        )
 
     eq_blocks = []
     for f in dossier["formula_records"][:8]:
@@ -1145,14 +1529,34 @@ def generate_latex_manuscript_package(
         for r in rvm["rows"]
     ]
     eb_lines = [
-        f"{_latex_escape(c['name'])} & {_latex_escape(c['category'])} & {c['std_uncertainty']:.3f} & {c['variance_share_pct']:.1f}\\% \\\\"
+        f"{_latex_escape(c['name'])} & {_latex_escape(c['category'])} & {c['std_uncertainty']:.3f} & {c['sensitivity_coeff']:.3f} & {c['variance_share_pct']:.1f}\\% \\\\"
         for c in eb["components"]
     ]
+    topsis_lines = [
+        f"{c['rank']} & {_latex_escape(c['architecture'])} & {c['safe_corridor_m']:.1f} & {c['peak_pk_pct']:.1f}\\% & {c['turret_mass_kg']:.1f} & {c['closeness_c_star']:.3f} \\\\"
+        for c in (topsis.get("candidates") or [])
+    ]
+    fmea_lines = [
+        f"{_latex_escape(h['hazard_id'])} & {_latex_escape(h['hazard'])} & {h['severity']} & {h['likelihood']} & {h['rpn_initial']} & {_latex_escape(h['alarp_band'])} & {h['rpn_residual']} \\\\"
+        for h in (fmea.get("hazards") or [])
+    ]
+
+    doc_ctrl_block = ""
+    if st_key == "nato_sto":
+        doc_ctrl_block = (
+            r"\begin{table}[htbp]\centering\caption{Report Documentation Page (Metadata)}" "\n"
+            r"\begin{tabular}{ll}\toprule" "\n"
+            f"Document ID / Rev & {_latex_escape(dc['document_id'])} / {_latex_escape(dc['revision'])} \\\\\n"
+            f"Project / Work Package & {_latex_escape(str(dc.get('project_id', '')))} / {_latex_escape(str(dc.get('work_package', '')))} \\\\\n"
+            f"Classification & {_latex_escape(str(dc.get('classification', '')))} \\\\\n"
+            f"Reviewer & {_latex_escape(str(dc.get('reviewer', '')))} \\\\\n"
+            f"ASME V\\&V 20 Grade & {_latex_escape(str(vvc.get('credibility_grade', '')))} \\\\\n"
+            r"\bottomrule\end{tabular}\end{table}" "\n\n"
+        )
 
     manuscript_tex = (
         f"{doc_cls}\n"
-        f"{geom_pkg}"
-        r"\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref}" "\n"
+        f"{preamble_extra}"
         r"\begin{document}" "\n"
         f"\\title{{{_latex_escape(dc['title'])}}}\n"
         f"\\author{{{_latex_escape(dc['author'])} \\\\ {_latex_escape(dc['organization'])}}}\n"
@@ -1161,9 +1565,10 @@ def generate_latex_manuscript_package(
         r"\begin{abstract}" "\n"
         f"{_latex_escape(dossier['abstract'])}\n"
         r"\end{abstract}" "\n\n"
+        f"{doc_ctrl_block}"
         r"\section{Introduction and Governance}" "\n"
         f"Document ID \\texttt{{{_latex_escape(dc['document_id'])}}} ({_latex_escape(dc['revision'])}), "
-        f"generated by \\texttt{{ammo-mc}} v{__version__} (seed={dc['seed']}, SHA-256 prefix "
+        f"generated by \\texttt{{ammo-mc}} v{__version__} (ISO {ps}, seed={dc['seed']}, SHA-256 prefix "
         f"\\texttt{{{dossier['dossier_sha256'][:16]}}}). "
         f"Governance notice: {_latex_escape(dc['governance_notice'])}\n\n"
         r"\section{Governing Equations and Physical Methodology}" "\n"
@@ -1179,14 +1584,33 @@ def generate_latex_manuscript_package(
         r"\bottomrule\end{tabular}\end{table}" "\n\n"
         r"\begin{figure}[htbp]\centering\includegraphics[width=0.95\linewidth]{figures/fig1_effector_corridor.pdf}" "\n"
         r"\caption{Primary physics trade-space and safe intercept/dispersion envelope.}\end{figure}" "\n\n"
+        r"\section{TOPSIS Architecture Trade-Off and FMEA/ALARP Safety Case}" "\n"
+        f"Weight profile: \\texttt{{{_latex_escape(str(topsis.get('weight_profile', 'balanced')))}}}. "
+        f"Recommended architecture: \\textbf{{{_latex_escape(str(topsis.get('recommended_architecture', '')))}}} "
+        f"($C^*={topsis.get('recommended_closeness', 0.0):.3f}$). "
+        f"Safety Case verdict: \\textbf{{{_latex_escape(str(fmea.get('safety_case_verdict', '')))}}}.\n"
+        r"\begin{table}[htbp]\centering\caption{TOPSIS Multi-Criteria System Architecture Ranking}" "\n"
+        r"\begin{tabular}{rlrrrr}\toprule" "\n"
+        r"Rank & Architecture & Corridor (m) & Pk & Mass (kg) & $C^*$ \\ \midrule" "\n"
+        + "\n".join(topsis_lines)
+        + "\n"
+        r"\bottomrule\end{tabular}\end{table}" "\n\n"
+        r"\begin{table}[htbp]\centering\caption{FMEA and ALARP Hazard Register}" "\n"
+        r"\begin{tabular}{llrrrlr}\toprule" "\n"
+        r"ID & Hazard & S & L & RPN & ALARP Band & Res. \\ \midrule" "\n"
+        + "\n".join(fmea_lines)
+        + "\n"
+        r"\bottomrule\end{tabular}\end{table}" "\n\n"
+        r"\begin{figure}[htbp]\centering\includegraphics[width=0.95\linewidth]{figures/fig5_topsis_and_risk_matrix.pdf}" "\n"
+        r"\caption{TOPSIS closeness ranking and 5x5 ALARP initial risk matrix.}\end{figure}" "\n\n"
         r"\section{Uncertainty Quantification and Monte Carlo Convergence}" "\n"
         f"Combined standard uncertainty $u_c = {eb['u_combined']:.3f}$\\,{_latex_escape(eb['unit'])} "
         f"($u_A = {eb['u_type_a']:.3f}$, $u_B = {eb['u_type_b']:.3f}$), expanded uncertainty "
         f"$U_{{95}} = \\pm {eb['u_expanded']:.3f}$\\,{_latex_escape(eb['unit'])} ($\\nu_{{\\mathrm{{eff}}}} = {eb['nu_eff']:.0f}$). "
         f"Monte Carlo convergence verdict: \\textbf{{{conv['verdict']}}} (relative 95\\% CI half-width = {conv['rel_halfwidth_pct']:.2f}\\%, $N={conv['n_samples']}$).\n"
-        r"\begin{table}[htbp]\centering\caption{JCGM 100 (GUM) Type A/B Error Budget}" "\n"
-        r"\begin{tabular}{llrr}\toprule" "\n"
-        r"Source & Category & $u_i$ & Share \\ \midrule" "\n"
+        r"\begin{table}[htbp]\centering\caption{Live Finite-Difference JCGM 100 (GUM) Error Budget}" "\n"
+        r"\begin{tabular}{llrrr}\toprule" "\n"
+        r"Source & Category & $u_i$ & $c_i$ & Share \\ \midrule" "\n"
         + "\n".join(eb_lines)
         + "\n"
         r"\bottomrule\end{tabular}\end{table}" "\n\n"
@@ -1196,12 +1620,15 @@ def generate_latex_manuscript_package(
         r"\caption{GUM Type A/B variance contribution Pareto chart.}\end{figure}" "\n\n"
         r"\begin{figure}[htbp]\centering\includegraphics[width=0.9\linewidth]{figures/fig4_requirements_margins.pdf}" "\n"
         r"\caption{Requirements verification relative margins.}\end{figure}" "\n\n"
+        r"\section{Conclusions and Recommendations}" "\n"
+        f"{_latex_escape(str(dossier.get('conclusions', '')))}\n\n"
         r"\bibliographystyle{IEEEtran}" "\n"
         r"\bibliography{references}" "\n"
         r"\end{document}" "\n"
     )
     return {
         "style": st_key,
+        "page_size": ps,
         "manuscript_tex": manuscript_tex,
         "references_bib": refs_bib,
         "cited_source_ids": list(dossier["cited_source_ids"]),
@@ -1210,7 +1637,7 @@ def generate_latex_manuscript_package(
 
 
 # -------------------------------------------------------------------------
-# 9. 7-SHEET LIVE-FORMULA EXCEL ENGINEERING DOSSIER (.xlsx)
+# 9. 9-SHEET LIVE-FORMULA EXCEL ENGINEERING DOSSIER (.xlsx)
 # -------------------------------------------------------------------------
 
 
@@ -1236,12 +1663,15 @@ def _autosize(ws: Any, max_w: int = 44) -> None:
 
 
 def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
-    """Build a 7-sheet openpyxl Engineering Dossier with live Excel formulas."""
+    """Build a 9-sheet openpyxl Engineering Dossier with live Excel formulas."""
     wb = Workbook()
     dc = dossier["document_control"]
     rvm = dossier["requirements_matrix"]
     eb = dossier["error_budget"]
     conv = dossier["convergence"]
+    topsis = dossier.get("topsis_tradeoff") or {}
+    fmea = dossier.get("fmea_alarp") or {}
+    vvc = dossier.get("vv_credibility") or {}
 
     # Sheet 1: Executive_Summary
     ws1 = wb.active
@@ -1249,17 +1679,26 @@ def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
     ws1.append(["Field", "Value"])
     for k, v in [
         ("Title", dc["title"]),
+        ("Classification", dc.get("classification", "UNCLASSIFIED // RESEARCH & ENGINEERING")),
         ("Document ID", dc["document_id"]),
+        ("Project ID", dc.get("project_id", "")),
+        ("Work Package", dc.get("work_package", "")),
         ("Revision", dc["revision"]),
+        ("Page Size", dc.get("page_size", "A4")),
         ("Author", dc["author"]),
+        ("Reviewer", dc.get("reviewer", "")),
         ("Organization", dc["organization"]),
         ("Domain", dc["domain"]),
         ("Generated UTC", dossier["generated_utc"]),
         ("Software Version", f"ammo-mc v{__version__}"),
         ("SHA-256 Digest", dossier["dossier_sha256"]),
         ("Release Gate", rvm["release_gate"]),
+        ("Safety Case Verdict", fmea.get("safety_case_verdict", "")),
+        ("ASME V&V 20 Credibility", vvc.get("credibility_grade", "")),
+        ("TOPSIS Recommended", f"{topsis.get('recommended_architecture', '')} (C*={topsis.get('recommended_closeness', 0.0):.3f})"),
         ("MC Convergence Verdict", conv["verdict"]),
         ("Abstract", dossier["abstract"]),
+        ("Conclusions", dossier.get("conclusions", "")),
     ]:
         ws1.append([k, v])
     _style_header(ws1, 2)
@@ -1297,21 +1736,71 @@ def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
         _style_header(ws3, len(cols))
     _autosize(ws3)
 
-    # Sheet 4: Error_Budget_UQ (with live SQRT(SUMSQ(...)) combined & expanded Excel formulas!)
+    # Sheet 4: TOPSIS_TradeOff (live closeness C* and RANK formulas!)
+    ws_t = wb.create_sheet("TOPSIS_TradeOff")
+    ws_t.append(["Architecture", "Safe Corridor (m)", "Peak Pk (%)", "Mass (kg)", "Recoil (kN)", "Cost/Kill (USD)", "Thermal Margin (C)", "D+", "D-", "Closeness C*", "Rank", "Pareto"])
+    cands = list(topsis.get("candidates") or [])
+    last_t = max(2, len(cands) + 1)
+    for idx, c in enumerate(cands, start=2):
+        ws_t.append([
+            c["architecture"],
+            c["safe_corridor_m"],
+            c["peak_pk_pct"],
+            c["turret_mass_kg"],
+            c["peak_recoil_kn"],
+            c["cost_per_kill_usd"],
+            c["thermal_margin_c"],
+            c["d_pos"],
+            c["d_neg"],
+            f"=IF((H{idx}+I{idx})>0,I{idx}/(H{idx}+I{idx}),0)",
+            f"=RANK(J{idx},$J$2:$J${last_t})",
+            "YES" if c.get("is_pareto_optimal") else "NO",
+        ])
+    _style_header(ws_t, 12)
+    _autosize(ws_t)
+
+    # Sheet 5: FMEA_ALARP_Risks (live S*L RPN & COUNTIF ALARP tallies!)
+    ws_f = wb.create_sheet("FMEA_ALARP_Risks")
+    ws_f.append(["Hazard ID", "Hazard", "Severity (S)", "Likelihood (L)", "RPN (S*L)", "ALARP Band", "Engineering Mitigation", "Residual L", "Residual RPN", "Residual Band"])
+    for idx, h in enumerate(fmea.get("hazards") or [], start=2):
+        ws_f.append([
+            h["hazard_id"],
+            h["hazard"],
+            h["severity"],
+            h["likelihood"],
+            f"=C{idx}*D{idx}",
+            h["alarp_band"],
+            h["engineering_mitigation"],
+            h["residual_likelihood"],
+            f"=C{idx}*H{idx}",
+            h["residual_band"],
+        ])
+        band_cell = ws_f.cell(row=ws_f.max_row, column=6)
+        b_key = "FAIL" if h["alarp_band"] == "UNACCEPTABLE" else ("MARGINAL" if "ALARP" in h["alarp_band"] else "PASS")
+        band_cell.fill = fills[b_key]
+    last_hz = max(2, ws_f.max_row)
+    ws_f.append([])
+    ws_f.append(["Summary", "UNACCEPTABLE", f'=COUNTIF(F2:F{last_hz},"UNACCEPTABLE")'])
+    ws_f.append(["Summary", "TOLERABLE_ALARP", f'=COUNTIF(F2:F{last_hz},"TOLERABLE_ALARP")'])
+    ws_f.append(["Summary", "ACCEPTABLE", f'=COUNTIF(F2:F{last_hz},"ACCEPTABLE")'])
+    _style_header(ws_f, 10)
+    _autosize(ws_f)
+
+    # Sheet 6: Error_Budget_UQ (with live SQRT(SUMSQ(...)) combined & expanded Excel formulas!)
     ws4 = wb.create_sheet("Error_Budget_UQ")
-    ws4.append(["Source", "Category", "Std Uncertainty u_i", "Sensitivity c_i", "Contribution |c_i*u_i|", "DoF", "Distribution", "Variance Share %"])
+    ws4.append(["Source", "Category", "Input Unit", "Std Uncertainty u_i", "Sensitivity c_i", "Contribution |c_i*u_i|", "DoF", "Distribution", "Variance Share %"])
     for c in eb["components"]:
         rn = ws4.max_row + 1
-        ws4.append([c["name"], c["category"], c["std_uncertainty"], c["sensitivity_coeff"], f"=ABS(C{rn}*D{rn})", c["dof"], c["distribution"], c["variance_share_pct"]])
+        ws4.append([c["name"], c["category"], c.get("input_unit", "-"), c["std_uncertainty"], c["sensitivity_coeff"], f"=ABS(D{rn}*E{rn})", c["dof"], c["distribution"], c["variance_share_pct"]])
     last_eb = ws4.max_row
     ws4.append([])
     r_uc = ws4.max_row + 1
-    ws4.append(["Combined Standard Uncertainty (u_c)", "", "", "", f"=SQRT(SUMSQ(E2:E{last_eb}))", "", "normal", f"=SUM(H2:H{last_eb})"])
-    ws4.append(["Expanded Uncertainty U_95 (k=1.96)", "", "", "", f"=E{r_uc}*{eb['coverage_k']}", eb["nu_eff"], "t/normal", ""])
-    _style_header(ws4, 8)
+    ws4.append(["Combined Standard Uncertainty (u_c)", "", eb["unit"], "", "", f"=SQRT(SUMSQ(F2:F{last_eb}))", "", "normal", f"=SUM(I2:I{last_eb})"])
+    ws4.append(["Expanded Uncertainty U_95", "", eb["unit"], "", "", f"=F{r_uc}*{eb['coverage_k']}", eb["nu_eff"], "t/normal", ""])
+    _style_header(ws4, 9)
     _autosize(ws4)
 
-    # Sheet 5: MC_Convergence
+    # Sheet 7: MC_Convergence
     ws5 = wb.create_sheet("MC_Convergence")
     ws5.append(["Sample Count N", "Running Mean", "CI Lower 95%", "CI Upper 95%", "Std Error"])
     for n_k, mu_k, lo_k, hi_k, se_k in zip(conv["sample_counts"], conv["running_mean"], conv["running_ci_lo"], conv["running_ci_hi"], conv["running_se"]):
@@ -1319,7 +1808,7 @@ def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
     _style_header(ws5, 5)
     _autosize(ws5)
 
-    # Sheet 6: SWaP_C_BOM
+    # Sheet 8: SWaP_C_BOM
     ws6 = wb.create_sheet("SWaP_C_BOM")
     ws6.append(["Subsystem / Mass Item", "Mass (kg)"])
     for k, v in dossier.get("swap_c_breakdown_kg", {}).items():
@@ -1330,11 +1819,16 @@ def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
     _style_header(ws6, 2)
     _autosize(ws6)
 
-    # Sheet 7: Equations_and_Citations
+    # Sheet 9: Equations_and_Citations (+ ASME V&V 20 Experimental Validation Benchmarks)
     ws7 = wb.create_sheet("Equations_and_Citations")
-    ws7.append(["Formula ID", "Name", "LaTeX Equation", "Source IDs", "Verification Status"])
+    ws7.append(["ID", "Name / Domain", "LaTeX Equation / Metric", "Source IDs / Computed", "Status"])
     for f in dossier["formula_records"]:
         ws7.append([f["formula_id"], f["name"], f.get("equation_latex", f["equation_math"]), f["source_id"], f["verification_status"]])
+    if vvc.get("benchmarks"):
+        ws7.append([])
+        ws7.append(["ASME V&V 20", "Benchmark Domain", "Metric", "Computed (Tol)", "Status"])
+        for b in vvc["benchmarks"]:
+            ws7.append([b["benchmark_id"], b["domain"], b["metric"], f"{b['computed']} (tol {b['tolerance']})", b["status"]])
     _style_header(ws7, 5)
     _autosize(ws7, 55)
 
@@ -1353,7 +1847,7 @@ def build_reproducibility_bundle_zip(
     latex_style: str = "article",
     figure_dpi: int = 220,
 ) -> bytes:
-    """Package PDF, HTML, LaTeX+BibTeX, Excel, 300-DPI figures, CSVs, reproduce.py & SHA-256 manifest."""
+    """Package PDF, HTML, LaTeX+BibTeX, 9-sheet Excel, 5 figures, 7 CSVs, reproduce.py & SHA-256 manifest."""
     figs = render_publication_figures(dossier, formats=("png", "svg", "pdf"), dpi=figure_dpi)
     figs_png = {k: v["png"] for k, v in figs.items()}
     pdf_bytes = generate_scientific_report_pdf(dossier)
@@ -1369,11 +1863,23 @@ from ammo_mc.scientific_reporting import build_scientific_engineering_dossier, g
 dossier = build_scientific_engineering_dossier(
     title={dc['title']!r},
     author={dc['author']!r},
+    reviewer={dc.get('reviewer', 'Principal Systems Engineer')!r},
     organization={dc['organization']!r},
     document_id={dc['document_id']!r},
+    project_id={dc.get('project_id', 'PRJ-DEF-2026-01')!r},
+    work_package={dc.get('work_package', 'WP-3.2')!r},
+    classification={dc.get('classification', 'UNCLASSIFIED // RESEARCH & ENGINEERING')!r},
+    page_size={dc.get('page_size', 'A4')!r},
     revision={dc['revision']!r},
     template={dc['template']!r},
     domain={dc['domain']!r},
+    drone_model={dc.get('drone_model', 'fpv_7in_18cm_pg7m')!r},
+    attack_profile={dc.get('attack_profile', 'head_on_fast')!r},
+    weather={dc.get('weather', 'clear_day')!r},
+    n_barrels={dc.get('n_barrels', 6)!r},
+    ammunition_preset={dc.get('ammunition_preset', '12G_NO4_BUCK_C_UAS')!r},
+    preset_id={dc.get('preset_id', 'NOTIONAL-AR-01')!r},
+    weight_profile={dc.get('weight_profile', 'balanced')!r},
     n_mc_samples={dc['n_mc_samples']!r},
     seed={dc['seed']!r},
 )
@@ -1403,9 +1909,21 @@ Path("reproduced_report.pdf").write_bytes(generate_scientific_report_pdf(dossier
     if trows:
         tcols = list(trows[0].keys())
         files["data/trade_study.csv"] = _csv_bytes(tcols, [[r.get(c) for c in tcols] for r in trows])
+    top_cands = (dossier.get("topsis_tradeoff") or {}).get("candidates") or []
+    if top_cands:
+        top_cols = list(top_cands[0].keys())
+        files["data/topsis_tradeoff.csv"] = _csv_bytes(top_cols, [[r.get(c) for c in top_cols] for r in top_cands])
+    hz_rows = (dossier.get("fmea_alarp") or {}).get("hazards") or []
+    if hz_rows:
+        hz_cols = list(hz_rows[0].keys())
+        files["data/fmea_alarp_risks.csv"] = _csv_bytes(hz_cols, [[r.get(c) for c in hz_cols] for r in hz_rows])
+    vv_rows = (dossier.get("vv_credibility") or {}).get("benchmarks") or []
+    if vv_rows:
+        vv_cols = list(vv_rows[0].keys())
+        files["data/vv_benchmarks.csv"] = _csv_bytes(vv_cols, [[r.get(c) for c in vv_cols] for r in vv_rows])
     files["data/error_budget.csv"] = _csv_bytes(
-        ["name", "category", "std_uncertainty", "sensitivity_coeff", "contribution", "dof", "variance_share_pct"],
-        [[c["name"], c["category"], c["std_uncertainty"], c["sensitivity_coeff"], c["contribution"], c["dof"], c["variance_share_pct"]] for c in dossier["error_budget"]["components"]],
+        ["name", "category", "input_unit", "std_uncertainty", "sensitivity_coeff", "contribution", "dof", "variance_share_pct"],
+        [[c["name"], c["category"], c.get("input_unit", "-"), c["std_uncertainty"], c["sensitivity_coeff"], c["contribution"], c["dof"], c["variance_share_pct"]] for c in dossier["error_budget"]["components"]],
     )
     conv = dossier["convergence"]
     files["data/mc_convergence.csv"] = _csv_bytes(
@@ -1414,14 +1932,20 @@ Path("reproduced_report.pdf").write_bytes(generate_scientific_report_pdf(dossier
     )
 
     manifest = {
-        "schema_version": "2.8.0",
+        "schema_version": "2.9.0",
         "ammo_mc_version": __version__,
         "python_version": sys.version.split()[0],
         "platform": platform.platform(),
         "document_id": dc["document_id"],
+        "project_id": dc.get("project_id", ""),
+        "classification": dc.get("classification", ""),
+        "page_size": dc.get("page_size", "A4"),
         "dossier_sha256": dossier["dossier_sha256"],
         "generated_utc": dossier["generated_utc"],
         "release_gate": dossier["requirements_matrix"]["release_gate"],
+        "safety_case_verdict": (dossier.get("fmea_alarp") or {}).get("safety_case_verdict", ""),
+        "vv_credibility_grade": (dossier.get("vv_credibility") or {}).get("credibility_grade", ""),
+        "topsis_recommended": (dossier.get("topsis_tradeoff") or {}).get("recommended_architecture", ""),
         "used_formula_ids": dossier["used_formula_ids"],
         "cited_source_ids": dossier["cited_source_ids"],
         "files": {path: hashlib.sha256(data).hexdigest() for path, data in sorted(files.items())},

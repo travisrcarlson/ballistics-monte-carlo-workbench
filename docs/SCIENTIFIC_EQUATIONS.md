@@ -1,6 +1,6 @@
 # Scientific Equations & Literature Library Compendium (`ammo_mc`)
 
-> **Registry Scope:** **150** governed equations across **17** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
+> **Registry Scope:** **152** governed equations across **17** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
 
 > **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.
 
@@ -21,7 +21,7 @@
 - [C-UAS ballistics & armor terminal effects (11)](#c-uas-ballistics-armor-terminal-effects)
 - [Sensors, radar, optics & EW (11)](#sensors-radar-optics-ew)
 - [Fire control, doctrine & surveillance (8)](#fire-control-doctrine-surveillance)
-- [Statistical V&V, sensitivity & surrogates (10)](#statistical-v-v-sensitivity-surrogates)
+- [Statistical V&V, sensitivity & surrogates (12)](#statistical-v-v-sensitivity-surrogates)
 - [C-UAS & advanced terminal mechanics (3)](#c-uas-advanced-terminal-mechanics)
 - [Bibliography & Primary Sources Appendix (`S01`–`S120`)](#bibliography--primary-sources-appendix-s01s120)
 
@@ -1852,6 +1852,30 @@ $$
 - **Validity & Assumptions:** Asymptotic CLT confidence interval for independent identically distributed MC trials
 - **Monte Carlo / Solver Role:** Certifies MC sampling convergence & under-sampling alerts in scientific reporting dossiers
 - **Primary Sources:** `S64; S85` | **Status:** `VERIFIED-SRC`
+
+### `VV-11` — TOPSIS multi-criteria relative closeness coefficient
+
+$$
+C_i^* = \frac{D_i^-}{D_i^+ + D_i^-}, \quad D_i^{\pm} = \sqrt{\sum_j (v_{ij} - A_j^{\pm})^2}
+$$
+
+- **Variables & Units:** D^+ Euclidean distance to positive ideal; D^- Euclidean distance to negative ideal; C* relative closeness in [0,1]
+- **Code Form:** `vv_11_topsis_closeness(d_pos, d_neg)`
+- **Validity & Assumptions:** Vector-normalized weighted criteria with monotonic benefit/cost preferences (Hwang & Yoon)
+- **Monte Carlo / Solver Role:** Ranks candidate C-UAS and ballistics system architectures in multi-criteria trade-off dossiers
+- **Primary Sources:** `S64; S85` | **Status:** `VERIFIED-SRC`
+
+### `VV-12` — Central finite-difference JCGM 100 (GUM) sensitivity coefficient
+
+$$
+c_i = \frac{Y(x_i + \Delta x_i) - Y(x_i - \Delta x_i)}{2\,\Delta x_i}, \quad u_i(Y) = |c_i\,u(x_i)|
+$$
+
+- **Variables & Units:** Y(x+-dx) perturbed solver outputs; dx finite step; u(x_i) input std uncertainty; c_i partial derivative
+- **Code Form:** `vv_12_gum_finite_diff_sensitivity(y_plus, y_minus, delta_x, u_input)`
+- **Validity & Assumptions:** Locally smooth solver response around nominal operating point; symmetric central difference O(dx^2)
+- **Monte Carlo / Solver Role:** Drives live solver-backed GUM error budgets across C-UAS ODEs and vectorized RK4 ballistics
+- **Primary Sources:** `S84; S85` | **Status:** `VERIFIED-SRC`
 
 ---
 

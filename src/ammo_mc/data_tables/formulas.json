@@ -2398,5 +2398,37 @@
     "verification_status": "VERIFIED-SRC",
     "is_flagged": false,
     "source_url": "https://doi.org/10.1016/j.cma.2008.05.008"
+  },
+  {
+    "formula_id": "VV-11",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "TOPSIS multi-criteria relative closeness coefficient",
+    "equation_math": "C_i* = D_i^- / (D_i^+ + D_i^-)",
+    "equation_latex": "C_i^* = \\frac{D_i^-}{D_i^+ + D_i^-}, \\quad D_i^{\\pm} = \\sqrt{\\sum_j (v_{ij} - A_j^{\\pm})^2}",
+    "code_form": "vv_11_topsis_closeness(d_pos, d_neg)",
+    "variables_units": "D^+ Euclidean distance to positive ideal; D^- Euclidean distance to negative ideal; C* relative closeness in [0,1]",
+    "validity_assumptions": "Vector-normalized weighted criteria with monotonic benefit/cost preferences (Hwang & Yoon)",
+    "mc_role": "Ranks candidate C-UAS and ballistics system architectures in multi-criteria trade-off dossiers",
+    "applies_to_classes": "All systems engineering trade studies",
+    "source_id": "S64; S85",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/j.cma.2008.05.008"
+  },
+  {
+    "formula_id": "VV-12",
+    "module": "Statistical V&V, sensitivity & surrogates",
+    "name": "Central finite-difference JCGM 100 (GUM) sensitivity coefficient",
+    "equation_math": "c_i = (Y(x_i+dx) - Y(x_i-dx)) / (2*dx); u_i(Y) = |c_i * u(x_i)|",
+    "equation_latex": "c_i = \\frac{Y(x_i + \\Delta x_i) - Y(x_i - \\Delta x_i)}{2\\,\\Delta x_i}, \\quad u_i(Y) = |c_i\\,u(x_i)|",
+    "code_form": "vv_12_gum_finite_diff_sensitivity(y_plus, y_minus, delta_x, u_input)",
+    "variables_units": "Y(x+-dx) perturbed solver outputs; dx finite step; u(x_i) input std uncertainty; c_i partial derivative",
+    "validity_assumptions": "Locally smooth solver response around nominal operating point; symmetric central difference O(dx^2)",
+    "mc_role": "Drives live solver-backed GUM error budgets across C-UAS ODEs and vectorized RK4 ballistics",
+    "applies_to_classes": "All V&V, ballistics & C-UAS reports",
+    "source_id": "S84; S85",
+    "verification_status": "VERIFIED-SRC",
+    "is_flagged": false,
+    "source_url": "https://doi.org/10.1016/j.cma.2008.05.008"
   }
 ]

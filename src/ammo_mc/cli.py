@@ -1686,11 +1686,20 @@ def cmd_build_site(
 def cmd_report_dossier(
     title: str = typer.Option("Counter-UAS Kinetic Defense Engineering Trade Study", "--title"),
     author: str = typer.Option("Ballistics Engineering Team", "--author"),
+    reviewer: str = typer.Option("Principal Systems Engineer", "--reviewer"),
     org: str = typer.Option("ammo-mc Research Lab", "--org"),
     doc_id: str = typer.Option("DOC-AMMO-2026-001", "--doc-id"),
+    project_id: str = typer.Option("PRJ-DEF-2026-01", "--project-id"),
+    work_package: str = typer.Option("WP-3.2 Systems Engineering & Lethality", "--work-package"),
+    classification: str = typer.Option("UNCLASSIFIED // RESEARCH & ENGINEERING", "--classification"),
+    page_size: str = typer.Option("A4", "--page-size"),
+    weight_profile: str = typer.Option("balanced", "--weight-profile"),
+    conclusions: str = typer.Option("", "--conclusions"),
     template: str = typer.Option("engineering_pdr_cdr", "--template"),
     domain: str = typer.Option("cuas_mission", "--domain"),
     drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone"),
+    attack_profile: str = typer.Option("head_on_fast", "--attack-profile"),
+    weather: str = typer.Option("clear_day", "--weather"),
     preset: str = typer.Option("NOTIONAL-AR-01", "--preset"),
     latex_style: str = typer.Option("article", "--latex-style"),
     samples: int = typer.Option(120, "--samples"),
@@ -1703,7 +1712,7 @@ def cmd_report_dossier(
     out_zip: Optional[Path] = typer.Option(None, "--out-zip"),
     as_json: bool = typer.Option(False, "--json"),
 ) -> None:
-    """Generate publication-grade scientific PDF, LaTeX+BibTeX, 7-sheet Excel, HTML, and SHA-256 ZIP dossier."""
+    """Generate ISO A4/Letter 6-page PDF, LaTeX+BibTeX, 9-sheet Excel, HTML, and SHA-256 ZIP dossier."""
     from ammo_mc.scientific_reporting import (
         build_reproducibility_bundle_zip,
         build_scientific_engineering_dossier,
@@ -1716,23 +1725,32 @@ def cmd_report_dossier(
     dossier = build_scientific_engineering_dossier(
         title=title,
         author=author,
+        reviewer=reviewer,
         organization=org,
         document_id=doc_id,
+        project_id=project_id,
+        work_package=work_package,
+        classification=classification,
+        page_size=page_size,
+        weight_profile=weight_profile,
+        conclusions=conclusions,
         template=template,
         domain=domain,
         drone_model=drone,
+        attack_profile=attack_profile,
+        weather=weather,
         preset_id=preset,
         n_mc_samples=samples,
         seed=seed,
     )
     if out_pdf:
         out_pdf.parent.mkdir(parents=True, exist_ok=True)
-        out_pdf.write_bytes(generate_scientific_report_pdf(dossier))
+        out_pdf.write_bytes(generate_scientific_report_pdf(dossier, page_size=page_size))
     if out_xlsx:
         out_xlsx.parent.mkdir(parents=True, exist_ok=True)
         out_xlsx.write_bytes(generate_engineering_excel_dossier(dossier))
     if out_tex or out_bib:
-        tex_pkg = generate_latex_manuscript_package(dossier, style=latex_style)
+        tex_pkg = generate_latex_manuscript_package(dossier, style=latex_style, page_size=page_size)
         if out_tex:
             out_tex.parent.mkdir(parents=True, exist_ok=True)
             out_tex.write_text(tex_pkg["manuscript_tex"], encoding="utf-8")
@@ -1748,7 +1766,11 @@ def cmd_report_dossier(
     if as_json:
         typer.echo(json.dumps({
             "document_id": dossier["document_control"]["document_id"],
+            "page_size": dossier["document_control"]["page_size"],
             "release_gate": dossier["requirements_matrix"]["release_gate"],
+            "safety_case_verdict": dossier["fmea_alarp"]["safety_case_verdict"],
+            "topsis_recommended": dossier["topsis_tradeoff"]["recommended_architecture"],
+            "vv_credibility_grade": dossier["vv_credibility"]["credibility_grade"],
             "compliance_pct": dossier["requirements_matrix"]["compliance_pct"],
             "dossier_sha256": dossier["dossier_sha256"],
             "cited_source_ids": dossier["cited_source_ids"],
@@ -1756,11 +1778,46 @@ def cmd_report_dossier(
         }, indent=2))
         return
     typer.echo(
-        f"[{dossier['requirements_matrix']['release_gate']}] {doc_id} | "
+        f"[{dossier['requirements_matrix']['release_gate']}] {doc_id} ({page_size}) | "
         f"Compliance={dossier['requirements_matrix']['compliance_pct']:.0f}% | "
+        f"TOPSIS#1={dossier['topsis_tradeoff']['recommended_architecture']} | "
         f"U_95=±{dossier['error_budget']['u_expanded']:.2f} {dossier['error_budget']['unit']} | "
         f"SHA-256={dossier['dossier_sha256'][:16]}"
     )
+
+
+@app.command("systems-tradeoff")
+def cmd_systems_tradeoff(
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone"),
+    attack_profile: str = typer.Option("head_on_fast", "--attack-profile"),
+    weather: str = typer.Option("clear_day", "--weather"),
+    guidance_mode: Optional[str] = typer.Option(None, "--guidance-mode"),
+    weight_profile: str = typer.Option("balanced", "--weight-profile"),
+    seed: int = typer.Option(42, "--seed"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Rank 6 C-UAS system architectures via live physics & TOPSIS multi-criteria trade-off."""
+    from ammo_mc.systems_engineering import evaluate_topsis_architecture_tradeoff
+
+    res = evaluate_topsis_architecture_tradeoff(
+        drone_model=drone,
+        attack_profile=attack_profile,
+        weather=weather,
+        guidance_mode=guidance_mode,
+        weight_profile=weight_profile,
+        seed=seed,
+    )
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(f"TOPSIS Profile: {res['weight_profile']} | Drone: {drone} | Weather: {weather}")
+    typer.echo(f"{'Rank':<5} {'Architecture':<38} {'C*':<8} {'Pk%':<7} {'Mass':<7} {'Pareto'}")
+    typer.echo("-" * 76)
+    for c in res["candidates"]:
+        typer.echo(
+            f"{c['rank']:<5} {c['architecture'][:37]:<38} {c['closeness_c_star']:<8.3f} "
+            f"{c['peak_pk_pct']:<7.1f} {c['turret_mass_kg']:<7.1f} {'YES' if c['is_pareto_optimal'] else 'no'}"
+        )
 
 
 if __name__ == "__main__":

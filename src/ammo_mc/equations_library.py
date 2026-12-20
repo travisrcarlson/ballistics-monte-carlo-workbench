@@ -1227,6 +1227,41 @@ def vv_10_mc_sample_size_convergence(
     }
 
 
+@register_formula("VV-11")
+def vv_11_topsis_closeness(
+    d_pos: float = 0.18,
+    d_neg: float = 0.42,
+) -> dict[str, float]:
+    """Hwang & Yoon TOPSIS relative closeness coefficient C* to the ideal solution (`S64; S85`)."""
+    dp = max(0.0, float(d_pos))
+    dn = max(0.0, float(d_neg))
+    denom = max(dp + dn, 1e-12)
+    return {
+        "closeness_c_star": float(dn / denom),
+        "d_pos": float(dp),
+        "d_neg": float(dn),
+        "dominance_ratio": float(dn / max(dp, 1e-6)),
+    }
+
+
+@register_formula("VV-12")
+def vv_12_gum_finite_diff_sensitivity(
+    y_plus: float = 41.8,
+    y_minus: float = 36.2,
+    delta_x: float = 2.0,
+    u_input: float = 1.5,
+) -> dict[str, float]:
+    """Central finite-difference JCGM 100 (GUM) sensitivity coefficient & uncertainty contribution (`S84; S85`)."""
+    dx = max(1e-9, abs(float(delta_x)))
+    c_i = (float(y_plus) - float(y_minus)) / (2.0 * dx)
+    contrib = abs(c_i * max(0.0, float(u_input)))
+    return {
+        "sensitivity_c_i": float(c_i),
+        "uncertainty_contrib": float(contrib),
+        "variance_contrib": float(contrib * contrib),
+    }
+
+
 # =============================================================================
 # 6. INTERACTIVE SANDBOX CATALOG, EVALUATION & 1D SWEEP ENGINE
 # =============================================================================
@@ -2029,6 +2064,30 @@ EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
             {"name": "z_crit", "label": "Normal Quantile z", "unit": "-", "default": 1.96, "min": 1.28, "max": 2.58, "step": 0.05},
         ],
     },
+    "VV-11": {
+        "formula_id": "VV-11",
+        "primary_output_key": "closeness_c_star",
+        "output_label": "TOPSIS Relative Closeness C*",
+        "output_unit": "-",
+        "sweep_default_param": "d_neg",
+        "params": [
+            {"name": "d_pos", "label": "Distance to Positive Ideal D+", "unit": "-", "default": 0.18, "min": 0.01, "max": 1.0, "step": 0.02},
+            {"name": "d_neg", "label": "Distance to Negative Ideal D-", "unit": "-", "default": 0.42, "min": 0.01, "max": 1.0, "step": 0.02},
+        ],
+    },
+    "VV-12": {
+        "formula_id": "VV-12",
+        "primary_output_key": "sensitivity_c_i",
+        "output_label": "GUM Sensitivity Coefficient c_i",
+        "output_unit": "dY/dX",
+        "sweep_default_param": "delta_x",
+        "params": [
+            {"name": "y_plus", "label": "Upper Perturbation Y(x+dx)", "unit": "m", "default": 41.8, "min": 0.0, "max": 200.0, "step": 0.5},
+            {"name": "y_minus", "label": "Lower Perturbation Y(x-dx)", "unit": "m", "default": 36.2, "min": 0.0, "max": 200.0, "step": 0.5},
+            {"name": "delta_x", "label": "Step Size dx", "unit": "x", "default": 2.0, "min": 0.1, "max": 20.0, "step": 0.25},
+            {"name": "u_input", "label": "Input Std Uncertainty u(x)", "unit": "x", "default": 1.5, "min": 0.0, "max": 20.0, "step": 0.25},
+        ],
+    },
 }
 
 
@@ -2318,4 +2377,8 @@ __all__ = [
     "vv_06_morris_elementary_effects",
     "vv_07_jansen_sobol_total_index",
     "vv_08_matern52_kernel",
+    "vv_09_gum_expanded_uncertainty",
+    "vv_10_mc_sample_size_convergence",
+    "vv_11_topsis_closeness",
+    "vv_12_gum_finite_diff_sensitivity",
 ]

@@ -32,12 +32,12 @@ from ammo_mc.literature import (
 
 def test_v25_registry_140_formulas_and_120_sources_traceability() -> None:
     """Verify 140 governed formulas with LaTeX and 120 CrossRef/DOI-linked sources at 100% coverage."""
-    assert ammo_mc.__version__ == "2.8.0"
+    assert ammo_mc.__version__ == "2.9.0"
 
     kb = get_kb()
-    assert len(kb.formulas) == 150
-    assert len(FORMULA_REGISTRY) == 150
-    assert len(FORMULA_META) == 150
+    assert len(kb.formulas) == 152
+    assert len(FORMULA_REGISTRY) == 152
+    assert len(FORMULA_META) == 152
     assert set(kb.formulas_by_id.keys()) == set(FORMULA_REGISTRY.keys())
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
 
@@ -62,7 +62,7 @@ def test_v25_registry_140_formulas_and_120_sources_traceability() -> None:
 
     summary = build_literature_audit_summary()
     assert summary["total_sources"] == 120
-    assert summary["total_formulas"] == 150
+    assert summary["total_formulas"] == 152
     assert summary["linked_source_coverage_pct"] == 100.0
     assert len(get_provenance_map()) >= 54
 
@@ -202,11 +202,11 @@ def test_v25_interactive_sandbox_sweep_and_markdown_compendium() -> None:
 def test_v25_api_and_cli_equations_endpoints() -> None:
     """Verify FastAPI /formulas/* routes and Typer `ammo-mc equations` CLI commands."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.8.0"
+    assert client.get("/health").json()["version"] == "2.9.0"
 
     r_all = client.get("/formulas")
     assert r_all.status_code == 200
-    assert len(r_all.json()) == 150
+    assert len(r_all.json()) == 152
 
     r_sb_list = client.get("/formulas/sandbox/list")
     assert r_sb_list.status_code == 200
@@ -233,7 +233,7 @@ def test_v25_api_and_cli_equations_endpoints() -> None:
     runner = CliRunner()
     cli_list = runner.invoke(cli_app, ["equations", "--domain", "Statistical V&V, sensitivity & surrogates", "--json"])
     assert cli_list.exit_code == 0, cli_list.output
-    assert json.loads(cli_list.output)["total"] == 10
+    assert json.loads(cli_list.output)["total"] == 12
 
     cli_eval = runner.invoke(cli_app, ["equations", "--formula-id", "EA-08", "--eval-json", '{"mach": 2.0}', "--json"])
     assert cli_eval.exit_code == 0, cli_eval.output

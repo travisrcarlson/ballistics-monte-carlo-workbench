@@ -39,11 +39,11 @@ ROOT_APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 def test_v28_convergence_gum_error_budget_and_rvm() -> None:
     """Verify MC convergence diagnostics, GUM Type A/B error budget, RVM release gates & VV-09/10."""
-    assert ammo_mc.__version__ == "2.8.0"
+    assert ammo_mc.__version__ == "2.9.0"
     kb = get_kb()
-    assert len(kb.formulas) == 150
+    assert len(kb.formulas) == 152
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
-    assert len(EQUATION_SANDBOX_SPECS) == 63
+    assert len(EQUATION_SANDBOX_SPECS) == 65
 
     ev9 = evaluate_sandbox_equation("VV-09")
     ev10 = evaluate_sandbox_equation("VV-10")
@@ -99,7 +99,7 @@ def test_v28_pdf_html_latex_excel_and_sha256_bundle() -> None:
     assert len(d_cuas["cited_source_ids"]) >= 4
 
     figs = render_publication_figures(d_cuas, formats=("png", "svg", "pdf"), dpi=120)
-    assert len(figs) == 4
+    assert len(figs) == 5
     for fm in figs.values():
         assert fm["png"].startswith(b"\x89PNG")
         assert b"<svg" in fm["svg"]
@@ -113,7 +113,7 @@ def test_v28_pdf_html_latex_excel_and_sha256_bundle() -> None:
 
     tex_art = generate_latex_manuscript_package(d_cuas, style="article")
     tex_ieee = generate_latex_manuscript_package(d_cuas, style="IEEEtran")
-    assert r"\documentclass[11pt,letterpaper]{article}" in tex_art["manuscript_tex"]
+    assert r"\documentclass[11pt,a4paper]{article}" in tex_art["manuscript_tex"]
     assert r"\documentclass[journal]{IEEEtran}" in tex_ieee["manuscript_tex"]
     assert r"\bibliography{references}" in tex_art["manuscript_tex"]
     assert "@" in tex_art["references_bib"]
@@ -127,6 +127,8 @@ def test_v28_pdf_html_latex_excel_and_sha256_bundle() -> None:
         "Executive_Summary",
         "Requirements_Matrix",
         "Trade_Study_Results",
+        "TOPSIS_TradeOff",
+        "FMEA_ALARP_Risks",
         "Error_Budget_UQ",
         "MC_Convergence",
         "SWaP_C_BOM",
@@ -164,7 +166,7 @@ def test_v28_pdf_html_latex_excel_and_sha256_bundle() -> None:
 def test_v28_api_cli_and_report_studio_ui(tmp_path: Path) -> None:
     """Verify FastAPI /reports/* routes, Typer `report-dossier` CLI, and Streamlit `?wb=reports` Studio."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.8.0"
+    assert client.get("/health").json()["version"] == "2.9.0"
 
     payload = {"document_id": "DOC-API-01", "n_mc_samples": 40, "seed": 42}
     assert client.post("/reports/dossier", json=payload).status_code == 200

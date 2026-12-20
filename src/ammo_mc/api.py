@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.8.0",
+    version="2.9.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.8.0"
+    version: str = "2.9.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.8.0",
+        version="2.9.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -2099,17 +2099,41 @@ def post_cuas_mission_card(req: CuasMissionCardRequest) -> dict[str, Any]:
 class ScientificReportRequest(BaseModel):
     title: str = Field(default="Counter-UAS Kinetic Defense Engineering Trade Study")
     author: str = Field(default="Ballistics Engineering Team")
+    reviewer: str = Field(default="Principal Systems Engineer")
     organization: str = Field(default="ammo-mc Research Lab")
     document_id: str = Field(default="DOC-AMMO-2026-001")
+    project_id: str = Field(default="PRJ-DEF-2026-01")
+    work_package: str = Field(default="WP-3.2 Systems Engineering & Lethality")
+    classification: str = Field(default="UNCLASSIFIED // RESEARCH & ENGINEERING")
+    page_size: str = Field(default="A4")
     revision: str = Field(default="Rev A")
     template: str = Field(default="engineering_pdr_cdr")
     domain: str = Field(default="cuas_mission")
     drone_model: str = Field(default="fpv_7in_18cm_pg7m")
     attack_profile: str = Field(default="head_on_fast")
     weather: str = Field(default="clear_day")
+    guidance_mode: Optional[str] = None
+    n_barrels: int = Field(default=6, ge=2, le=12)
+    ammunition_preset: str = Field(default="12G_NO4_BUCK_C_UAS")
     preset_id: str = Field(default="NOTIONAL-AR-01")
+    weight_profile: str = Field(default="balanced")
+    conclusions: str = Field(default="")
     latex_style: str = Field(default="article")
     n_mc_samples: int = Field(default=120, ge=20, le=500)
+    seed: int = Field(default=42)
+    requirement_overrides: Optional[dict[str, float]] = None
+    input_uncertainties: Optional[dict[str, float]] = None
+    urban_collateral_limit: str = Field(default="suburban")
+
+
+class TopsisTradeoffRequest(BaseModel):
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    attack_profile: str = Field(default="head_on_fast")
+    weather: str = Field(default="clear_day")
+    guidance_mode: Optional[str] = None
+    asset_type: str = Field(default="fixed_site")
+    vehicle_speed_mps: float = Field(default=0.0, ge=0.0, le=40.0)
+    weight_profile: str = Field(default="balanced")
     seed: int = Field(default=42)
 
 
@@ -2119,17 +2143,63 @@ def _build_dossier_from_req(req: ScientificReportRequest) -> dict[str, Any]:
     return build_scientific_engineering_dossier(
         title=req.title,
         author=req.author,
+        reviewer=req.reviewer,
         organization=req.organization,
         document_id=req.document_id,
+        project_id=req.project_id,
+        work_package=req.work_package,
+        classification=req.classification,
+        page_size=req.page_size,
         revision=req.revision,
         template=req.template,
         domain=req.domain,
         drone_model=req.drone_model,
         attack_profile=req.attack_profile,
         weather=req.weather,
+        guidance_mode=req.guidance_mode,
+        n_barrels=req.n_barrels,
+        ammunition_preset=req.ammunition_preset,
         preset_id=req.preset_id,
+        weight_profile=req.weight_profile,
+        conclusions=req.conclusions,
         n_mc_samples=req.n_mc_samples,
         seed=req.seed,
+        requirement_overrides=req.requirement_overrides,
+        input_uncertainties=req.input_uncertainties,
+        urban_collateral_limit=req.urban_collateral_limit,
+    )
+
+
+@app.post("/systems/topsis", tags=["Systems Engineering"], dependencies=[Depends(_verify_api_auth)])
+def post_systems_topsis(req: TopsisTradeoffRequest) -> dict[str, Any]:
+    """Evaluate 6 C-UAS system architectures via live physics & TOPSIS MCDA."""
+    from ammo_mc.systems_engineering import evaluate_topsis_architecture_tradeoff
+
+    return _to_json_safe(
+        evaluate_topsis_architecture_tradeoff(
+            drone_model=req.drone_model,
+            attack_profile=req.attack_profile,
+            weather=req.weather,
+            guidance_mode=req.guidance_mode,
+            asset_type=req.asset_type,
+            vehicle_speed_mps=req.vehicle_speed_mps,
+            weight_profile=req.weight_profile,
+            seed=req.seed,
+        )
+    )
+
+
+@app.post("/systems/fmea", tags=["Systems Engineering"], dependencies=[Depends(_verify_api_auth)])
+def post_systems_fmea(req: ScientificReportRequest) -> dict[str, Any]:
+    """Return quantitative FMEA/ALARP safety case register & ASME V&V 20 credibility summary."""
+    dossier = _build_dossier_from_req(req)
+    return _to_json_safe(
+        {
+            "document_id": dossier["document_control"]["document_id"],
+            "dossier_sha256": dossier["dossier_sha256"],
+            "fmea_alarp": dossier["fmea_alarp"],
+            "vv_credibility": dossier["vv_credibility"],
+        }
     )
 
 
@@ -2141,10 +2211,10 @@ def post_reports_dossier(req: ScientificReportRequest) -> dict[str, Any]:
 
 @app.post("/reports/pdf", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
 def post_reports_pdf(req: ScientificReportRequest) -> Response:
-    """Return print-ready 5-page US Letter white-background technical PDF."""
+    """Return print-ready 6-page ISO A4 or US Letter white-background technical PDF."""
     from ammo_mc.scientific_reporting import generate_scientific_report_pdf
 
-    pdf_bytes = generate_scientific_report_pdf(_build_dossier_from_req(req))
+    pdf_bytes = generate_scientific_report_pdf(_build_dossier_from_req(req), page_size=req.page_size)
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
@@ -2154,7 +2224,7 @@ def post_reports_pdf(req: ScientificReportRequest) -> Response:
 
 @app.post("/reports/xlsx", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
 def post_reports_xlsx(req: ScientificReportRequest) -> Response:
-    """Return 7-sheet live-formula Engineering Excel Dossier (.xlsx)."""
+    """Return 9-sheet live-formula Engineering Excel Dossier (.xlsx)."""
     from ammo_mc.scientific_reporting import generate_engineering_excel_dossier
 
     xlsx_bytes = generate_engineering_excel_dossier(_build_dossier_from_req(req))
@@ -2167,10 +2237,10 @@ def post_reports_xlsx(req: ScientificReportRequest) -> Response:
 
 @app.post("/reports/latex", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
 def post_reports_latex(req: ScientificReportRequest) -> dict[str, Any]:
-    """Return compilable article/IEEEtran LaTeX manuscript and auto-scoped BibTeX."""
+    """Return compilable article/IEEEtran/nato_sto LaTeX manuscript and auto-scoped BibTeX."""
     from ammo_mc.scientific_reporting import generate_latex_manuscript_package
 
-    return generate_latex_manuscript_package(_build_dossier_from_req(req), style=req.latex_style)
+    return generate_latex_manuscript_package(_build_dossier_from_req(req), style=req.latex_style, page_size=req.page_size)
 
 
 @app.post("/reports/bundle", tags=["Reporting"], dependencies=[Depends(_verify_api_auth)])
