@@ -85,6 +85,20 @@ _HEL_EXTINCTION_PER_KM: dict[str, float] = {
     "heavy_fog_rain": 7.50,
 }
 
+_HEL_CN2_DEFAULT: dict[str, float] = {
+    "clear_day": 2.0e-14,
+    "overcast_dusk": 8.0e-15,
+    "night_clear": 4.0e-15,
+    "heavy_fog_rain": 8.0e-15,
+}
+
+_HEL_ABS_PER_KM: dict[str, float] = {
+    "clear_day": 0.025,
+    "overcast_dusk": 0.045,
+    "night_clear": 0.025,
+    "heavy_fog_rain": 0.35,
+}
+
 
 def _drag_kappa_per_m(mass_kg: float, diameter_m: float, cd: float, rho: float = 1.225) -> float:
     """Spatial drag deceleration coefficient kappa = 0.5 * rho * Cd * A / m (1/m)."""
@@ -665,21 +679,51 @@ def evaluate_hel_dwell_engagement(
     weather: str = "clear_day",
     drone_speed_mps: float = 25.0,
     min_safe_range_m: float = 20.0,
+    cn2_m23: float | None = None,
+    crosswind_mps: float = 3.0,
 ) -> dict[str, Any]:
-    """High-Energy Laser (HEL) Beer-Lambert propagation, beam spot, and dwell melt-through model."""
+    """High-Energy Laser (HEL) Beer-Lambert, Fried turbulence (SE-12), Rytov scintillation (SE-13) & thermal blooming (SE-14)."""
+    from ammo_mc.equations_library import (
+        se_12_fried_coherence_turbulent_spread,
+        se_13_rytov_scintillation_variance,
+        se_14_thermal_blooming_strehl,
+    )
+
     _, spec, _ = _resolve_drone_spec_and_meta(drone_model)
     r_m = max(10.0, float(slant_range_m))
-    ext_km = _HEL_EXTINCTION_PER_KM.get(str(weather), 0.12)
+    wx = str(weather)
+    ext_km = _HEL_EXTINCTION_PER_KM.get(wx, 0.12)
+    cn2 = float(cn2_m23) if cn2_m23 is not None else _HEL_CN2_DEFAULT.get(wx, 1.5e-14)
+    alpha_abs = _HEL_ABS_PER_KM.get(wx, 0.03)
     trans = math.exp(-ext_km * (r_m / 1000.0))
 
-    lam_m = float(wavelength_um) * 1e-6
-    w_diff = (float(beam_quality_m2) * 1.22 * lam_m * r_m) / max(0.05, float(aperture_diam_m))
+    turb = se_12_fried_coherence_turbulent_spread(
+        range_m=r_m,
+        cn2_m23=cn2,
+        wavelength_um=float(wavelength_um),
+        aperture_m=float(aperture_diam_m),
+        beam_quality_m2=float(beam_quality_m2),
+    )
+    scint = se_13_rytov_scintillation_variance(
+        range_m=r_m,
+        cn2_m23=cn2,
+        wavelength_um=float(wavelength_um),
+    )
+    bloom = se_14_thermal_blooming_strehl(
+        power_kw=float(laser_power_kw),
+        range_m=r_m,
+        alpha_abs_per_km=alpha_abs,
+        crosswind_mps=float(crosswind_mps),
+        aperture_m=float(aperture_diam_m),
+        wavelength_um=float(wavelength_um),
+    )
+
+    w_turb_eff_m = float(turb["w_eff_cm"]) * 0.01
     w_jit = float(jitter_urad) * 1e-6 * r_m
-    w_bloom = 0.00018 * (r_m / 100.0) ** 1.3 * (float(laser_power_kw) / 10.0)
-    spot_r_m = max(0.004, math.sqrt(w_diff ** 2 + w_jit ** 2 + w_bloom ** 2))
+    spot_r_m = max(0.004, math.hypot(w_turb_eff_m, w_jit) * float(bloom["beam_spread_mult"]))
     spot_area_cm2 = math.pi * (spot_r_m * 100.0) ** 2
 
-    p_target_w = float(laser_power_kw) * 1000.0 * trans * 0.85  # optical throughput 0.85
+    p_target_w = float(laser_power_kw) * 1000.0 * trans * 0.85 * float(scint["fade_factor"])
     irradiance_w_cm2 = p_target_w / max(0.5, spot_area_cm2)
 
     shell_mat = str(spec.get("shell_material", "CFRP")).upper()
@@ -705,7 +749,78 @@ def evaluate_hel_dwell_engagement(
         "irradiance_w_cm2": round(irradiance_w_cm2, 1),
         "required_dwell_s": round(req_dwell_s, 2),
         "available_window_s": round(avail_window_s, 2),
+        "fried_r0_cm": round(float(turb["fried_r0_cm"]), 2),
+        "rytov_variance": round(float(scint["rytov_variance"]), 4),
+        "blooming_strehl": round(float(bloom["blooming_strehl"]), 4),
+        "turbulence_cn2": cn2,
         "cost_per_engagement_usd": 2.50,
+    }
+
+
+def evaluate_hpm_effector_engagement(
+    slant_range_m: float,
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    erp_gw: float = 25.0,
+    n_pulses: int = 20,
+    hardened_avionics: bool = False,
+    weather: str = "clear_day",
+    atm_loss_db_km: float | None = None,
+) -> dict[str, Any]:
+    """High-Power Microwave (HPM) effector (SE-15 + SE-16) effective against RF-silent & fog threats."""
+    from ammo_mc.equations_library import (
+        se_15_hpm_far_field_strength,
+        se_16_hpm_multipulse_upset_pk,
+    )
+
+    _, _spec, _meta = _resolve_drone_spec_and_meta(drone_model)
+    r_m = max(10.0, float(slant_range_m))
+    loss_db = float(atm_loss_db_km) if atm_loss_db_km is not None else (0.18 if str(weather) == "heavy_fog_rain" else 0.05)
+    fld = se_15_hpm_far_field_strength(erp_gw=float(erp_gw), range_m=r_m, atm_loss_db_km=loss_db)
+    e50 = 12.0 if hardened_avionics else 3.5
+    ups = se_16_hpm_multipulse_upset_pk(
+        e_field_kv_m=float(fld["e_field_kv_per_m"]),
+        e50_kv_m=e50,
+        n_pulses=int(n_pulses),
+    )
+    return {
+        "effector": "High-Power Microwave (HPM)",
+        "slant_range_m": round(r_m, 1),
+        "pk": round(float(ups["upset_prob"]), 4),
+        "e_field_kv_per_m": round(float(fld["e_field_kv_per_m"]), 3),
+        "power_density_w_m2": round(float(fld["power_density_w_m2"]), 1),
+        "margin_db": round(float(ups["margin_db"]), 2),
+        "e50_kv_m": e50,
+        "all_weather_capable": True,
+        "cost_per_engagement_usd": 1.20,
+    }
+
+
+def evaluate_drone_acoustic_signature(
+    drone_model: str = "fpv_7in_18cm_pg7m",
+    range_m: float = 150.0,
+    ambient_floor_db: float = 45.0,
+) -> dict[str, Any]:
+    """Compute multirotor momentum-theory hover power & acoustic detection range (CU-15)."""
+    from ammo_mc.equations_library import cu_15_multirotor_power_and_acoustic_spl
+
+    key, spec, meta = _resolve_drone_spec_and_meta(drone_model)
+    n_rotors = max(1, len(spec.get("rotors") or [])) if spec.get("rotors") else 4
+    r_rot = float(spec.get("rotor_radius_m", 0.089))
+    ac = cu_15_multirotor_power_and_acoustic_spl(
+        mass_kg=float(meta["mass_kg"]),
+        n_rotors=n_rotors,
+        rotor_radius_m=r_rot,
+        range_m=float(range_m),
+        ambient_floor_db=float(ambient_floor_db),
+    )
+    return {
+        "drone_model": key,
+        "n_rotors": n_rotors,
+        "hover_power_w": round(float(ac["hover_power_w"]), 1),
+        "induced_vel_mps": round(float(ac["induced_vel_mps"]), 2),
+        "spl_1m_db": round(float(ac["spl_1m_db"]), 1),
+        "spl_at_range_db": round(float(ac["spl_at_range_db"]), 1),
+        "acoustic_detect_range_m": round(float(ac["acoustic_detect_range_m"]), 1),
     }
 
 
@@ -831,6 +946,13 @@ def compare_cuas_effector_suite(
             "RF / GNSS EW Jammer",
             lambda r: (
                 (res := evaluate_ew_jammer_link_budget(r, guidance_mode=g_mode, weather=weather))["pk"],
+                res["cost_per_engagement_usd"],
+            ),
+        ),
+        (
+            "High-Power Microwave (HPM)",
+            lambda r: (
+                (res := evaluate_hpm_effector_engagement(r, key, weather=weather))["pk"],
                 res["cost_per_engagement_usd"],
             ),
         ),
@@ -1088,6 +1210,7 @@ def build_drone_defense_mission_card(
         dive_angle_deg=dive_deg,
     )
     zenith_blind_r = float(threat_altitude_m) / max(0.05, math.tan(math.radians(min(89.0, float(turret_max_elev_deg)))))
+    acoustic_sig = evaluate_drone_acoustic_signature(key, range_m=150.0)
 
     convoy_res = None
     if str(asset_type).lower() == "moving_convoy" or float(vehicle_speed_mps) > 0.5:
@@ -1158,6 +1281,7 @@ def build_drone_defense_mission_card(
         "dead_drone_carry": carry,
         "effector_suite": suite,
         "convoy_otm": convoy_res,
+        "acoustic_signature": acoustic_sig,
     }
     card["cot_xml"] = export_cuas_mission_cot_xml(card, origin_lat=origin_lat, origin_lon=origin_lon)
     return card

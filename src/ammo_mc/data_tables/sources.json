@@ -9,7 +9,13 @@
     "type": "International standard / guideline",
     "url": "https://data.unsaferguard.org/iatg/en/V3_IATG-01.80_en.pdf",
     "used_for": "Hopkinson-Cranz, Kingery-Bulmash form, Sachs, TNT equivalence, Gurney, Mott, fragment trajectory & Cd, AASTP-1 fragment density, range safety distances, injury & damage criteria",
-    "workbenches": ["sim", "iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -22,7 +28,12 @@
     "type": "Official calculator",
     "url": "https://unsaferguard.org/un-saferguard/kingery-bulmash",
     "used_for": "Full Kingery-Bulmash polynomial coefficients (hemispherical surface burst, metric)",
-    "workbenches": ["iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -35,7 +46,13 @@
     "type": "Primary empirical dataset (US Army BRL)",
     "url": "https://apps.dtic.mil/sti/pdfs/ADA322344.pdf",
     "used_for": "Origin of KB airblast fits",
-    "workbenches": ["sim", "iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -48,7 +65,11 @@
     "type": "Technical report",
     "url": "https://ntrl.ntis.gov/NTRL/dashboard/searchResults/titleDetail/ADA526744.xhtml",
     "used_for": "Alternative ln(Z) polynomial fits, accurate within ~1% of KB",
-    "workbenches": ["iatg", "physics", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -61,7 +82,12 @@
     "type": "Secondary reference",
     "url": "https://en.wikipedia.org/wiki/Gurney_equations",
     "used_for": "Cylinder, sphere, symmetric/asymmetric/open-faced/tamped sandwich forms",
-    "workbenches": ["sim", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -74,7 +100,11 @@
     "type": "Official calculator",
     "url": "https://unsaferguard.org/un-saferguard/gurney",
     "used_for": "Gurney fragment velocity",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -87,7 +117,12 @@
     "type": "Technical report (DDESB context)",
     "url": "https://archive.org/stream/DTIC_ADA509688/DTIC_ADA509688_djvu.txt",
     "used_for": "Mott/Held distributions, Gurney corrections (end effects, initiation), THOR form, shape factors",
-    "workbenches": ["sim", "physics", "iatg", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -100,7 +135,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://www.jestr.org/downloads/Volume7Issue2/fulltext167214.pdf",
     "used_for": "THOR c, alpha, beta, gamma, lambda for 17 target materials",
-    "workbenches": ["sim", "physics", "cuas", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -113,7 +153,11 @@
     "type": "Technical paper",
     "url": "https://ndia.dtic.mil/wp-content/uploads/2018/intexpsafety/HamiltonSPaper.pdf",
     "used_for": "Methodology for primary fragment characteristics",
-    "workbenches": ["iatg", "physics", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -126,7 +170,10 @@
     "type": "Regulation",
     "url": "https://www.wbdg.org/api/documents/media/499f8767-20ed-43e0-a075-21d939365987/file",
     "used_for": "QD, fragment hazard concepts",
-    "workbenches": ["iatg", "literature"],
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -139,7 +186,13 @@
     "type": "Design criteria",
     "url": "https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-3-340-02",
     "used_for": "Blast loading, reflection, 1.8 surface-burst factor, TNT equivalence",
-    "workbenches": ["sim", "iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -152,7 +205,11 @@
     "type": "Secondary reference",
     "url": "https://www.dlubal.com/en/support-and-learning/support/formulas/000875",
     "used_for": "Free-air scaled overpressure, valid to Z~500",
-    "workbenches": ["physics", "iatg", "literature"],
+    "workbenches": [
+      "physics",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -165,7 +222,14 @@
     "type": "NATO standard",
     "url": "https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=107513",
     "used_for": "Normative MPM trajectory model (obtain full text via national channels)",
-    "workbenches": ["sim", "3d", "physics", "firing", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "3d",
+      "physics",
+      "firing",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -178,7 +242,13 @@
     "type": "Technical report",
     "url": "https://apps.dtic.mil/sti/tr/pdf/ADA499519.pdf",
     "used_for": "MPM state equations, Earth rate 7.2921e-5 rad/s",
-    "workbenches": ["sim", "3d", "physics", "firing", "literature"],
+    "workbenches": [
+      "sim",
+      "3d",
+      "physics",
+      "firing",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -191,7 +261,13 @@
     "type": "Technical report / code",
     "url": "https://apps.dtic.mil/sti/citations/ADA098110",
     "used_for": "Standard G1/G7 drag functions Cd vs Mach; MCDRAG (McCoy 1981) zero-yaw drag estimator",
-    "workbenches": ["sim", "mcdrag", "physics", "cuas", "literature"],
+    "workbenches": [
+      "sim",
+      "mcdrag",
+      "physics",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -204,7 +280,15 @@
     "type": "Standard",
     "url": "https://ntrs.nasa.gov/citations/19770009539",
     "used_for": "Atmosphere model T, p, rho, speed of sound",
-    "workbenches": ["sim", "3d", "physics", "firing", "cuas", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "3d",
+      "physics",
+      "firing",
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -217,7 +301,10 @@
     "type": "Secondary reference",
     "url": "https://en.wikipedia.org/wiki/Miller_twist_rule",
     "used_for": "Gyroscopic stability estimate with velocity and altitude corrections",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -230,7 +317,11 @@
     "type": "Technical paper",
     "url": "https://xplicitmaterials.com/simulation-tools/lanz-odermatt/",
     "used_for": "Coefficients for WHA, DU, steel long rods",
-    "workbenches": ["physics", "validation", "literature"],
+    "workbenches": [
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -243,7 +334,10 @@
     "type": "Primary empirical formula",
     "url": "https://www.navweaps.com/index_nathan/Hstfrmla.php",
     "used_for": "De Marre wrought iron / nickel-steel plate perforation equation",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -256,7 +350,10 @@
     "type": "Secondary reference",
     "url": "https://www.generalstaff.org/BBOW/BalTerm/Pen_SC_HydroLimit.htm",
     "used_for": "P = L*sqrt(rho_j/rho_t) (Birkhoff)",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -269,7 +366,12 @@
     "type": "Secondary reference",
     "url": "https://en.wikipedia.org/wiki/Circular_error_probable",
     "used_for": "CEP definitions and approximations",
-    "workbenches": ["sim", "cuas", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -282,7 +384,12 @@
     "type": "Thesis / report",
     "url": "https://apps.dtic.mil/sti/tr/pdf/ADA424672.pdf",
     "used_for": "Carleton damage function, lethal area",
-    "workbenches": ["sim", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -295,7 +402,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10488506/",
     "used_for": "Mott distribution theory and validation",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -308,7 +419,11 @@
     "type": "Government report",
     "url": "https://www.denix.osd.mil/mmrp/denix-files/sites/46/2016/03/03_UXO_REPORT.pdf",
     "used_for": "Typical fuze dud-rate information",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -321,7 +436,11 @@
     "type": "Technical publication",
     "url": "https://apps.dtic.mil/sti/pdfs/ADA363924.pdf",
     "used_for": "Fuze reliability and safety approach",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -334,7 +453,12 @@
     "type": "Textbook",
     "url": "https://www.routledge.com/Ballistics-Theory-and-Design-of-Guns-and-Ammunition-Third-Edition/Carlucci-Jacobson/p/book/9781138055315",
     "used_for": "Interior ballistics (Noble-Abel, Resal, Lagrange), exterior, terminal",
-    "workbenches": ["sim", "physics", "cuas", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -347,7 +471,14 @@
     "type": "Textbook",
     "url": "https://books.google.com/books/about/Modern_Exterior_Ballistics.html?id=sUUxuQAACAAJ",
     "used_for": "Point mass, MPM, 6-DOF, stability",
-    "workbenches": ["sim", "3d", "mcdrag", "physics", "firing", "literature"],
+    "workbenches": [
+      "sim",
+      "3d",
+      "mcdrag",
+      "physics",
+      "firing",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -360,7 +491,11 @@
     "type": "NATO standard",
     "url": "https://quicksearch.dla.mil/qsDocDetails.aspx?ident_number=107514",
     "used_for": "Normative lumped-parameter interior ballistics model",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -373,7 +508,11 @@
     "type": "Code manual",
     "url": "https://archive.org/stream/DTIC_ADB117104/DTIC_ADB117104_djvu.txt",
     "used_for": "Lumped-parameter IB code structure, pressure gradient options",
-    "workbenches": ["physics", "sim", "literature"],
+    "workbenches": [
+      "physics",
+      "sim",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -386,7 +525,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://www.mdpi.com/1996-1073/15/7/2680",
     "used_for": "Vieille / Saint Robert burning law r = beta*p^alpha",
-    "workbenches": ["physics", "sim", "literature"],
+    "workbenches": [
+      "physics",
+      "sim",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -399,7 +542,13 @@
     "type": "Field manual",
     "url": "https://man.fas.org/dod-101/sys/land/docs/fm6-40-ch3.htm",
     "used_for": "Nonstandard conditions; propellant temperature effect; standard 70 F; dead space & crest clearance",
-    "workbenches": ["sim", "firing", "iatg", "cuas", "literature"],
+    "workbenches": [
+      "sim",
+      "firing",
+      "iatg",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -412,7 +561,13 @@
     "type": "Training circular",
     "url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/tc3_09x81.pdf",
     "used_for": "Firing-table Table E MV corrections; MV calibration example; sheaf convergence",
-    "workbenches": ["firing", "sim", "physics", "cuas", "literature"],
+    "workbenches": [
+      "firing",
+      "sim",
+      "physics",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -425,7 +580,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://afpc.tamu.edu/courses/643/2018/reading/McKay-Beckman-Conover-1979-Latin-Hypercube.pdf",
     "used_for": "LHS variance reduction",
-    "workbenches": ["sim", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -438,7 +598,11 @@
     "type": "Secondary reference",
     "url": "https://en.wikipedia.org/wiki/Box%E2%80%93Muller_transform",
     "used_for": "Normal deviate generation",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -451,7 +615,11 @@
     "type": "Secondary reference",
     "url": "https://en.wikipedia.org/wiki/Rayleigh_distribution",
     "used_for": "Radial miss distribution for circular normal error & shotgun radial pellet density",
-    "workbenches": ["sim", "cuas", "literature"],
+    "workbenches": [
+      "sim",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -464,7 +632,12 @@
     "type": "NATO software overview",
     "url": "https://www.aop-37.org/img/S4-Overview-25Sep2024.pdf",
     "used_for": "Reference ballistic kernels (NABK) and FCI generator; STANAG 4144/4355 linkage",
-    "workbenches": ["sim", "firing", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "firing",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -477,7 +650,11 @@
     "type": "Industry technical paper",
     "url": "https://static.hornady.media/site/hornady/files/ballistic/hornady-4dof-technical-paper-v2.pdf",
     "used_for": "Small-arms trajectory with yaw of repose, spin drift, Sg",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -490,7 +667,10 @@
     "type": "Peer-reviewed review",
     "url": "https://www.sciencedirect.com/science/article/pii/0020722578900022",
     "used_for": "Ballistic-limit residual-velocity relation (Lambert-Jonas / Recht-Ipson)",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -503,7 +683,11 @@
     "type": "Conference paper",
     "url": "https://pdfs.semanticscholar.org/c1d1/eaa46f123b748d411a7f99b54e7cacc7ba97.pdf",
     "used_for": "Coefficient table k, b0, b1, a0, a1, a2",
-    "workbenches": ["physics", "validation", "literature"],
+    "workbenches": [
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -516,7 +700,11 @@
     "type": "Open-source verification note",
     "url": "https://github.com/emmettl/bombcad/blob/main/docs/reference-calculations.md",
     "used_for": "Flags K0 sign of middle positive-duration piece (-2.12492525216)",
-    "workbenches": ["iatg", "validation", "literature"],
+    "workbenches": [
+      "iatg",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -529,7 +717,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.2514/3.50387",
     "used_for": "Compressible subsonic-transonic-supersonic sphere drag curve Cd(M) for shotgun pellets, buckshot, TSS spheres & elevated fallout trajectories",
-    "workbenches": ["cuas", "3d", "literature"],
+    "workbenches": [
+      "cuas",
+      "3d",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -542,7 +734,10 @@
     "type": "Textbook",
     "url": "https://books.google.com/books?id=U_6iPwAACAAJ",
     "used_for": "Low-to-moderate Reynolds sphere drag correlations used for terminal pellet settling & falling shot deceleration",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -555,7 +750,11 @@
     "type": "Monograph / Ballistics treatise",
     "url": "https://en.wikipedia.org/wiki/Shotgun_ballistics",
     "used_for": "40-yard 30-inch pattern efficiency, choke constriction scaling, Journee maximum range law, and longitudinal shot-stringing physics",
-    "workbenches": ["cuas", "3d", "literature"],
+    "workbenches": [
+      "cuas",
+      "3d",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -568,7 +767,10 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1109/TAES.1970.310128",
     "used_for": "3-state position-velocity-acceleration Kalman tracking filter (alpha-beta-gamma) for evasive FPV/quadcopter lead prediction in C-UAS Module 1",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -581,7 +783,11 @@
     "type": "Textbook",
     "url": "https://doi.org/10.1002/0471221279",
     "used_for": "State prediction covariance during turret servo slew latency, sensor measurement noise weighting, and multi-sensor track fusion",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -594,7 +800,10 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1109/TAES.2006.1603402",
     "used_for": "Ku-band micro-Doppler rotor blade modulation model for multi-rotor drone detection and discrimination",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -607,7 +816,10 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1049/iet-rsn.2016.0063",
     "used_for": "Payload-loaded vs unloaded small UAV radar classification & detection range scaling in C-UAS Kill Chain Module 6",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -620,7 +832,10 @@
     "type": "Peer-reviewed conference paper",
     "url": "https://doi.org/10.1109/RADARCONF.2015.7411926",
     "used_for": "Aspect-angle RCS variability (-20 to -10 dBsm) and frontal vs beam presentation for quadcopters & fixed-wing loitering munitions",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -633,7 +848,10 @@
     "type": "Peer-reviewed survey",
     "url": "https://doi.org/10.1109/ACCESS.2020.3023473",
     "used_for": "End-to-end C-UAS detection (RF, acoustic, EO/IR, radar), confirmation latency budgets, and kinetic/soft-kill architecture taxonomy",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -646,7 +864,10 @@
     "type": "Peer-reviewed survey",
     "url": "https://doi.org/10.1109/ACCESS.2021.3065926",
     "used_for": "Layered defense C-UAS trade-offs (RF jamming failure against autonomous/fiber-optic threats vs kinetic last-ditch defeat)",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -659,7 +880,11 @@
     "type": "Reference handbook",
     "url": "https://www.accessengineeringlibrary.com/",
     "used_for": "Radar range equation (R ~ sigma^(1/4)), beamwidth angular variance, and counter-battery trajectory acquisition",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -672,7 +897,11 @@
     "type": "Textbook / monograph",
     "url": "https://doi.org/10.1007/978-1-4419-0790-5",
     "used_for": "Shoot-look-shoot multi-salvo cumulative Pk = 1 - prod(1-p_i), dynamic Weapon-Target Assignment (WTA), and layered defense leaker survival",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -685,7 +914,11 @@
     "type": "Safety regulation / pamphlet",
     "url": "https://armypubs.army.mil/ProductMaps/PubForm/Details.aspx?PUB_ID=104338",
     "used_for": "Surface Danger Zone (SDZ) cones, Dispersion/Ricochet boundaries, and Friendly No-Fire Zone (NFZ) conflict rules in C-UAS Modules 5, 7 & 12",
-    "workbenches": ["cuas", "iatg", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -698,7 +931,10 @@
     "type": "Textbook",
     "url": "https://doi.org/10.2514/4.105845",
     "used_for": "True Proportional Navigation (TPN), Augmented PN (APN), zero-effort miss (ZEM), and autopilot lag in Physics Lab 9",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -711,7 +947,10 @@
     "type": "Technical report",
     "url": "https://apps.dtic.mil/",
     "used_for": "Full 6-DoF rigid-body Euler/quaternion rotational dynamics, epicyclic nutation/precession, and Magnus stability in Physics Lab 11",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -724,7 +963,11 @@
     "type": "Textbook",
     "url": "https://us.artechhouse.com/",
     "used_for": "Friis propagation J/S jamming-to-signal ratio, GNSS burn-through range, and Semi-Active Laser (SAL) atmospheric extinction in Physics Lab 16 & C-UAS Module 10",
-    "workbenches": ["physics", "cuas", "literature"],
+    "workbenches": [
+      "physics",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -737,7 +980,10 @@
     "type": "Textbook",
     "url": "https://doi.org/10.1007/978-3-642-25305-8",
     "used_for": "Multi-layer composite armor defeat, ceramic dwell, Florence/Recht-Ipson residual energy, and tank gunnery APFSDS impact physics (Physics Labs 13 & 15)",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -750,7 +996,10 @@
     "type": "Primary defense literature",
     "url": "https://www.sciencedirect.com/",
     "used_for": "Asymmetric ERA sandwich flyer plate velocity (v_flyer), Held oblique plate mass disruption, and tandem precursor charge sequencing in Physics Lab 13",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -763,7 +1012,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1097/00005373-199603001-00006",
     "used_for": "Single-DOF viscoelastic thorax ODE (M, C, K), peak inward chest-wall velocity V_max, and Adjusted Severity of Injury Index (ASII) in IATG Tool 4 & TB-13",
-    "workbenches": ["iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -776,7 +1030,10 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1111/j.1749-6632.1968.tb11963.x",
     "used_for": "Structural building damage thresholds & Jarrett house-destruction scaling behind UNODA IATG QD & TB-10 criteria",
-    "workbenches": ["iatg", "literature"],
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -789,7 +1046,10 @@
     "type": "NATO / UN standard",
     "url": "https://www.un.org/disarmament/convarms/ammunition/iatg/",
     "used_for": "Arrhenius stabilizer depletion kinetics (DPA/EC), Equivalent Storage Temperature (T_eq), Semenov cook-off, and ISO 2859-1 lot sampling in IATG Tool 6",
-    "workbenches": ["iatg", "literature"],
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -802,7 +1062,12 @@
     "type": "NATO standard",
     "url": "https://quicksearch.dla.mil/",
     "used_for": "Multi-zone upper-air virtual temperature, hydrostatic pressure/density profiles, Ekman wind veer, and STANAG 4061/4082/6022 ballistic met weighting",
-    "workbenches": ["firing", "sim", "physics", "literature"],
+    "workbenches": [
+      "firing",
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -815,7 +1080,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1016/0041-5553(67)90144-9",
     "used_for": "Low-discrepancy Quasi-Monte Carlo Sobol sampling in core simulator, Physics Lab 6, and sensitivity convergence",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -828,7 +1097,11 @@
     "type": "Textbook",
     "url": "https://doi.org/10.1002/9780470725184",
     "used_for": "One-at-a-Time (OAT) perturbation Tornado sensitivity and artillery RMS finite-difference error propagation in C-UAS Module 11 & Simulator",
-    "workbenches": ["cuas", "sim", "literature"],
+    "workbenches": [
+      "cuas",
+      "sim",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -841,7 +1114,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1007/BFb0067700",
     "used_for": "Trust-region / nonlinear least-squares solver (scipy.optimize.least_squares) powering Field-Test Pattern, Chronograph & Drag Form-Factor Calibration (Module 13)",
-    "workbenches": ["cuas", "sim", "literature"],
+    "workbenches": [
+      "cuas",
+      "sim",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -854,7 +1131,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1029/2005RG000183",
     "used_for": "DEM grid interpolation, terrain slope calculation, ridge LOS ray-casting masking, and terrain-adjusted Fallout SDZ in C-UAS Module 7 & IATG Tool 7",
-    "workbenches": ["cuas", "iatg", "3d", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "3d",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -867,7 +1149,12 @@
     "type": "International standard",
     "url": "https://datatracker.ietf.org/doc/html/rfc7946",
     "used_for": "WGS84 local-to-geodetic tangent projection and RFC 7946 GeoJSON / KML 2.2 / CZML geospatial exports across Simulator, IATG & C-UAS Site Defense",
-    "workbenches": ["cuas", "iatg", "sim", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "sim",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -880,7 +1167,11 @@
     "type": "Treaty / UN technical standard",
     "url": "https://www.un.org/disarmament/convarms/ammunition/iatg/",
     "used_for": "Cluster submunition UXO residual contamination limits (Physics Lab 10) and Exposed Site / PES separation QD licensing matrices (IATG Tools 1 & 5)",
-    "workbenches": ["iatg", "physics", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -893,7 +1184,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1017/S0022112079000185",
     "used_for": "Experimental subsonic-to-supersonic sphere drag validation benchmarks across Re and Mach in aero_sphere.py and C-UAS fallout",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -906,7 +1202,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.2514/3.61409",
     "used_for": "Continuum and rarefied compressible sphere drag Cd(Re, M) transition correlation in aero_sphere.py",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -919,7 +1219,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.2514/1.28943",
     "used_for": "Stokes-to-inertia wave-drag blending function in sphere_drag_compressible preventing non-physical Re=1e4 jump",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -932,7 +1237,12 @@
     "type": "Textbook",
     "url": "https://doi.org/10.1017/CBO9781139047463",
     "used_for": "Smooth C1-continuous incompressible sphere drag Cd_inc(Re) from creeping Stokes flow through drag crisis (1e-3 <= Re <= 2e6)",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -945,7 +1255,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1016/0734-743X(94)80024-4",
     "used_for": "Forrestal-Frew spherical cavity-expansion concrete penetration (S = 82.6*fc^-0.544) & Modified NDRC perforation/scabbing in terminal_concrete.py",
-    "workbenches": ["physics", "validation", "literature"],
+    "workbenches": [
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -958,7 +1272,11 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1016/0022-5096(67)90010-5",
     "used_for": "1D hydrodynamic-strength rod erosion ODE (Yp, Rt) for APFSDS long-rod penetration in advanced_armor.py & Physics Lab 5/13",
-    "workbenches": ["physics", "validation", "literature"],
+    "workbenches": [
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -971,7 +1289,10 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1115/1.3636566",
     "used_for": "Analytical energy-conservation residual velocity curves TP-04 and ceramic backing perforation transitions",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -984,7 +1305,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1287/opre.12.1.51",
     "used_for": "Grubbs-Patnaik Wilson-Hilferty approximation and exact Craig quadrature benchmark for elliptical CEP50 in launch.py",
-    "workbenches": ["sim", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -997,7 +1323,12 @@
     "type": "Peer-reviewed paper",
     "url": "https://doi.org/10.1016/j.cpc.2009.09.018",
     "used_for": "First-order (S_i) and total-order (S_Ti) Sobol variance-decomposition estimators in stats.py",
-    "workbenches": ["sim", "physics", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1010,7 +1341,12 @@
     "type": "Safety handbook / standard",
     "url": "https://content.publicatiereeksgevaarlijkestoffen.nl/documents/PGS1/PGS1_1992_v1.pdf",
     "used_for": "TNO Green Book blast lung lethality, eardrum rupture, and fireball thermal dose probit functions in terminal_blast.py & Physics Lab 5",
-    "workbenches": ["iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1023,7 +1359,12 @@
     "type": "Handbook / textbook",
     "url": "https://www.osti.gov/biblio/6530310",
     "used_for": "Gurney constants, CJ detonation velocities, Composition A-3, PBXN-109, and HMX thermochemical parameters in explosives.json",
-    "workbenches": ["sim", "iatg", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "iatg",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1036,7 +1377,12 @@
     "type": "Primary empirical reports & standards",
     "url": "https://www.iso.org/standard/1141.html",
     "used_for": "Verified Mild Steel THOR residual mass exponent (-1.195), NATO test firing/safety standards, and ISO 2859-1 Table 2-A Ac/Re acceptance plans",
-    "workbenches": ["iatg", "physics", "validation", "literature"],
+    "workbenches": [
+      "iatg",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1049,7 +1395,11 @@
     "type": "PhD Thesis (University College London)",
     "url": "https://discovery.ucl.ac.uk/id/eprint/1382490/1/396689.pdf",
     "used_for": "Mach-only smooth-sphere shot cloud aerodynamics, random force dispersion, and atmospheric corrections for 12-gauge C-UAS modeling",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1062,7 +1412,12 @@
     "type": "Journal Article (AIAA Journal)",
     "url": "https://doi.org/10.2514/3.50387",
     "used_for": "Experimental sphere drag coefficient validation curves E-01..E-02 across subsonic, transonic, and supersonic Mach-Reynolds regimes",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1075,7 +1430,12 @@
     "type": "Journal Article (Journal of Applied Mechanics)",
     "url": "https://doi.org/10.1115/1.3636566",
     "used_for": "Residual velocity vs. striking velocity model, component V50 perforation threshold, and oblique ricochet cutoff for UAV structure impacts",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1088,7 +1448,11 @@
     "type": "Engineering Standard (ASME V&V 20)",
     "url": "https://www.asme.org/codes-standards/find-codes-standards/v-v-20-standard-verification-validation-computational-fluid-dynamics-heat-transfer",
     "used_for": "Comparison error |E| vs validation uncertainty u_val formulation for C-UAS blind holdout model validation",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1101,7 +1465,11 @@
     "type": "Reference Monograph (Cambridge University Press)",
     "url": "https://doi.org/10.1017/CBO9780511760396",
     "used_for": "Ferson-Oberkampf Area Validation Metric (AVM), nested epistemic x aleatory P-box uncertainty propagation, and FAIR validation dossiers",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1114,7 +1482,11 @@
     "type": "Journal Article (Annals of Mathematical Statistics)",
     "url": "https://doi.org/10.1214/aoms/1177731118",
     "used_for": "Exact Sequential Probability Ratio Test (SPRT) log-likelihood stopping boundaries for live-fire C-UAS range trials",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1127,7 +1499,11 @@
     "type": "Journal Article (Biometrika)",
     "url": "https://doi.org/10.1093/biomet/26.4.404",
     "used_for": "Exact two-sided binomial Clopper-Pearson confidence intervals on live-fire shoot-down probability",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1140,7 +1516,12 @@
     "type": "Technical Note (NASA)",
     "url": "https://ntrs.nasa.gov/citations/19760010241",
     "used_for": "Continuum smooth-sphere drag lookup table EB-T01 Cd(M) across Mach 0.1-2.0 in cuas_ballistics_v2.py",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1153,7 +1534,11 @@
     "type": "Naval Ordnance Laboratory Technical Report",
     "url": "https://ntrs.nasa.gov/citations/19720017345",
     "used_for": "Transonic Re=10000 benchmark sphere drag lookup table EB-T02 for small shotshell pellets",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1166,7 +1551,12 @@
     "type": "Peer-reviewed paper (Metrologia)",
     "url": "https://doi.org/10.1088/0026-1394/45/2/004",
     "used_for": "Moist-air density equation AT-F04 accounting for vapor compressibility and relative humidity",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1179,7 +1569,11 @@
     "type": "Industry Standard",
     "url": "https://saami.org/",
     "used_for": "Shotshell 3-ft / 8-ft instrumental velocity back-correction and proportional propellant-gas recoil factor (fg=1.50/1.25 + wad mass)",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1192,7 +1586,12 @@
     "type": "Peer-reviewed paper (Composite Structures)",
     "url": "https://doi.org/10.1016/S0263-8223(00)00064-7",
     "used_for": "Analytical ballistic limit V_bl equation for CFRP/FRP composite drone frames in wen_2000_frp_ballistic_limit",
-    "workbenches": ["cuas", "physics", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1205,7 +1604,10 @@
     "type": "FAA Technical Report",
     "url": "https://rosap.ntl.bts.gov/view/dot/94439",
     "used_for": "Empirical shear-plugging Cs moduli for Aluminum, Ti-6Al-4V, SS321, and CFRP Nomex with TE-C09 fragment-mass caveat",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1218,7 +1620,11 @@
     "type": "Technical Monograph / Lecture Notes",
     "url": "https://calhoun.nps.edu/server/api/core/bitstreams/cd8074f7-6c94-4afa-96e7-f23a057befe5/content",
     "used_for": "Closed-form shared-error vs independent-error salvo bounds, SULR/SOLR optimal pattern limits, and correlated allocation",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1231,7 +1637,11 @@
     "type": "Naval Weapons Laboratory Technical Report",
     "url": "https://archive.org/stream/DTIC_AD0901556/DTIC_AD0901556_djvu.txt",
     "used_for": "Two-level correlated salvo ring patterning model HP-F31 verifying optimal pattern radius vs artificial dispersion",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1244,7 +1654,11 @@
     "type": "Peer-reviewed paper (Science & Global Security)",
     "url": "https://doi.org/10.1080/08929880008426475",
     "used_for": "Optimal Shoot-Look-Shoot interceptor salvo sizing thresholds HP-F39 in cuas_rigor.py",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1257,7 +1671,11 @@
     "type": "Range Safety Standard",
     "url": "https://www.trmc.osd.mil/",
     "used_for": "Blunt casualty (14.91 J), fatality (33.89 J / 18.98 J), and chunky penetration casualty (7.145 J/cm^2) thresholds in Stage 3 SDZ",
-    "workbenches": ["cuas", "iatg", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1270,7 +1688,11 @@
     "type": "Peer-reviewed paper (Int. J. Legal Medicine)",
     "url": "https://doi.org/10.1007/s00414-022-02936-5",
     "used_for": "Skin penetration (10.0 J/cm^2) and ocular (3.0 J/cm^2) falling-shot hazard criteria in cuas_safety_envelope.py",
-    "workbenches": ["cuas", "iatg", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1283,7 +1705,11 @@
     "type": "Military Range Safety Doctrine",
     "url": "https://home.army.mil/knox/1817/4863/2551/AR_385-63_Range_Safety.pdf",
     "used_for": "Reference Distance X templates (1073 m / 275 m) and UK JSP 403 Cone of Fire overlays (+80 mils az / +200 mils el) as scoping aids",
-    "workbenches": ["cuas", "iatg", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-SRC"
   },
   {
@@ -1296,7 +1722,11 @@
     "type": "Peer-reviewed paper (The American Statistician 52(2), 119-126)",
     "url": "https://doi.org/10.1080/00031305.1998.10480550",
     "used_for": "Wilson score and Agresti-Coull binomial confidence intervals in cuas_rigor.py",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1309,7 +1739,11 @@
     "type": "Peer-reviewed paper (Int. J. Aviation, Aeronautics, and Aerospace 3(3), Art. 1)",
     "url": "https://doi.org/10.15394/ijaaa.2016.1120",
     "used_for": "Falling UAS debris terminal velocity and kinetic impact energy equation SE-F04 in cuas_safety_envelope.py",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1322,7 +1756,11 @@
     "type": "Peer-reviewed paper (IEEE Access 8, 48958-48969)",
     "url": "https://doi.org/10.1109/ACCESS.2020.2979339",
     "used_for": "Anechoic chamber drone RCS empirical priors (EP-01..EP-06) and radar target signature presets",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1335,7 +1773,11 @@
     "type": "Peer-reviewed conference paper (ICPR 2021 / arXiv:2007.07396)",
     "url": "https://doi.org/10.1109/ICPR48806.2021.9413241",
     "used_for": "EO/IR/acoustic multimodal C-UAS detection range priors (EP-07..EP-10) in cuas_mission.py",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1348,7 +1790,11 @@
     "type": "Peer-reviewed paper (Sensors 19(7), 1517)",
     "url": "https://doi.org/10.3390/s19071517",
     "used_for": "X/Ku-band multirotor radar RCS, optical/LWIR contrasts, and sensor range priors (EP-11..EP-13)",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1361,7 +1807,14 @@
     "type": "Peer-reviewed paper (AIAA Journal 60(2), 587-597)",
     "url": "https://doi.org/10.2514/1.J060648",
     "used_for": "Universal closed-form sphere drag Cd(Re, M) equation EA-04 across continuum, transonic shock, and rarefied regimes",
-    "workbenches": ["sim", "3d", "cuas", "explainer", "validation", "literature"],
+    "workbenches": [
+      "sim",
+      "3d",
+      "cuas",
+      "explainer",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1374,7 +1827,11 @@
     "type": "Peer-reviewed paper (Applied Composite Materials)",
     "url": "https://doi.org/10.1007/s10443-025-10344-2",
     "used_for": "Composite laminate ballistic limit V50 priors (EP-18..EP-21) and CFRP frame perforation validation",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1387,7 +1844,11 @@
     "type": "Peer-reviewed paper (Measurement Science Review 26)",
     "url": "https://doi.org/10.2478/msr-2026-0012",
     "used_for": "Shotgun C-UAS angular dispersion sigma_theta and barrel velocity priors (EP-22..EP-25)",
-    "workbenches": ["cuas", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1400,7 +1861,10 @@
     "type": "Peer-reviewed review (IET Radar, Sonar & Navigation 9(9), 1140-1146)",
     "url": "https://doi.org/10.1049/iet-rsn.2015.0118",
     "used_for": "Rotor blade-pass micro-Doppler flash bandwidth, coherent SNR gain, and radar detection scaling SE-03",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1413,7 +1877,12 @@
     "type": "Peer-reviewed paper (Technometrics 33(2), 161-174)",
     "url": "https://doi.org/10.1080/00401706.1991.10484804",
     "used_for": "Morris elementary effects global screening (mu*, sigma) in cuas_v21_science.py and VV-06",
-    "workbenches": ["cuas", "sim", "validation", "literature"],
+    "workbenches": [
+      "cuas",
+      "sim",
+      "validation",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1426,7 +1895,10 @@
     "type": "Peer-reviewed paper (Operations Research 52(3), 454-463)",
     "url": "https://doi.org/10.1287/opre.1030.0086",
     "used_for": "Multi-target Gittins priority index for shoot-look-shoot weapon allocation in cuas_rigor.py (FC-05)",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1439,7 +1911,11 @@
     "type": "Peer-reviewed review (Int. J. Impact Engineering 32(1-4), 224-284)",
     "url": "https://doi.org/10.1016/j.ijimpeng.2005.04.005",
     "used_for": "Unified NDRC and Forrestal concrete penetration, perforation, and scabbing thresholds in terminal_concrete.py",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1452,7 +1928,11 @@
     "type": "Peer-reviewed paper (J. Acoustical Society of America 97(1), 680-683)",
     "url": "https://doi.org/10.1121/1.412989",
     "used_for": "ISO 9613 atmospheric acoustic absorption and urban canyon reverberation attenuation SE-07 / SE-08",
-    "workbenches": ["cuas", "iatg", "literature"],
+    "workbenches": [
+      "cuas",
+      "iatg",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1465,7 +1945,12 @@
     "type": "Reference textbook (Springer / Kluwer Academic Publishers)",
     "url": "https://doi.org/10.1007/978-94-009-3027-8",
     "used_for": "Neutral atmospheric surface-layer logarithmic wind shear profile EA-05 in cuas_ballistics_v2.py",
-    "workbenches": ["cuas", "sim", "firing", "literature"],
+    "workbenches": [
+      "cuas",
+      "sim",
+      "firing",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1478,7 +1963,11 @@
     "type": "Peer-reviewed paper (Computer Methods in Applied Mechanics and Engineering 197(29-32), 2408-2430)",
     "url": "https://doi.org/10.1016/j.cma.2007.07.030",
     "used_for": "Area Validation Metric (AVM) comparing empirical EDF and simulation CDF in cuas_scientific_vv.py (VV-02)",
-    "workbenches": ["validation", "cuas", "literature"],
+    "workbenches": [
+      "validation",
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1491,7 +1980,10 @@
     "type": "Reference monograph (MIT Press)",
     "url": "https://doi.org/10.7551/mitpress/3206.001.0001",
     "used_for": "Matern-5/2 covariance kernel and GP LOO-CV surrogate optimization in cuas_v21_science.py (VV-08)",
-    "workbenches": ["cuas", "literature"],
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1504,7 +1996,12 @@
     "type": "Peer-reviewed paper (Philosophical Magazine Series 5, 36(223), 507-531)",
     "url": "https://doi.org/10.1080/14786449308620508",
     "used_for": "Sutherland three-constant air dynamic viscosity equation EA-01 in aero_sphere.py and cuas_ballistics_v2.py",
-    "workbenches": ["sim", "cuas", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1517,7 +2014,11 @@
     "type": "Peer-reviewed paper (Proceedings of the IRE 34(5), 254-256)",
     "url": "https://doi.org/10.1109/JRPROC.1946.234568",
     "used_for": "Free-space RF path loss and ESM link budget equations SE-04 / SE-05 in electronic_warfare.py and cuas_mission.py",
-    "workbenches": ["cuas", "physics", "literature"],
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1530,7 +2031,11 @@
     "type": "Peer-reviewed paper (Int. J. Impact Engineering 21(6), 489-497)",
     "url": "https://doi.org/10.1016/S0734-743X(98)00008-6",
     "used_for": "Empirical dimensionless resistance factor S(fc') in Forrestal-Frew concrete tunnel equation CU-08",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1543,7 +2048,11 @@
     "type": "Peer-reviewed paper (Nuclear Engineering and Design 37(2), 183-203)",
     "url": "https://doi.org/10.1016/0029-5493(76)90015-7",
     "used_for": "Modified NDRC concrete depth, perforation thickness hp, and back-face scabbing thickness hs in terminal_concrete.py (CU-09)",
-    "workbenches": ["sim", "physics", "literature"],
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   },
   {
@@ -1556,7 +2065,314 @@
     "type": "Peer-reviewed paper (Combustion, Explosion, and Shock Waves 2(2), 63-66)",
     "url": "https://doi.org/10.1007/BF00749237",
     "used_for": "Tate-Alekseevskii eroding long-rod hydrodynamic penetration equation CU-10 in advanced_armor.py",
-    "workbenches": ["physics", "literature"],
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S121",
+    "title": "Optical Resolution Through a Randomly Inhomogeneous Medium for Very Long and Very Short Exposures",
+    "authors": "David L. Fried",
+    "year": 1966,
+    "doi": "10.1364/josa.56.001372",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Peer-reviewed paper (J. Optical Society of America 56(10), 1372-1379)",
+    "url": "https://doi.org/10.1364/josa.56.001372",
+    "used_for": "Fried atmospheric coherence diameter r0 and turbulent beam spread SE-12 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S122",
+    "title": "Laser Beam Propagation through Random Media (2nd ed.)",
+    "authors": "Larry C. Andrews, Ronald L. Phillips",
+    "year": 2005,
+    "doi": "10.1117/3.626196",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Reference monograph (SPIE Press)",
+    "url": "https://doi.org/10.1117/3.626196",
+    "used_for": "Rytov variance and saturated scintillation index SE-13 plus HEL turbulence spread SE-12 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S123",
+    "title": "High-power laser propagation: Thermal blooming",
+    "authors": "David C. Smith",
+    "year": 1977,
+    "doi": "10.1109/proc.1977.10809",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Peer-reviewed paper (Proceedings of the IEEE 65(12), 1679-1714)",
+    "url": "https://doi.org/10.1109/proc.1977.10809",
+    "used_for": "Thermal blooming distortion number N_D and Strehl ratio SE-14 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S124",
+    "title": "High Power Microwaves",
+    "authors": "James N. Benford, John A. Swegle, Edl Schamiloglu",
+    "year": 2007,
+    "doi": "10.1201/9781003287704",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Reference monograph (CRC Press / Taylor & Francis)",
+    "url": "https://doi.org/10.1201/9781003287704",
+    "used_for": "HPM far-field power density and RMS electric field SE-15 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S125",
+    "title": "Susceptibility of Electronic Systems to High-Power Microwaves: Summary of Test Experience",
+    "authors": "Mats G. Backstrom, Karl-Gunnar Lovstrand",
+    "year": 2004,
+    "doi": "10.1109/temc.2004.831814",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Peer-reviewed paper (IEEE Trans. Electromagnetic Compatibility 46(3), 396-403)",
+    "url": "https://doi.org/10.1109/temc.2004.831814",
+    "used_for": "HPM avionics upset thresholds SE-15 / SE-16 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S126",
+    "title": "Susceptibility of Some Electronic Equipment to HPEM Threats",
+    "authors": "D. Nitsch, M. Camp, Frank Sabath, J. L. ter Haseborg, H. Garbe",
+    "year": 2004,
+    "doi": "10.1109/temc.2004.831842",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Peer-reviewed paper (IEEE Trans. Electromagnetic Compatibility 46(3), 380-389)",
+    "url": "https://doi.org/10.1109/temc.2004.831842",
+    "used_for": "Multi-pulse Weibull avionics upset probability SE-16 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S127",
+    "title": "Thermo-chemical erosion in gun barrels",
+    "authors": "Bryan Lawton",
+    "year": 2001,
+    "doi": "10.1016/s0043-1648(01)00738-4",
+    "category": "Interior Ballistics & Propulsion",
+    "type": "Peer-reviewed paper (Wear 251, 827-838)",
+    "url": "https://doi.org/10.1016/s0043-1648(01)00738-4",
+    "used_for": "Arrhenius bore erosion rate and barrel life IB-09 in cuas_mission.py",
+    "workbenches": [
+      "cuas",
+      "sim",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S128",
+    "title": "Barrel Heating in Hypervelocity Powder Guns",
+    "authors": "Jon J. Yagla, George A. Anderson",
+    "year": 2022,
+    "doi": "10.12783/ballistics22/36093",
+    "category": "Interior Ballistics & Propulsion",
+    "type": "Peer-reviewed conference paper (International Symposium on Ballistics)",
+    "url": "https://doi.org/10.12783/ballistics22/36093",
+    "used_for": "Convective-radiative barrel cooling rate IB-10 in cuas_mission.py",
+    "workbenches": [
+      "cuas",
+      "sim",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S129",
+    "title": "The diffraction of sound pulses I. Diffraction by a semi-infinite plane",
+    "authors": "Frederick Gerard Friedlander",
+    "year": 1946,
+    "doi": "10.1098/rspa.1946.0046",
+    "category": "Blast & Detonation Physics",
+    "type": "Peer-reviewed paper (Proc. Royal Society London A 186, 322-344)",
+    "url": "https://doi.org/10.1098/rspa.1946.0046",
+    "used_for": "Exact Friedlander decay constant b inversion TB-17 in terminal_blast.py",
+    "workbenches": [
+      "sim",
+      "iatg",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S130",
+    "title": "Innovative Technologies for Controlled Fragmentation Warheads",
+    "authors": "Domenico Villano, Francesco Galliccia",
+    "year": 2013,
+    "doi": "10.1115/1.4023341",
+    "category": "Fragmentation & Terminal Effects",
+    "type": "Peer-reviewed paper (J. Applied Mechanics 80(3), 031802)",
+    "url": "https://doi.org/10.1115/1.4023341",
+    "used_for": "Dynamic velocity-coupled controlled fragmentation spray TF-16 in terminal_frag.py",
+    "workbenches": [
+      "sim",
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S131",
+    "title": "Terminal Ballistics",
+    "authors": "Zvi Rosenberg, Erez Dekel",
+    "year": 2012,
+    "doi": "10.1007/978-3-642-25305-8",
+    "category": "Terminal Effects & Armor Penetration",
+    "type": "Reference monograph (Springer)",
+    "url": "https://doi.org/10.1007/978-3-642-25305-8",
+    "used_for": "Cavity-expansion rigid-penetrator perforation limit TP-07 in advanced_armor.py",
+    "workbenches": [
+      "physics",
+      "sim",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S132",
+    "title": "Analytical modelling of normal and oblique ballistic impact on ceramic/metal lightweight armours",
+    "authors": "Ramon Zaera, Vicente Sanchez-Galvez",
+    "year": 1998,
+    "doi": "10.1016/s0734-743x(97)00035-3",
+    "category": "Terminal Effects & Armor Penetration",
+    "type": "Peer-reviewed paper (Int. J. Impact Engineering 21(3), 133-148)",
+    "url": "https://doi.org/10.1016/s0734-743x(97)00035-3",
+    "used_for": "Ceramic-composite armor V50 ballistic limit TP-08 in advanced_armor.py",
+    "workbenches": [
+      "physics",
+      "sim",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S133",
+    "title": "Engineering Models in High-Speed Penetration Mechanics and Their Applications",
+    "authors": "Gabi Ben-Dor, Anatoly Dubinsky, Tov Elperin",
+    "year": 2018,
+    "doi": "10.1142/11077",
+    "category": "Terminal Effects & Armor Penetration",
+    "type": "Reference monograph (World Scientific)",
+    "url": "https://doi.org/10.1142/11077",
+    "used_for": "Unified metallic & ceramic penetration ballistic limit models TP-07 / TP-08",
+    "workbenches": [
+      "physics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S134",
+    "title": "Experimental Study of Quadcopter Acoustics and Performance at Static Thrust Conditions",
+    "authors": "Nanyaporn Intaratep, William N. Alexander, William J. Devenport, Seth M. Grace, Amanda Dropkin",
+    "year": 2016,
+    "doi": "10.2514/6.2016-2873",
+    "category": "C-UAS Sensors, Radar & Guidance",
+    "type": "Peer-reviewed conference paper (22nd AIAA/CEAS Aeroacoustics Conference)",
+    "url": "https://doi.org/10.2514/6.2016-2873",
+    "used_for": "Multirotor momentum-theory hover power and acoustic SPL scaling CU-15 in cuas_drone_ops.py",
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S135",
+    "title": "A salvo model of warships in missile combat used to evaluate their staying power",
+    "authors": "Wayne P. Hughes Jr.",
+    "year": 1995,
+    "doi": "10.1002/1520-6750(199503)42:2<267::aid-nav3220420209>3.0.co;2-y",
+    "category": "Monte Carlo, UQ & Optimization",
+    "type": "Peer-reviewed paper (Naval Research Logistics 42(2), 267-289)",
+    "url": "https://doi.org/10.1002/1520-6750(199503)42:2<267::aid-nav3220420209>3.0.co;2-y",
+    "used_for": "Deterministic/stochastic salvo attrition & saturation threshold CU-16 in systems_engineering.py",
+    "workbenches": [
+      "cuas",
+      "reports",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S136",
+    "title": "A Stochastic Salvo Model for Naval Surface Combat",
+    "authors": "Michael J. Armstrong",
+    "year": 2005,
+    "doi": "10.1287/opre.1040.0195",
+    "category": "Monte Carlo, UQ & Optimization",
+    "type": "Peer-reviewed paper (Operations Research 53(5), 830-841)",
+    "url": "https://doi.org/10.1287/opre.1040.0195",
+    "used_for": "Stochastic salvo leaker tail probability CU-16 in systems_engineering.py",
+    "workbenches": [
+      "cuas",
+      "reports",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S137",
+    "title": "Multiple Attribute Decision Making: Methods and Applications",
+    "authors": "Ching-Lai Hwang, Kwangsun Yoon",
+    "year": 1981,
+    "doi": "10.1007/978-3-642-48318-9",
+    "category": "Statistical Quality Control & Sampling",
+    "type": "Reference monograph (Springer Lecture Notes in Economics and Mathematical Systems 186)",
+    "url": "https://doi.org/10.1007/978-3-642-48318-9",
+    "used_for": "TOPSIS multi-criteria closeness coefficient VV-11 in systems_engineering.py",
+    "workbenches": [
+      "reports",
+      "cuas",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S138",
+    "title": "Evaluation of measurement data - Guide to the expression of uncertainty in measurement (JCGM 100:2008 GUM)",
+    "authors": "BIPM / JCGM Working Group 1",
+    "year": 2008,
+    "doi": "10.59161/jcgm100-2008e",
+    "category": "Statistical Quality Control & Sampling",
+    "type": "International metrology standard (JCGM 100:2008)",
+    "url": "https://doi.org/10.59161/jcgm100-2008e",
+    "used_for": "GUM combined/expanded uncertainty VV-09, central FD sensitivity VV-12 & Student-t coverage VV-13",
+    "workbenches": [
+      "validation",
+      "reports",
+      "literature"
+    ],
     "verification_status": "VERIFIED-DOI"
   }
 ]

@@ -1,4 +1,4 @@
-"""Unified namespace exporting all 152 pure formula functions from the Knowledge Base."""
+"""Unified namespace exporting all 166 pure formula functions from the Knowledge Base."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from ammo_mc.equations_library import (
     cu_12_dead_drone_carry_range,
     cu_13_multirotor_attitude_tilt,
     cu_14_airburst_cone_pk,
+    cu_15_multirotor_power_and_acoustic_spl,
+    cu_16_salvo_swarm_attrition,
     ea_01_sutherland_viscosity,
     ea_02_cipm2007_air_density,
     ea_03_morrison_sphere_drag,
@@ -39,6 +41,8 @@ from ammo_mc.equations_library import (
     fc_07_arrhenius_stabilizer_rate,
     fc_08_frank_kamenetskii_delta,
     get_equation_catalog,
+    ib_09_lawton_barrel_erosion,
+    ib_10_barrel_convective_radiative_cooling,
     se_01_radar_range_equation,
     se_02_projectile_rcs_po,
     se_03_rotor_micro_doppler,
@@ -50,8 +54,17 @@ from ammo_mc.equations_library import (
     se_09_acoustic_ray_refraction,
     se_10_hel_dwell_time,
     se_11_ew_jammer_js_ratio,
+    se_12_fried_coherence_turbulent_spread,
+    se_13_rytov_scintillation_variance,
+    se_14_thermal_blooming_strehl,
+    se_15_hpm_far_field_strength,
+    se_16_hpm_multipulse_upset_pk,
     sweep_sandbox_equation,
     sweep_sandbox_equation_2d,
+    tb_17_friedlander_decay_inversion,
+    tf_16_controlled_frag_dynamic_spray,
+    tp_07_rosenberg_dekel_perforation,
+    tp_08_zaera_florence_ceramic_armor,
     vv_01_asme_vv20_validation,
     vv_02_ferson_oberkampf_avm,
     vv_03_wald_sprt,
@@ -64,6 +77,7 @@ from ammo_mc.equations_library import (
     vv_10_mc_sample_size_convergence,
     vv_11_topsis_closeness,
     vv_12_gum_finite_diff_sensitivity,
+    vv_13_gum_student_t_coverage,
 )
 from ammo_mc.environment import eb_03_mach_sound_speed, eb_04_isa_atmosphere
 from ammo_mc.exterior import (

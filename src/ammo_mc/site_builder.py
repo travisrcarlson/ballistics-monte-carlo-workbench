@@ -3,7 +3,7 @@
 Zero-build generator creating responsive HTML5 pages for:
   - `index.html` (Portal landing page, live V&V KPIs, animated showcase GIFs)
   - `equations.html` (Searchable 143-equation LaTeX compendium with domain filters)
-  - `literature.html` (Searchable 120-source DOI bibliography + `.bib` download)
+  - `literature.html` (Searchable 138-source DOI bibliography + `.bib` download)
   - `explainers.html` + standalone interactive HTML5 physics explainers
   - `vv_certificate.html` (Live ASME/workbook V&V audit certificate)
   - `SCIENTIFIC_EQUATIONS.md` & `ammo_mc_references.bib`
@@ -283,8 +283,8 @@ def build_static_docs_site(
         + f"<div class='kpi'><small>Workbook Checks</small><b>{vv_sum['workbook_excel_passed']} / {vv_sum['workbook_total']}</b></div>"
         + "</div>"
         + "<div class='grid'>"
-        + "<div class='card'><h3>Equations Compendium</h3><p>Filter all 143 LaTeX equations, variables, validity envelopes, and Python symbols.</p><a href='equations.html'>Open Equations &rarr;</a></div>"
-        + "<div class='card'><h3>Literature &amp; BibTeX</h3><p>Browse 120 CrossRef/OpenAlex-verified standards, textbooks, and papers.</p><a href='literature.html'>Open Literature &rarr;</a></div>"
+        + "<div class='card'><h3>Equations Compendium</h3><p>Filter all 166 LaTeX equations, variables, validity envelopes, and Python symbols.</p><a href='equations.html'>Open Equations &rarr;</a></div>"
+        + "<div class='card'><h3>Literature &amp; BibTeX</h3><p>Browse 138 CrossRef/OpenAlex-verified standards, textbooks, and papers.</p><a href='literature.html'>Open Literature &rarr;</a></div>"
         + "<div class='card'><h3>HTML5 Physics Explainers</h3><p>Interactive Eötvös, C-UAS Lead, Mach-Stem, and 6-DoF Epicyclic animations.</p><a href='explainers.html'>Open Explainers &rarr;</a></div>"
         + "<div class='card'><h3>V&amp;V Audit Certificate</h3><p>Inspect B-01..B-25 and V-01a..V-12 verification tolerances and residuals.</p><a href='vv_certificate.html'>Open Certificate &rarr;</a></div>"
         + "</div>"

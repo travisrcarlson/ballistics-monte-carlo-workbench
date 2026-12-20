@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="2.9.0",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -145,7 +145,7 @@ def _verify_api_auth(
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "2.9.0"
+    version: str = "3.0.0"
     uptime_seconds: float
     use_limitation: str = USE_LIMITATION_NOTICE
 
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="2.9.0",
+        version="3.0.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -213,7 +213,7 @@ def list_sandbox_equations() -> dict[str, Any]:
 def get_formulas_markdown_compendium(
     domain: Optional[str] = Query(None, description="Optional physics module filter"),
 ) -> PlainTextResponse:
-    """Return full GitHub-ready Markdown + LaTeX compendium of all 140 formulas and 120 sources."""
+    """Return full GitHub-ready Markdown + LaTeX compendium of all 166 formulas and 138 sources."""
     from ammo_mc.literature import export_equations_markdown
 
     return PlainTextResponse(content=export_equations_markdown(domain=domain), media_type="text/markdown")
@@ -2253,4 +2253,82 @@ def post_reports_bundle(req: ScientificReportRequest) -> Response:
         content=zip_bytes,
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{req.document_id}_bundle.zip"'},
+    )
+
+
+class CuasHpmRequest(BaseModel):
+    slant_range_m: float = Field(default=250.0, ge=10.0, le=5000.0)
+    drone_model: str = Field(default="fpv_7in_18cm_pg7m")
+    erp_gw: float = Field(default=25.0, ge=0.1, le=200.0)
+    n_pulses: int = Field(default=20, ge=1, le=500)
+    hardened_avionics: bool = Field(default=False)
+    weather: str = Field(default="clear_day")
+
+
+class SwarmAttritionRequest(BaseModel):
+    n_attackers: int = Field(default=12, ge=1, le=200)
+    defender_shots: int = Field(default=18, ge=0, le=500)
+    pk_per_shot: float = Field(default=0.72, ge=0.0, le=1.0)
+    drone_cost_usd: float = Field(default=650.0, ge=1.0)
+    shot_cost_usd: float = Field(default=4.0, ge=0.0)
+
+
+class CeramicArmorRequest(BaseModel):
+    proj_mass_g: float = Field(default=9.5, ge=0.5, le=200.0)
+    proj_diam_mm: float = Field(default=7.62, ge=2.0, le=40.0)
+    penetrator_len_mm: float = Field(default=28.0, ge=4.0, le=200.0)
+    ceramic_thk_mm: float = Field(default=8.0, ge=0.0, le=60.0)
+    backing_thk_mm: float = Field(default=6.0, ge=1.0, le=50.0)
+    rha_plate_mm: float = Field(default=20.0, ge=2.0, le=150.0)
+    obliquity_deg: float = Field(default=0.0, ge=0.0, le=70.0)
+
+
+@app.post("/cuas/hpm", tags=["C-UAS", "Effectors"], dependencies=[Depends(_verify_api_auth)])
+def post_cuas_hpm(req: CuasHpmRequest) -> dict[str, Any]:
+    """Evaluate High-Power Microwave (HPM) far-field E-field and multi-pulse upset Pk."""
+    from ammo_mc.cuas_drone_ops import evaluate_hpm_effector_engagement
+
+    return _to_json_safe(
+        evaluate_hpm_effector_engagement(
+            slant_range_m=req.slant_range_m,
+            drone_model=req.drone_model,
+            erp_gw=req.erp_gw,
+            n_pulses=req.n_pulses,
+            hardened_avionics=req.hardened_avionics,
+            weather=req.weather,
+        )
+    )
+
+
+@app.post("/systems/swarm-attrition", tags=["Systems Engineering"], dependencies=[Depends(_verify_api_auth)])
+def post_systems_swarm_attrition(req: SwarmAttritionRequest) -> dict[str, Any]:
+    """Evaluate Hughes-Armstrong stochastic salvo-attrition & saturation threshold (CU-16)."""
+    from ammo_mc.systems_engineering import evaluate_swarm_salvo_attrition
+
+    return _to_json_safe(
+        evaluate_swarm_salvo_attrition(
+            n_attackers=req.n_attackers,
+            defender_shots=req.defender_shots,
+            pk_per_shot=req.pk_per_shot,
+            drone_cost_usd=req.drone_cost_usd,
+            shot_cost_usd=req.shot_cost_usd,
+        )
+    )
+
+
+@app.post("/armor/ceramic-v50", tags=["Terminal Effects"], dependencies=[Depends(_verify_api_auth)])
+def post_armor_ceramic_v50(req: CeramicArmorRequest) -> dict[str, Any]:
+    """Compare Zaera-Florence ceramic armor V50 (TP-08) against Rosenberg-Dekel RHA limit (TP-07)."""
+    from ammo_mc.advanced_armor import evaluate_ceramic_composite_armor_v50
+
+    return _to_json_safe(
+        evaluate_ceramic_composite_armor_v50(
+            proj_mass_g=req.proj_mass_g,
+            proj_diam_mm=req.proj_diam_mm,
+            penetrator_len_mm=req.penetrator_len_mm,
+            ceramic_thk_mm=req.ceramic_thk_mm,
+            backing_thk_mm=req.backing_thk_mm,
+            rha_plate_mm=req.rha_plate_mm,
+            obliquity_deg=req.obliquity_deg,
+        )
     )

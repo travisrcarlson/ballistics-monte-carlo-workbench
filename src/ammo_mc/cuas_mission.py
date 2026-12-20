@@ -1571,11 +1571,19 @@ def simulate_cuas_sustained_logistics_mc(
             wave_accum[w_idx]["reloads"] += w_reloads
             wave_accum[w_idx]["jams"] += w_jams
 
-            # Cool down between waves (skip after final wave)
+            # Cool down between waves using IB-10 nonlinear convective-radiative model
             if w_idx < n_waves - 1:
+                from ammo_mc.equations_library import ib_10_barrel_convective_radiative_cooling
+
                 cool_dt = max(wave_interval_s - 8.0, 1.0)
                 t_clock_s += cool_dt
-                temp_c = float(ambient_temp_c) + (temp_c - float(ambient_temp_c)) * math.exp(-cool_dt / tau_cool_s)
+                cool_info = ib_10_barrel_convective_radiative_cooling(
+                    temp_c=temp_c,
+                    ambient_c=float(ambient_temp_c),
+                    barrel_mass_kg=float(barrel_mass_kg),
+                )
+                tau_nl = max(10.0, float(cool_info["tau_eff_s"]))
+                temp_c = float(ambient_temp_c) + (temp_c - float(ambient_temp_c)) * math.exp(-cool_dt / tau_nl)
                 if t_idx == 0:
                     walk_mrad = 0.045 * max(0.0, temp_c - 100.0) ** 1.15
                     sample_timeline.append(
@@ -1599,6 +1607,11 @@ def simulate_cuas_sustained_logistics_mc(
     mean_cost_total = mean_rds * float(ammo_spec["unit_cost_usd"])
     cost_per_kill = mean_cost_total / mean_kills
     mean_peak_c = float(np.mean(trial_peaks_c))
+    from ammo_mc.equations_library import ib_09_lawton_barrel_erosion
+
+    erosion_info = ib_09_lawton_barrel_erosion(t_max_k=max(650.0, 920.0 + 1.8 * mean_peak_c))
+    rds_per_barrel = mean_rds / max(1, int(n_barrels))
+    cum_wear_um = rds_per_barrel * float(erosion_info["wear_um_per_round"])
 
     wave_records = [
         {
@@ -1681,6 +1694,8 @@ def simulate_cuas_sustained_logistics_mc(
             "total_reload_time_s": round(float(np.mean(trial_reload_s)), 1),
             "mean_stoppages": round(float(np.mean(trial_stoppages)), 2),
             "wave_survival_pct": round(float(np.mean(trial_wave_clear)), 1),
+            "bore_erosion_um_per_barrel": round(cum_wear_um, 2),
+            "est_barrel_life_rounds": int(round(float(erosion_info["barrel_life_rounds"]))),
         },
         "thermal_timeline": {
             "t_s": [r["t_s"] for r in sample_timeline],

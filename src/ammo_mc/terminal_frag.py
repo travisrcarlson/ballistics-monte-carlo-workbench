@@ -398,3 +398,24 @@ def tf_15_tp14_consequence_union(
     else:
         p_tot = p_low
     return {"p_bins": p_bins, "p_angle_union": p_low, "p_total": p_tot}
+
+
+def evaluate_dynamic_fragment_spray(
+    v0_frag_mps: float = 1650.0,
+    v_warhead_mps: float = 820.0,
+    static_angle_deg: float = 90.0,
+    half_zone_deg: float = 12.0,
+    n_frags: int = 420,
+    range_m: float = 15.0,
+) -> dict[str, float]:
+    """Compute velocity-coupled dynamic controlled fragmentation spray (TF-16)."""
+    from ammo_mc.equations_library import tf_16_controlled_frag_dynamic_spray
+
+    return tf_16_controlled_frag_dynamic_spray(
+        v0_frag_mps=float(v0_frag_mps),
+        v_warhead_mps=float(v_warhead_mps),
+        static_angle_deg=float(static_angle_deg),
+        half_zone_deg=float(half_zone_deg),
+        n_frags=int(n_frags),
+        range_m=float(range_m),
+    )

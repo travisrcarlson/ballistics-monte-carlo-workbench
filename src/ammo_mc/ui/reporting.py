@@ -256,6 +256,13 @@ def tab_reporting() -> None:
             f"**Pareto-Optimal Set ({len(topsis['pareto_front_names'])}):** {', '.join(topsis['pareto_front_names'])}"
         )
         st.dataframe(pd.DataFrame(topsis["candidates"]), width="stretch", hide_index=True)
+        sw = dossier.get("swarm_attrition")
+        if sw:
+            st.caption(
+                f"**Hughes–Armstrong Salvo Swarm Check (CU-16):** Attackers={sw['n_attackers']} | Shots={sw['defender_shots']} | "
+                f"Saturation N_sat={sw['saturation_threshold']} | E[Leakers]={sw['expected_leakers']:.2f} | "
+                f"P(0 leakers)={sw['zero_leaker_prob'] * 100.0:.1f}% | CER={sw['cost_exchange_ratio']:.4f}"
+            )
         st.image(figs["fig5_topsis_and_risk_matrix"]["png"], caption="Figure 5. TOPSIS Multi-Criteria Ranking (left) & 5×5 ALARP Risk Matrix (right)", width="stretch")
 
     with t_fmea:
@@ -298,6 +305,7 @@ def tab_reporting() -> None:
     with t_uq:
         st.markdown(
             f"**Propagation Method:** `{eb.get('propagation_method', 'live_fd')}` &nbsp;|&nbsp; "
+            f"**Student-t U_95,t:** `±{eb.get('u_expanded_t95', eb['u_expanded']):.2f} {eb['unit']}` (k_t={eb.get('k_student_t95', eb['coverage_k']):.3f}, ν_eff={eb['nu_eff']:.1f}) &nbsp;|&nbsp; "
             f"**Dominant Source:** {eb['dominant_source']} ({eb['dominant_share_pct']:.1f}% variance share) &nbsp;|&nbsp; "
             f"Type A: **{eb['type_a_share_pct']:.1f}%** | Type B: **{eb['type_b_share_pct']:.1f}%**"
         )

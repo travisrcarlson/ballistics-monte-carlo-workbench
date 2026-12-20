@@ -26,8 +26,8 @@ from ammo_mc.validation import (
 def test_track1_citation_audit_and_source_metadata_fixes() -> None:
     """Verify full 101-source CrossRef/OpenAlex audit & S08/S82/S96 metadata repairs."""
     summary = get_citation_audit_summary()
-    assert summary["total_sources"] == 120
-    assert len(summary["entries"]) == 120
+    assert summary["total_sources"] == 138
+    assert len(summary["entries"]) == 138
     assert summary["fulltext_pdfs_retrieved"] >= 7
     assert summary["metadata_status_counts"].get("CORRECT", 0) >= 30
     assert set(summary["metadata_fixes_applied"]) == {"S08", "S82", "S96"}
@@ -40,8 +40,8 @@ def test_track1_citation_audit_and_source_metadata_fixes() -> None:
     assert kb.sources_by_id["S96"]["doi"] == "10.1080/08929880008426475"
 
     lit_summary = build_literature_audit_summary()
-    assert lit_summary["total_sources"] == 120
-    assert lit_summary["citation_audit"]["total_sources"] == 120
+    assert lit_summary["total_sources"] == 138
+    assert lit_summary["citation_audit"]["total_sources"] == 138
     assert lit_summary["flagged_resolutions_count"] == 3
     assert lit_summary["curated_empirical_priors_count"] >= 25
 
@@ -111,7 +111,7 @@ def test_v22_cli_and_api_endpoints() -> None:
     res_audit = runner.invoke(cli_app, ["literature-audit", "--json"])
     assert res_audit.exit_code == 0, res_audit.output
     audit_json = json.loads(res_audit.output)
-    assert audit_json["citation_audit"]["total_sources"] == 120
+    assert audit_json["citation_audit"]["total_sources"] == 138
     assert len(audit_json["flagged_resolutions"]["resolutions"]) == 3
 
     client = TestClient(fastapi_app)
@@ -121,7 +121,7 @@ def test_v22_cli_and_api_endpoints() -> None:
 
     r2 = client.get("/literature/citation-audit")
     assert r2.status_code == 200
-    assert r2.json()["total_sources"] == 120
+    assert r2.json()["total_sources"] == 138
 
     r3 = client.get("/literature/flagged-resolutions")
     assert r3.status_code == 200

@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for ammo-mc v2.9.0 Defence Research & Systems Engineering Suite."""
+"""Comprehensive regression tests for ammo-mc v3.0.0 Defence Research & Systems Engineering Suite."""
 
 from __future__ import annotations
 
@@ -45,11 +45,11 @@ ROOT_APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 def test_v29_live_mc_propagation_and_finite_diff_gum() -> None:
     """Verify live ODE MC propagation, signed central-FD GUM budgets, overrides & VV-11/VV-12."""
-    assert ammo_mc.__version__ == "2.9.0"
+    assert ammo_mc.__version__ == "3.0.0"
     kb = get_kb()
-    assert len(kb.formulas) == 152
+    assert len(kb.formulas) == 166
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
-    assert len(EQUATION_SANDBOX_SPECS) == 65
+    assert len(EQUATION_SANDBOX_SPECS) == 79
 
     ev11 = evaluate_sandbox_equation("VV-11", {"d_pos": 0.2, "d_neg": 0.8})
     ev12 = evaluate_sandbox_equation("VV-12", {"y_plus": 42.0, "y_minus": 38.0, "delta_x": 2.0, "u_input": 1.5})
@@ -99,8 +99,8 @@ def test_v29_topsis_fmea_alarp_and_vv_credibility() -> None:
     for wp in TOPSIS_WEIGHT_PROFILES:
         res = evaluate_topsis_architecture_tradeoff(weight_profile=wp, seed=42)
         cands = res["candidates"]
-        assert len(cands) == 6
-        assert [c["rank"] for c in cands] == [1, 2, 3, 4, 5, 6]
+        assert len(cands) == 7
+        assert [c["rank"] for c in cands] == [1, 2, 3, 4, 5, 6, 7]
         assert all(0.0 <= c["closeness_c_star"] <= 1.0 for c in cands)
         assert len(res["pareto_front_names"]) >= 1
         seen_profiles[wp] = {c["architecture"]: c["closeness_c_star"] for c in cands}
@@ -157,7 +157,7 @@ def test_v29_iso_a4_nato_latex_9sheet_excel_and_bundle() -> None:
         n_mc_samples=32,
         seed=42,
     )
-    assert d_a4["schema_version"] == "2.9.0"
+    assert d_a4["schema_version"] == "3.0.0"
     assert d_a4["document_control"]["page_size"] == "A4"
     assert "Adopt layered kinetic" in d_a4["conclusions"]
     # Confirm barrel temperature comes from live thermal solver, not legacy 112 + 4.5*n heuristic
@@ -204,7 +204,7 @@ def test_v29_iso_a4_nato_latex_9sheet_excel_and_bundle() -> None:
         assert "figures/fig5_topsis_and_risk_matrix.pdf" in names
         ast.parse(zf.read("reproduce.py").decode("utf-8"))
         manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-        assert manifest["schema_version"] == "2.9.0"
+        assert manifest["schema_version"] == "3.0.0"
         assert manifest["page_size"] == "A4"
         for fpath, expected_sha in manifest["files"].items():
             assert hashlib.sha256(zf.read(fpath)).hexdigest() == expected_sha
@@ -213,10 +213,10 @@ def test_v29_iso_a4_nato_latex_9sheet_excel_and_bundle() -> None:
 def test_v29_api_cli_and_reporting_studio_ui(tmp_path: Path) -> None:
     """Verify FastAPI /systems/*, CLI systems-tradeoff & report-dossier, and Streamlit Studio UI."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "2.9.0"
+    assert client.get("/health").json()["version"] == "3.0.0"
 
     r_top = client.post("/systems/topsis", json={"weight_profile": "swap_constrained"})
-    assert r_top.status_code == 200 and len(r_top.json()["candidates"]) == 6
+    assert r_top.status_code == 200 and len(r_top.json()["candidates"]) == 7
 
     r_fmea = client.post(
         "/systems/fmea",
@@ -234,7 +234,7 @@ def test_v29_api_cli_and_reporting_studio_ui(tmp_path: Path) -> None:
     runner = CliRunner()
     res_top = runner.invoke(cli_app, ["systems-tradeoff", "--weight-profile", "lethality_first", "--json"])
     assert res_top.exit_code == 0, res_top.output
-    assert len(json.loads(res_top.output)["candidates"]) == 6
+    assert len(json.loads(res_top.output)["candidates"]) == 7
 
     out_pdf = tmp_path / "a4_dossier.pdf"
     res_rep = runner.invoke(

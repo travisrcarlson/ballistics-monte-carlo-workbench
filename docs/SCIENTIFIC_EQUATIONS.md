@@ -1,29 +1,29 @@
 # Scientific Equations & Literature Library Compendium (`ammo_mc`)
 
-> **Registry Scope:** **152** governed equations across **17** engineering domains • **120** primary literature & standards citations (`63` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
+> **Registry Scope:** **166** governed equations across **17** engineering domains • **138** primary literature & standards citations (`81` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
 
 > **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.
 
 ## Table of Contents
 
-- [Interior ballistics (8)](#interior-ballistics)
+- [Interior ballistics (10)](#interior-ballistics)
 - [Exterior ballistics (17)](#exterior-ballistics)
 - [Fuze & reliability (7)](#fuze-reliability)
 - [Delivery accuracy (9)](#delivery-accuracy)
-- [Terminal - blast (15)](#terminal-blast)
+- [Terminal - blast (16)](#terminal-blast)
 - [Terminal - thermal (1)](#terminal-thermal)
-- [Terminal - fragmentation (15)](#terminal-fragmentation)
-- [Terminal - penetration (6)](#terminal-penetration)
+- [Terminal - fragmentation (16)](#terminal-fragmentation)
+- [Terminal - penetration (8)](#terminal-penetration)
 - [Target vulnerability (8)](#target-vulnerability)
 - [MC statistics (8)](#mc-statistics)
 - [MC numerics (2)](#mc-numerics)
 - [Compressible aero & shock physics (11)](#compressible-aero-shock-physics)
-- [C-UAS ballistics & armor terminal effects (11)](#c-uas-ballistics-armor-terminal-effects)
-- [Sensors, radar, optics & EW (11)](#sensors-radar-optics-ew)
+- [C-UAS ballistics & armor terminal effects (13)](#c-uas-ballistics-armor-terminal-effects)
+- [Sensors, radar, optics & EW (16)](#sensors-radar-optics-ew)
 - [Fire control, doctrine & surveillance (8)](#fire-control-doctrine-surveillance)
-- [Statistical V&V, sensitivity & surrogates (12)](#statistical-v-v-sensitivity-surrogates)
+- [Statistical V&V, sensitivity & surrogates (13)](#statistical-v-v-sensitivity-surrogates)
 - [C-UAS & advanced terminal mechanics (3)](#c-uas-advanced-terminal-mechanics)
-- [Bibliography & Primary Sources Appendix (`S01`–`S120`)](#bibliography--primary-sources-appendix-s01s120)
+- [Bibliography & Primary Sources Appendix (`S01`–`S138`)](#bibliography--primary-sources-appendix-s01s138)
 
 ---
 
@@ -124,6 +124,30 @@ $$
 - **Validity & Assumptions:** Independent components; lot & wear are bias (per occasion), rr is per round
 - **Monte Carlo / Solver Role:** Defines bias vs random split for DA-01
 - **Primary Sources:** `S32; S36` | **Status:** `STD-FORM`
+
+### `IB-09` — Lawton (2001) Arrhenius thermo-chemical gun barrel erosion
+
+$$
+E_r = A_e \exp\!\left(-\frac{E_a}{R\,T_{\max}}\right) t_{\mathrm{eff}}, \quad N_{\mathrm{life}} = \frac{w_{\mathrm{condemn}}}{E_r}
+$$
+
+- **Variables & Units:** T_max peak bore surface temp (K); t_eff exposure duration (ms); E_a activation energy (J/mol); E_r wear per round (um)
+- **Code Form:** `ib_09_lawton_barrel_erosion(t_max_k=1150.0, t_eff_ms=2.5, e_act_j_mol=78000.0, a_coeff_um_ms=1450.0, condemn_wear_mm=1.25)`
+- **Validity & Assumptions:** Steel bore thermo-chemical erosion controlled by Arrhenius diffusion/reaction kinetics (Lawton 2001)
+- **Monte Carlo / Solver Role:** Estimates cumulative bore erosion and remaining barrel life in sustained-fire C-UAS logistics MC
+- **Primary Sources:** `S127` | **Status:** `VERIFIED-SRC`
+
+### `IB-10` — Combined convective & Stefan-Boltzmann radiative barrel cooling
+
+$$
+\frac{\mathrm{d}T}{\mathrm{d}t} = -\frac{A_s}{m\,c_p}\left[h(T - T_\infty) + \varepsilon\,\sigma_{\mathrm{SB}}(T^4 - T_\infty^4)\right]
+$$
+
+- **Variables & Units:** T barrel temp (C/K); T_inf ambient (C/K); h convective coeff (W/m^2K); eps emissivity; A_s surface area (m^2)
+- **Code Form:** `ib_10_barrel_convective_radiative_cooling(temp_c=140.0, ambient_c=22.0, barrel_mass_kg=1.15, surface_area_m2=0.058, h_conv_w_m2k=24.0, emissivity=0.72, cp_j_kgk=460.0)`
+- **Validity & Assumptions:** Lumped-capacitance steel tube cooling (Bi < 0.1) in quiescent or breezy air
+- **Monte Carlo / Solver Role:** Drives nonlinear inter-wave thermal decay in simulate_cuas_sustained_logistics_mc
+- **Primary Sources:** `S128` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -717,6 +741,18 @@ $$
 - **Monte Carlo / Solver Role:** Deterministic comparison line for MC fragment-range distribution
 - **Primary Sources:** `S01` | **Status:** `VERIFIED-SRC`
 
+### `TB-17` — Exact Friedlander waveform decay constant b inversion from (Ps, Is, td)
+
+$$
+\frac{I_s}{P_s\,t_d} = \frac{1}{b} - \frac{1 - e^{-b}}{b^2}, \quad p(t) = P_s\!\left(1 - \frac{t}{t_d}\right)e^{-b\,t/t_d}
+$$
+
+- **Variables & Units:** Ps peak overpressure (kPa); Is positive impulse (kPa*ms); td duration (ms); b decay coeff (-)
+- **Code Form:** `tb_17_friedlander_decay_inversion(ps_kpa=35.0, is_kpa_ms=80.0, td_ms=7.5, t_eval_frac=0.25)`
+- **Validity & Assumptions:** Positive-phase ideal airblast waveform with impulse ratio 0.025 <= eta <= 0.495
+- **Monte Carlo / Solver Role:** Populates exact friedlander_b inside terminal_blast.evaluate_blast_field
+- **Primary Sources:** `S129; S01` | **Status:** `VERIFIED-SRC`
+
 ---
 
 ## Terminal - thermal
@@ -917,6 +953,18 @@ $$
 - **Monte Carlo / Solver Role:** Personnel risk at exposed sites
 - **Primary Sources:** `S01` | **Status:** `VERIFIED-SRC`
 
+### `TF-16` — Velocity-coupled dynamic controlled fragmentation spray & areal density
+
+$$
+V_{\mathrm{dyn}} = \sqrt{V_0^2 + V_w^2 + 2V_0 V_w\cos\theta_s}, \quad \theta_{\mathrm{dyn}} = \operatorname{atan2}(V_0\sin\theta_s,\; V_w + V_0\cos\theta_s)
+$$
+
+- **Variables & Units:** V0 static ejection speed (m/s); Vw warhead speed (m/s); theta_s static angle (deg); areal density (frags/m^2)
+- **Code Form:** `tf_16_controlled_frag_dynamic_spray(v0_frag_mps=1650.0, v_warhead_mps=820.0, static_angle_deg=90.0, half_zone_deg=12.0, n_frags=420, range_m=15.0)`
+- **Validity & Assumptions:** Rigid-body vector superposition of static Gurney/Taylor ejection and terminal velocity
+- **Monte Carlo / Solver Role:** Models dynamic spray forward throw & areal density in terminal_frag.evaluate_dynamic_fragment_spray
+- **Primary Sources:** `S130; S05` | **Status:** `VERIFIED-SRC`
+
 ---
 
 ## Terminal - penetration
@@ -992,6 +1040,30 @@ $$
 - **Validity & Assumptions:** Probit (normal) dose-response; logistic alternative
 - **Monte Carlo / Solver Role:** Converts deterministic V50 to probability
 - **Primary Sources:** `S26` | **Status:** `STD-FORM`
+
+### `TP-07` — Rosenberg-Dekel rigid-penetrator cavity-expansion ballistic limit
+
+$$
+V_{bl} = \sqrt{\frac{2\,R_t\,H_{\mathrm{los}}}{\rho_p\,L_{\mathrm{eff}}}\,f\!\left(\frac{H}{D}\right)}
+$$
+
+- **Variables & Units:** H plate thickness (mm); D, L penetrator dims (mm); Rt cavity-expansion resistance (GPa); V_bl ballistic limit (m/s)
+- **Code Form:** `tp_07_rosenberg_dekel_perforation(plate_thickness_mm=20.0, penetrator_diam_mm=7.62, penetrator_len_mm=28.0, rho_p_kg_m3=7850.0, target_strength_gpa=4.8, obliquity_deg=0.0)`
+- **Validity & Assumptions:** Non-deforming rigid penetrator defeating metallic armor plate via cylindrical cavity expansion
+- **Monte Carlo / Solver Role:** Provides metallic backing plate perforation limit in advanced_armor.evaluate_ceramic_composite_armor_v50
+- **Primary Sources:** `S131; S133` | **Status:** `VERIFIED-SRC`
+
+### `TP-08` — Florence / Zaera-Sanchez-Galvez ceramic-composite armor V50 limit
+
+$$
+V_{50} = \sqrt{\frac{\varepsilon_b\,\sigma_b\,h_b}{0.91\,m_p\,f(a)}}, \quad f(a) = \frac{m_p}{\left[m_p + (M_c + M_b)\pi a^2\right]\pi a^2}, \quad a = r_p + 2 h_c
+$$
+
+- **Variables & Units:** a ceramic conoid radius (mm); M_c, M_b areal densities (kg/m^2); sigma_b backing UTS (MPa); eps_b failure strain
+- **Code Form:** `tp_08_zaera_florence_ceramic_armor(proj_mass_g=9.5, proj_diam_mm=7.62, ceramic_thk_mm=8.0, ceramic_rho_kg_m3=3200.0, backing_thk_mm=6.0, backing_rho_kg_m3=2700.0, backing_sigma_mpa=450.0, backing_strain_fail=0.10)`
+- **Validity & Assumptions:** 63-deg ceramic fracture conoid distributing load onto ductile metallic/FRP backing plate
+- **Monte Carlo / Solver Role:** Adds ceramic tile V50 check to tandem/composite armor analysis in advanced_armor.py
+- **Primary Sources:** `S132; S133` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -1493,6 +1565,30 @@ $$
 - **Monte Carlo / Solver Role:** ERA plate shear velocity vs tandem shaped-charge jet
 - **Primary Sources:** `S05; S58` | **Status:** `VERIFIED-SRC`
 
+### `CU-15` — Multirotor momentum-theory hover power & acoustic SPL scaling
+
+$$
+v_i = \sqrt{\frac{T}{2\rho\,N_r\pi R_r^2}}, \quad P_h = \frac{T\,v_i}{\eta_{\mathrm{FM}}}, \quad L_p(R) = L_{p,1} - 20\log_{10}R - \alpha R
+$$
+
+- **Variables & Units:** T thrust (N); v_i induced velocity (m/s); P_h hover power (W); Lp(R) SPL (dB); detection range (m)
+- **Code Form:** `cu_15_multirotor_power_and_acoustic_spl(mass_kg=2.1, n_rotors=4, rotor_radius_m=0.089, figure_of_merit=0.62, range_m=150.0, alpha_db_m=0.005, ambient_floor_db=45.0)`
+- **Validity & Assumptions:** Actuator-disc momentum hover with empirical quadcopter SPL scaling anchored to Intaratep (2016)
+- **Monte Carlo / Solver Role:** Computes live drone acoustic signature & passive detect range in build_drone_defense_mission_card
+- **Primary Sources:** `S134; S112` | **Status:** `VERIFIED-SRC`
+
+### `CU-16` — Hughes-Armstrong stochastic salvo-attrition & saturation model
+
+$$
+N_{\mathrm{sat}} = \lfloor S_d\,P_k \rfloor, \quad P(L=0) = P\!\left(\mathrm{Bin}(S_d, P_k) \ge N_a\right), \quad \mathrm{CER} = \frac{S_d\,C_{\mathrm{shot}}}{N_a\,C_{\mathrm{drone}}}
+$$
+
+- **Variables & Units:** N_a attackers; S_d defender shots; P_k single-shot kill prob; CER cost-exchange ratio
+- **Code Form:** `cu_16_salvo_swarm_attrition(n_attackers=12, defender_shots=18, pk_per_shot=0.72, drone_cost_usd=650.0, shot_cost_usd=4.0)`
+- **Validity & Assumptions:** Independent binomial intercept engagements against homogeneous swarm raid (Hughes 1995; Armstrong 2005)
+- **Monte Carlo / Solver Role:** Quantifies swarm leakers, saturation point, and cost-exchange ratio in systems_engineering.py
+- **Primary Sources:** `S135; S136` | **Status:** `VERIFIED-SRC`
+
 ---
 
 ## Sensors, radar, optics & EW
@@ -1628,6 +1724,66 @@ $$
 - **Validity & Assumptions:** Free-space isotropic Friis ratio at equal carrier frequency; zero effect on non-RF guidance
 - **Monte Carlo / Solver Role:** Physics-backed EW soft-kill effector distinguishing RF-piloted from fiber-optic/AI-optical UAS
 - **Primary Sources:** `S113; S115` | **Status:** `VERIFIED-SRC`
+
+### `SE-12` — Fried coherence diameter r0 & turbulent laser beam spread
+
+$$
+r_0 = \left(0.423\,k^2\,C_n^2\,R\right)^{-3/5}, \quad w_{\mathrm{eff}} = R\sqrt{\left(\frac{1.22\,M^2\lambda}{D}\right)^2 + \left(\frac{1.22\,\lambda}{r_0}\right)^2}
+$$
+
+- **Variables & Units:** r0 Fried parameter (m/cm); Cn2 refractive-index structure constant (m^-2/3); k=2*pi/lam; R slant range (m)
+- **Code Form:** `se_12_fried_coherence_turbulent_spread(range_m=800.0, cn2_m23=5e-14, wavelength_um=1.064, aperture_m=0.15, beam_quality_m2=1.8)`
+- **Validity & Assumptions:** Kolmogorov turbulence, uniform horizontal path Cn2, long-exposure beam envelope (Fried 1966)
+- **Monte Carlo / Solver Role:** Replaces idealized spot radius in evaluate_hel_dwell_engagement
+- **Primary Sources:** `S121; S122` | **Status:** `VERIFIED-SRC`
+
+### `SE-13` — Rytov variance & Andrews-Phillips saturated scintillation index
+
+$$
+\sigma_R^2 = 1.23\,C_n^2\,k^{7/6}\,R^{11/6}, \quad \sigma_I^2 = \exp\!\left[\frac{0.49\,\sigma_R^2}{(1+1.11\,\sigma_R^{12/5})^{7/6}} + \frac{0.51\,\sigma_R^2}{(1+0.69\,\sigma_R^{12/5})^{5/6}}\right] - 1
+$$
+
+- **Variables & Units:** sigR2 Rytov variance (-); sigI2 saturated intensity scintillation index (-); fade_factor irradiance margin (-)
+- **Code Form:** `se_13_rytov_scintillation_variance(range_m=800.0, cn2_m23=5e-14, wavelength_um=1.064)`
+- **Validity & Assumptions:** Spherical/plane wave Kolmogorov turbulence spanning weak-to-strong fluctuation regimes
+- **Monte Carlo / Solver Role:** Applies atmospheric irradiance fade penalty in evaluate_hel_dwell_engagement
+- **Primary Sources:** `S122` | **Status:** `VERIFIED-SRC`
+
+### `SE-14` — Smith (1977) HEL thermal blooming distortion number & Strehl ratio
+
+$$
+N_D = \frac{4\sqrt{2}\,k\,|\mathrm{d}n/\mathrm{d}T|\,\alpha_a\,P\,R}{\rho\,c_p\,v_w\,D^3}, \quad S_{\mathrm{bloom}} = \frac{1}{1 + 0.0625\,N_D^2}
+$$
+
+- **Variables & Units:** P laser power (kW); alpha_a absorption (km^-1); v_w crosswind (m/s); D aperture (m); S_bloom Strehl ratio
+- **Code Form:** `se_14_thermal_blooming_strehl(power_kw=15.0, range_m=800.0, alpha_abs_per_km=0.04, crosswind_mps=3.0, aperture_m=0.15, wavelength_um=1.064)`
+- **Validity & Assumptions:** Steady-state collimated CW beam with uniform transverse wind clearing (Smith 1977)
+- **Monte Carlo / Solver Role:** Computes physical thermal-blooming Strehl loss in evaluate_hel_dwell_engagement
+- **Primary Sources:** `S123` | **Status:** `VERIFIED-SRC`
+
+### `SE-15` — High-Power Microwave (HPM) far-field power density & RMS E-field
+
+$$
+S(R) = \frac{P_{\mathrm{ERP}}\,L_{\mathrm{atm}}}{4\pi R^2}, \quad E_{\mathrm{rms}}(R) = \sqrt{Z_0\,S(R)}
+$$
+
+- **Variables & Units:** ERP effective radiated power (GW); R range (m); Z0=376.7303 Ohm; E_rms field strength (V/m, kV/m)
+- **Code Form:** `se_15_hpm_far_field_strength(erp_gw=2.0, range_m=250.0, atm_loss_db_km=0.05)`
+- **Validity & Assumptions:** Fraunhofer far-field radiation (R >= 2D^2/lambda) over clear or fog/rain path
+- **Monte Carlo / Solver Role:** Drives 7th physics-backed effector (HPM) in compare_cuas_effector_suite and TOPSIS
+- **Primary Sources:** `S124; S125` | **Status:** `VERIFIED-SRC`
+
+### `SE-16` — HPM multi-pulse Weibull avionics upset probability
+
+$$
+P_{\mathrm{upset}} = 1 - \exp\!\left[-N_p^\gamma \left(\frac{E}{E_{50}}\right)^\beta \ln 2\right]
+$$
+
+- **Variables & Units:** E incident RMS E-field (kV/m); E50 median upset threshold (kV/m); N_p pulses; beta Weibull slope; gamma accumulation exponent
+- **Code Form:** `se_16_hpm_multipulse_upset_pk(e_field_kv_m=4.0, e50_kv_m=3.5, n_pulses=20, weibull_beta=2.6, pulse_accum_gamma=0.35)`
+- **Validity & Assumptions:** Non-hardened or hardened flight-controller susceptibility under repetitive pulsed HPM
+- **Monte Carlo / Solver Role:** Computes HPM Pk against RF-silent fiber-optic & autonomous AI drones
+- **Primary Sources:** `S125; S126` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -1839,7 +1995,7 @@ $$
 - **Code Form:** `vv_09_gum_expanded_uncertainty(u_type_a, u_type_b, coverage_k=1.96, dof_a=30, dof_b=20)`
 - **Validity & Assumptions:** Uncorrelated Type A/B input components; linearized first-order sensitivity propagation (JCGM 100)
 - **Monte Carlo / Solver Role:** Governs GUM error-budget roll-up in scientific PDF, Excel, and LaTeX engineering dossiers
-- **Primary Sources:** `S85; S114` | **Status:** `VERIFIED-SRC`
+- **Primary Sources:** `S138; S85; S114` | **Status:** `VERIFIED-SRC`
 
 ### `VV-10` — Monte Carlo required sample size & relative CI half-width
 
@@ -1863,7 +2019,7 @@ $$
 - **Code Form:** `vv_11_topsis_closeness(d_pos, d_neg)`
 - **Validity & Assumptions:** Vector-normalized weighted criteria with monotonic benefit/cost preferences (Hwang & Yoon)
 - **Monte Carlo / Solver Role:** Ranks candidate C-UAS and ballistics system architectures in multi-criteria trade-off dossiers
-- **Primary Sources:** `S64; S85` | **Status:** `VERIFIED-SRC`
+- **Primary Sources:** `S137; S64; S85` | **Status:** `VERIFIED-SRC`
 
 ### `VV-12` — Central finite-difference JCGM 100 (GUM) sensitivity coefficient
 
@@ -1875,7 +2031,19 @@ $$
 - **Code Form:** `vv_12_gum_finite_diff_sensitivity(y_plus, y_minus, delta_x, u_input)`
 - **Validity & Assumptions:** Locally smooth solver response around nominal operating point; symmetric central difference O(dx^2)
 - **Monte Carlo / Solver Role:** Drives live solver-backed GUM error budgets across C-UAS ODEs and vectorized RK4 ballistics
-- **Primary Sources:** `S84; S85` | **Status:** `VERIFIED-SRC`
+- **Primary Sources:** `S138; S84; S85` | **Status:** `VERIFIED-SRC`
+
+### `VV-13` — JCGM 100 Annex G Welch-Satterthwaite Student-t coverage factor
+
+$$
+k_p(\nu_{\mathrm{eff}}) = t_{(1+p)/2,\;\nu_{\mathrm{eff}}}, \quad U_p = k_p(\nu_{\mathrm{eff}})\,u_c
+$$
+
+- **Variables & Units:** u_c combined std uncertainty; nu_eff Welch-Satterthwaite effective DoF; k_p Student-t factor; U_p expanded uncertainty
+- **Code Form:** `vv_13_gum_student_t_coverage(u_combined=2.5, nu_eff=14.0, confidence=0.95)`
+- **Validity & Assumptions:** Effective degrees of freedom nu_eff >= 1 from Welch-Satterthwaite formula (JCGM 100:2008 Annex G)
+- **Monte Carlo / Solver Role:** Reports exact Student-t U_95,t alongside normal-approx U_95 in GUM error budgets & dossiers
+- **Primary Sources:** `S138; S85` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -1919,7 +2087,7 @@ $$
 
 ---
 
-## Bibliography & Primary Sources Appendix (`S01`–`S120`)
+## Bibliography & Primary Sources Appendix (`S01`–`S138`)
 
 | ID | Year | Authors / Authority | Title | DOI / Reference |
 | :--- | :---: | :--- | :--- | :--- |
@@ -2043,3 +2211,21 @@ $$
 | **S118** | 1998 | D. J. Frew, S. J. Hanchak, M. L. Green, M. J. Forrestal | Penetration of concrete targets with ogive-nose steel rods | [`10.1016/S0734-743X(98)00008-6`](https://doi.org/10.1016/S0734-743X(98)00008-6) |
 | **S119** | 1976 | R. P. Kennedy | A review of procedures for the analysis and design of concrete structures to resist missile impact effects | [`10.1016/0029-5493(76)90015-7`](https://doi.org/10.1016/0029-5493(76)90015-7) |
 | **S120** | 1966 | V. P. Alekseevskii | Penetration of a rod into a target at high velocity | [`10.1007/BF00749237`](https://doi.org/10.1007/BF00749237) |
+| **S121** | 1966 | David L. Fried | Optical Resolution Through a Randomly Inhomogeneous Medium for Very Long and Very Short Exposures | [`10.1364/josa.56.001372`](https://doi.org/10.1364/josa.56.001372) |
+| **S122** | 2005 | Larry C. Andrews, Ronald L. Phillips | Laser Beam Propagation through Random Media (2nd ed.) | [`10.1117/3.626196`](https://doi.org/10.1117/3.626196) |
+| **S123** | 1977 | David C. Smith | High-power laser propagation: Thermal blooming | [`10.1109/proc.1977.10809`](https://doi.org/10.1109/proc.1977.10809) |
+| **S124** | 2007 | James N. Benford, John A. Swegle, Edl Schamiloglu | High Power Microwaves | [`10.1201/9781003287704`](https://doi.org/10.1201/9781003287704) |
+| **S125** | 2004 | Mats G. Backstrom, Karl-Gunnar Lovstrand | Susceptibility of Electronic Systems to High-Power Microwaves: Summary of Test Experience | [`10.1109/temc.2004.831814`](https://doi.org/10.1109/temc.2004.831814) |
+| **S126** | 2004 | D. Nitsch, M. Camp, Frank Sabath, J. L. ter Haseborg, H. Garbe | Susceptibility of Some Electronic Equipment to HPEM Threats | [`10.1109/temc.2004.831842`](https://doi.org/10.1109/temc.2004.831842) |
+| **S127** | 2001 | Bryan Lawton | Thermo-chemical erosion in gun barrels | [`10.1016/s0043-1648(01)00738-4`](https://doi.org/10.1016/s0043-1648(01)00738-4) |
+| **S128** | 2022 | Jon J. Yagla, George A. Anderson | Barrel Heating in Hypervelocity Powder Guns | [`10.12783/ballistics22/36093`](https://doi.org/10.12783/ballistics22/36093) |
+| **S129** | 1946 | Frederick Gerard Friedlander | The diffraction of sound pulses I. Diffraction by a semi-infinite plane | [`10.1098/rspa.1946.0046`](https://doi.org/10.1098/rspa.1946.0046) |
+| **S130** | 2013 | Domenico Villano, Francesco Galliccia | Innovative Technologies for Controlled Fragmentation Warheads | [`10.1115/1.4023341`](https://doi.org/10.1115/1.4023341) |
+| **S131** | 2012 | Zvi Rosenberg, Erez Dekel | Terminal Ballistics | [`10.1007/978-3-642-25305-8`](https://doi.org/10.1007/978-3-642-25305-8) |
+| **S132** | 1998 | Ramon Zaera, Vicente Sanchez-Galvez | Analytical modelling of normal and oblique ballistic impact on ceramic/metal lightweight armours | [`10.1016/s0734-743x(97)00035-3`](https://doi.org/10.1016/s0734-743x(97)00035-3) |
+| **S133** | 2018 | Gabi Ben-Dor, Anatoly Dubinsky, Tov Elperin | Engineering Models in High-Speed Penetration Mechanics and Their Applications | [`10.1142/11077`](https://doi.org/10.1142/11077) |
+| **S134** | 2016 | Nanyaporn Intaratep, William N. Alexander, William J. Devenport, Seth M. Grace, Amanda Dropkin | Experimental Study of Quadcopter Acoustics and Performance at Static Thrust Conditions | [`10.2514/6.2016-2873`](https://doi.org/10.2514/6.2016-2873) |
+| **S135** | 1995 | Wayne P. Hughes Jr. | A salvo model of warships in missile combat used to evaluate their staying power | [`10.1002/1520-6750(199503)42:2<267::aid-nav3220420209>3.0.co;2-y`](https://doi.org/10.1002/1520-6750(199503)42:2<267::aid-nav3220420209>3.0.co;2-y) |
+| **S136** | 2005 | Michael J. Armstrong | A Stochastic Salvo Model for Naval Surface Combat | [`10.1287/opre.1040.0195`](https://doi.org/10.1287/opre.1040.0195) |
+| **S137** | 1981 | Ching-Lai Hwang, Kwangsun Yoon | Multiple Attribute Decision Making: Methods and Applications | [`10.1007/978-3-642-48318-9`](https://doi.org/10.1007/978-3-642-48318-9) |
+| **S138** | 2008 | BIPM / JCGM Working Group 1 | Evaluation of measurement data - Guide to the expression of uncertainty in measurement (JCGM 100:2008 GUM) | [`10.59161/jcgm100-2008e`](https://doi.org/10.59161/jcgm100-2008e) |

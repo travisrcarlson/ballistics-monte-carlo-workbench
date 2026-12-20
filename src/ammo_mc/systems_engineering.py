@@ -181,6 +181,10 @@ def _rollup_gum_budget(
     k = max(1.0, float(coverage_k))
     u_exp = k * u_c
     nu_eff = (u_c ** 4) / ws_denom if ws_denom > 1e-18 else 1e6
+    nu_eff_capped = min(1e6, nu_eff)
+    from ammo_mc.equations_library import vv_13_gum_student_t_coverage
+
+    st_t = vv_13_gum_student_t_coverage(u_combined=u_c, nu_eff=nu_eff_capped, confidence=0.95)
 
     for r in rows:
         share = (100.0 * r["variance"] / tot_var) if tot_var > 1e-18 else 0.0
@@ -201,7 +205,9 @@ def _rollup_gum_budget(
         "u_type_b": round(u_b, 4),
         "u_combined": round(u_c, 4),
         "u_expanded": round(u_exp, 4),
-        "nu_eff": round(min(1e6, nu_eff), 1),
+        "k_student_t95": round(float(st_t["k_student_t"]), 4),
+        "u_expanded_t95": round(float(st_t["u_expanded_t"]), 4),
+        "nu_eff": round(nu_eff_capped, 1),
         "type_a_share_pct": round((100.0 * sum_sq_a / tot_var) if tot_var > 1e-18 else 0.0, 1),
         "type_b_share_pct": round((100.0 * sum_sq_b / tot_var) if tot_var > 1e-18 else 0.0, 1),
         "dominant_source": rows[0]["name"] if rows else "",
@@ -749,6 +755,7 @@ def evaluate_topsis_architecture_tradeoff(
     row_rifle = _lookup_effector_row(table, "rifle")
     row_abm = _lookup_effector_row(table, "ahead")
     row_hel = _lookup_effector_row(table, "laser")
+    row_hpm = _lookup_effector_row(table, "microwave")
 
     sg_corridor = max(1.0, float(row_sg.get("safe_corridor_m", 10.0)))
     sg_pk_base = float(row_sg.get("peak_pk_pct", 88.0))
@@ -832,6 +839,17 @@ def evaluate_topsis_architecture_tradeoff(
             "cost_per_kill_usd": round(max(1.5, float(row_hel.get("cost_per_kill_usd") or 3.5) + sg_cpk_base * 0.25), 2),
             "thermal_margin_c": round(max(5.0, min(140.0, float(th6["cookoff_limit_c"]) - float(th6["peak_barrel_temp_c"]) - 18.0)), 1),
             "all_weather_ew_resilience": round(layered_resil * 100.0, 1),
+        },
+        {
+            "architecture": "High-Power Microwave (HPM) Area-Denial",
+            "category": "Directed-Energy HPM",
+            "safe_corridor_m": round(max(10.0, float(row_hpm.get("safe_corridor_m", 180.0))), 1),
+            "peak_pk_pct": round(float(row_hpm.get("peak_pk_pct", 88.0)), 1),
+            "turret_mass_kg": 220.0,
+            "peak_recoil_kn": 0.10,
+            "cost_per_kill_usd": round(max(1.0, float(row_hpm.get("cost_per_kill_usd") or 1.25)), 2),
+            "thermal_margin_c": 110.0,
+            "all_weather_ew_resilience": 97.0,
         },
     ]
 
@@ -1212,12 +1230,43 @@ def build_vv_credibility_summary(
     }
 
 
+def evaluate_swarm_salvo_attrition(
+    n_attackers: int = 12,
+    defender_shots: int = 18,
+    pk_per_shot: float = 0.72,
+    drone_cost_usd: float = 650.0,
+    shot_cost_usd: float = 4.0,
+) -> dict[str, Any]:
+    """Apply Hughes-Armstrong stochastic salvo-attrition & saturation model (CU-16)."""
+    from ammo_mc.equations_library import cu_16_salvo_swarm_attrition
+
+    res = cu_16_salvo_swarm_attrition(
+        n_attackers=int(n_attackers),
+        defender_shots=int(defender_shots),
+        pk_per_shot=float(pk_per_shot),
+        drone_cost_usd=float(drone_cost_usd),
+        shot_cost_usd=float(shot_cost_usd),
+    )
+    saturated = float(n_attackers) > float(res["saturation_threshold"])
+    return {
+        "n_attackers": int(n_attackers),
+        "defender_shots": int(defender_shots),
+        "pk_per_shot": round(float(pk_per_shot), 3),
+        "expected_leakers": round(float(res["expected_leakers"]), 2),
+        "zero_leaker_prob": round(float(res["zero_leaker_prob"]), 4),
+        "saturation_threshold": int(res["saturation_threshold"]),
+        "is_saturated": bool(saturated),
+        "cost_exchange_ratio": round(float(res["cost_exchange_ratio"]), 4),
+    }
+
+
 __all__ = [
     "TOPSIS_WEIGHT_PROFILES",
     "build_fmea_alarp_risk_register",
     "build_vv_credibility_summary",
     "compute_live_gum_error_budget",
     "evaluate_ballistics_topsis_tradeoff",
+    "evaluate_swarm_salvo_attrition",
     "evaluate_topsis_architecture_tradeoff",
     "propagate_dead_drone_carry_mc",
 ]

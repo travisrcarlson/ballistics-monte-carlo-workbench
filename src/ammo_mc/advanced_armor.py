@@ -143,6 +143,18 @@ def simulate_tandem_shaped_charge_vs_era(
         spall_half_angle_deg = 0.0
         p_crew_incapacitation = 0.0
 
+    cer_v50_mps = 0.0
+    if has_ceramic_tile:
+        from ammo_mc.equations_library import tp_08_zaera_florence_ceramic_armor
+
+        c_rho = 3150.0 if "SiC" in ceramic_type else 3900.0
+        cer_v50_mps = float(
+            tp_08_zaera_florence_ceramic_armor(
+                ceramic_thk_mm=float(ceramic_thickness_mm),
+                ceramic_rho_kg_m3=c_rho,
+            )["v50_mps"]
+        )
+
     return {
         "warhead_type": warhead_type,
         "has_era": has_era,
@@ -154,6 +166,7 @@ def simulate_tandem_shaped_charge_vs_era(
         "uninhibited_jet_penetration_mm": round(p_main_uninhibited_mm, 1),
         "post_era_jet_penetration_mm": round(p_main_post_era_mm, 1),
         "ceramic_rha_equivalent_mm": round(ceramic_dwell_loss_mm, 1),
+        "ceramic_v50_mps": round(cer_v50_mps, 1),
         "target_los_thickness_mm": round(t_rha_los + t_cer_los, 1),
         "base_rha_los_thickness_mm": round(t_rha_los, 1),
         "residual_penetration_reserve_mm": round(residual_reserve_mm, 1),
@@ -269,4 +282,51 @@ def tate_alekseevskii_penetration(
             "tail_velocity_mps": hist_v_mps,
             "interface_velocity_mps": hist_u_mps,
         },
+    }
+
+
+def evaluate_ceramic_composite_armor_v50(
+    proj_mass_g: float = 9.5,
+    proj_diam_mm: float = 7.62,
+    penetrator_len_mm: float = 28.0,
+    ceramic_thk_mm: float = 8.0,
+    ceramic_rho_kg_m3: float = 3200.0,
+    backing_thk_mm: float = 6.0,
+    backing_rho_kg_m3: float = 2700.0,
+    backing_sigma_mpa: float = 450.0,
+    backing_strain_fail: float = 0.10,
+    rha_plate_mm: float = 20.0,
+    obliquity_deg: float = 0.0,
+) -> dict[str, float]:
+    """Compare Zaera-Florence ceramic armor V50 (TP-08) against Rosenberg-Dekel RHA limit (TP-07)."""
+    from ammo_mc.equations_library import (
+        tp_07_rosenberg_dekel_perforation,
+        tp_08_zaera_florence_ceramic_armor,
+    )
+
+    cer = tp_08_zaera_florence_ceramic_armor(
+        proj_mass_g=float(proj_mass_g),
+        proj_diam_mm=float(proj_diam_mm),
+        ceramic_thk_mm=float(ceramic_thk_mm),
+        ceramic_rho_kg_m3=float(ceramic_rho_kg_m3),
+        backing_thk_mm=float(backing_thk_mm),
+        backing_rho_kg_m3=float(backing_rho_kg_m3),
+        backing_sigma_mpa=float(backing_sigma_mpa),
+        backing_strain_fail=float(backing_strain_fail),
+    )
+    met = tp_07_rosenberg_dekel_perforation(
+        plate_thickness_mm=float(rha_plate_mm),
+        penetrator_diam_mm=float(proj_diam_mm),
+        penetrator_len_mm=float(penetrator_len_mm),
+        obliquity_deg=float(obliquity_deg),
+    )
+    rha_areal = (float(rha_plate_mm) * 1e-3) * 7850.0
+    mass_eff = (float(cer["v50_mps"]) / max(1.0, float(met["v_bl_mps"]))) * (rha_areal / max(1.0, float(cer["areal_density_kg_m2"])))
+    return {
+        "ceramic_v50_mps": round(float(cer["v50_mps"]), 1),
+        "ceramic_areal_density_kg_m2": round(float(cer["areal_density_kg_m2"]), 2),
+        "conoid_radius_mm": round(float(cer["conoid_radius_mm"]), 2),
+        "rha_ballistic_limit_mps": round(float(met["v_bl_mps"]), 1),
+        "rha_areal_density_kg_m2": round(rha_areal, 2),
+        "relative_mass_efficiency": round(mass_eff, 3),
     }

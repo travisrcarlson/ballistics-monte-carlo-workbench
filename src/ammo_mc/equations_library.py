@@ -1262,6 +1262,397 @@ def vv_12_gum_finite_diff_sensitivity(
     }
 
 
+@register_formula("IB-09")
+def ib_09_lawton_barrel_erosion(
+    t_max_k: float = 1150.0,
+    t_eff_ms: float = 2.5,
+    e_act_j_mol: float = 78000.0,
+    a_coeff_um_ms: float = 1450.0,
+    condemn_wear_mm: float = 1.25,
+) -> dict[str, float]:
+    """Lawton (2001) Arrhenius thermo-chemical gun barrel bore erosion & life (`S127`)."""
+    r_gas = 8.314462618
+    t_k = max(350.0, float(t_max_k))
+    t_ms = max(0.05, float(t_eff_ms))
+    wear_um = max(1e-6, float(a_coeff_um_ms) * math.exp(-float(e_act_j_mol) / (r_gas * t_k)) * t_ms)
+    wear_mm = wear_um * 1e-3
+    life_rds = (max(0.05, float(condemn_wear_mm)) * 1000.0) / wear_um
+    return {
+        "wear_um_per_round": float(wear_um),
+        "wear_mm_per_round": float(wear_mm),
+        "barrel_life_rounds": float(min(250_000.0, life_rds)),
+    }
+
+
+@register_formula("IB-10")
+def ib_10_barrel_convective_radiative_cooling(
+    temp_c: float = 140.0,
+    ambient_c: float = 22.0,
+    barrel_mass_kg: float = 1.15,
+    surface_area_m2: float = 0.058,
+    h_conv_w_m2k: float = 24.0,
+    emissivity: float = 0.72,
+    cp_j_kgk: float = 460.0,
+) -> dict[str, float]:
+    """Combined convective & Stefan-Boltzmann radiative barrel cooling rate (`S128`)."""
+    sigma_sb = 5.670374419e-8
+    t_k = max(200.0, float(temp_c) + 273.15)
+    t_amb_k = max(200.0, float(ambient_c) + 273.15)
+    area = max(0.005, float(surface_area_m2))
+    cap = max(50.0, float(barrel_mass_kg) * float(cp_j_kgk))
+    q_conv = float(h_conv_w_m2k) * area * (t_k - t_amb_k)
+    q_rad = float(emissivity) * sigma_sb * area * (t_k ** 4 - t_amb_k ** 4)
+    rate_c_s = -(q_conv + q_rad) / cap
+    dt = max(1e-6, abs(t_k - t_amb_k))
+    tau_eff = dt / max(1e-6, abs(rate_c_s)) if (t_k > t_amb_k + 0.01) else (cap / max(1e-6, float(h_conv_w_m2k) * area))
+    return {
+        "cooling_rate_c_per_s": float(rate_c_s),
+        "tau_eff_s": float(min(5000.0, tau_eff)),
+        "q_conv_w": float(q_conv),
+        "q_rad_w": float(q_rad),
+    }
+
+
+@register_formula("SE-12")
+def se_12_fried_coherence_turbulent_spread(
+    range_m: float = 800.0,
+    cn2_m23: float = 5e-14,
+    wavelength_um: float = 1.064,
+    aperture_m: float = 0.15,
+    beam_quality_m2: float = 1.8,
+) -> dict[str, float]:
+    """Fried (1966) coherence diameter r0 & combined diffraction + turbulence beam radius (`S121; S122`)."""
+    r_m = max(10.0, float(range_m))
+    lam_m = max(0.2e-6, float(wavelength_um) * 1e-6)
+    k = 2.0 * math.pi / lam_m
+    cn2 = max(1e-17, float(cn2_m23))
+    r0_m = (0.423 * (k ** 2) * cn2 * r_m) ** (-0.6)
+    d_ap = max(0.03, float(aperture_m))
+    w_diff_m = (max(1.0, float(beam_quality_m2)) * 1.22 * lam_m * r_m) / d_ap
+    w_turb_m = (1.22 * lam_m * r_m) / max(1e-4, r0_m)
+    w_eff_m = math.hypot(w_diff_m, w_turb_m)
+    strehl_turb = 1.0 / (1.0 + (d_ap / max(1e-4, r0_m)) ** (5.0 / 3.0))
+    return {
+        "fried_r0_cm": float(r0_m * 100.0),
+        "w_eff_cm": float(w_eff_m * 100.0),
+        "w_diff_cm": float(w_diff_m * 100.0),
+        "w_turb_cm": float(w_turb_m * 100.0),
+        "strehl_turb": float(strehl_turb),
+    }
+
+
+@register_formula("SE-13")
+def se_13_rytov_scintillation_variance(
+    range_m: float = 800.0,
+    cn2_m23: float = 5e-14,
+    wavelength_um: float = 1.064,
+) -> dict[str, float]:
+    """Rytov variance & Andrews-Phillips saturated scintillation index (`S122`)."""
+    r_m = max(10.0, float(range_m))
+    lam_m = max(0.2e-6, float(wavelength_um) * 1e-6)
+    k = 2.0 * math.pi / lam_m
+    cn2 = max(1e-17, float(cn2_m23))
+    sig_r2 = 1.23 * cn2 * (k ** (7.0 / 6.0)) * (r_m ** (11.0 / 6.0))
+    term1 = (0.49 * sig_r2) / ((1.0 + 1.11 * (sig_r2 ** 1.2)) ** (7.0 / 6.0))
+    term2 = (0.51 * sig_r2) / ((1.0 + 0.69 * (sig_r2 ** 1.2)) ** (5.0 / 6.0))
+    sig_i2 = math.expm1(min(20.0, term1 + term2))
+    fade_factor = 1.0 / (1.0 + 0.25 * math.sqrt(max(0.0, sig_i2)))
+    return {
+        "rytov_variance": float(sig_r2),
+        "scintillation_index": float(sig_i2),
+        "fade_factor": float(fade_factor),
+    }
+
+
+@register_formula("SE-14")
+def se_14_thermal_blooming_strehl(
+    power_kw: float = 15.0,
+    range_m: float = 800.0,
+    alpha_abs_per_km: float = 0.04,
+    crosswind_mps: float = 3.0,
+    aperture_m: float = 0.15,
+    wavelength_um: float = 1.064,
+) -> dict[str, float]:
+    """Smith (1977) HEL thermal blooming distortion number N_D & Strehl ratio (`S123`)."""
+    p_w = max(0.0, float(power_kw)) * 1000.0
+    r_m = max(10.0, float(range_m))
+    alpha_m = max(0.0, float(alpha_abs_per_km)) * 1e-3
+    vw = max(0.25, float(crosswind_mps))
+    d_ap = max(0.03, float(aperture_m))
+    lam_m = max(0.2e-6, float(wavelength_um) * 1e-6)
+    k = 2.0 * math.pi / lam_m
+    dndt_abs = 9.3e-7  # |dn/dT| air @ STP (1/K)
+    rho_cp = 1230.0    # rho * cp air @ STP (J/(m^3*K))
+    n_d = (4.0 * math.sqrt(2.0) * k * dndt_abs * alpha_m * p_w * r_m) / (rho_cp * vw * (d_ap ** 3))
+    strehl = 1.0 / (1.0 + 0.0625 * (n_d ** 2))
+    spread_mult = 1.0 / math.sqrt(max(1e-4, strehl))
+    return {
+        "distortion_number_nd": float(n_d),
+        "blooming_strehl": float(strehl),
+        "beam_spread_mult": float(spread_mult),
+    }
+
+
+@register_formula("SE-15")
+def se_15_hpm_far_field_strength(
+    erp_gw: float = 2.0,
+    range_m: float = 250.0,
+    atm_loss_db_km: float = 0.05,
+) -> dict[str, float]:
+    """High-Power Microwave (HPM) far-field power density & RMS E-field (`S124; S125`)."""
+    z0 = 376.730313668
+    r_m = max(5.0, float(range_m))
+    p_w = max(0.0, float(erp_gw)) * 1e9
+    l_atm = 10.0 ** (-max(0.0, float(atm_loss_db_km)) * (r_m / 1000.0) / 10.0)
+    s_wm2 = (p_w * l_atm) / (4.0 * math.pi * r_m * r_m)
+    e_vm = math.sqrt(z0 * max(0.0, s_wm2))
+    return {
+        "e_field_v_per_m": float(e_vm),
+        "e_field_kv_per_m": float(e_vm * 1e-3),
+        "power_density_w_m2": float(s_wm2),
+    }
+
+
+@register_formula("SE-16")
+def se_16_hpm_multipulse_upset_pk(
+    e_field_kv_m: float = 4.0,
+    e50_kv_m: float = 3.5,
+    n_pulses: int = 20,
+    weibull_beta: float = 2.6,
+    pulse_accum_gamma: float = 0.35,
+) -> dict[str, float]:
+    """Multi-pulse Weibull avionics upset probability under repetitive HPM (`S125; S126`)."""
+    e_val = max(0.0, float(e_field_kv_m))
+    e50 = max(0.05, float(e50_kv_m))
+    np_cnt = max(1, int(n_pulses))
+    beta = max(0.5, float(weibull_beta))
+    gamma = max(0.0, float(pulse_accum_gamma))
+    ln2 = math.log(2.0)
+    haz_1 = ((e_val / e50) ** beta) * ln2
+    haz_n = (np_cnt ** gamma) * haz_1
+    p_1 = -math.expm1(-min(50.0, haz_1))
+    p_n = -math.expm1(-min(50.0, haz_n))
+    margin_db = 20.0 * math.log10(max(e_val, 1e-6) / e50)
+    return {
+        "upset_prob": float(p_n),
+        "single_pulse_prob": float(p_1),
+        "margin_db": float(margin_db),
+    }
+
+
+@register_formula("TB-17")
+def tb_17_friedlander_decay_inversion(
+    ps_kpa: float = 35.0,
+    is_kpa_ms: float = 80.0,
+    td_ms: float = 7.5,
+    t_eval_frac: float = 0.25,
+) -> dict[str, float]:
+    """Exact Friedlander waveform decay constant b inversion from (Ps, Is, td) (`S129; S01`)."""
+    from scipy.optimize import brentq
+
+    ps = max(1e-4, float(ps_kpa))
+    is_val = max(1e-4, float(is_kpa_ms))
+    td = max(1e-4, float(td_ms))
+    eta = max(0.025, min(0.495, is_val / (ps * td)))
+
+    def _res(b: float) -> float:
+        return (1.0 / b) - ((1.0 - math.exp(-b)) / (b * b)) - eta
+
+    decay_b = float(brentq(_res, 1e-4, 40.0, xtol=1e-7))
+    xi = max(0.0, min(1.0, float(t_eval_frac)))
+    p_eval = ps * (1.0 - xi) * math.exp(-decay_b * xi)
+    return {
+        "decay_b": decay_b,
+        "impulse_ratio": float(eta),
+        "p_at_eval_kpa": float(p_eval),
+    }
+
+
+@register_formula("TF-16")
+def tf_16_controlled_frag_dynamic_spray(
+    v0_frag_mps: float = 1650.0,
+    v_warhead_mps: float = 820.0,
+    static_angle_deg: float = 90.0,
+    half_zone_deg: float = 12.0,
+    n_frags: int = 420,
+    range_m: float = 15.0,
+) -> dict[str, float]:
+    """Dynamic velocity-coupled controlled fragmentation spray & areal density (`S130; S05`)."""
+    v0 = max(1.0, float(v0_frag_mps))
+    vw = max(0.0, float(v_warhead_mps))
+    th_s = math.radians(max(1.0, min(179.0, float(static_angle_deg))))
+    d_th = math.radians(max(0.5, min(45.0, float(half_zone_deg))))
+    r_m = max(0.5, float(range_m))
+
+    v_dyn = math.sqrt(v0 * v0 + vw * vw + 2.0 * v0 * vw * math.cos(th_s))
+    th_dyn = math.atan2(v0 * math.sin(th_s), vw + v0 * math.cos(th_s))
+    # Solid angle of spherical band [th_dyn - d_th, th_dyn + d_th]
+    lo = max(0.0, th_dyn - d_th)
+    hi = min(math.pi, th_dyn + d_th)
+    omega = max(1e-4, 2.0 * math.pi * (math.cos(lo) - math.cos(hi)))
+    band_area = omega * r_m * r_m
+    areal_dens = max(0.0, float(n_frags)) / max(1e-4, band_area)
+    return {
+        "v_dynamic_mps": float(v_dyn),
+        "theta_dynamic_deg": float(math.degrees(th_dyn)),
+        "areal_density_per_m2": float(areal_dens),
+    }
+
+
+@register_formula("TP-07")
+def tp_07_rosenberg_dekel_perforation(
+    plate_thickness_mm: float = 20.0,
+    penetrator_diam_mm: float = 7.62,
+    penetrator_len_mm: float = 28.0,
+    rho_p_kg_m3: float = 7850.0,
+    target_strength_gpa: float = 4.8,
+    obliquity_deg: float = 0.0,
+) -> dict[str, float]:
+    """Rosenberg-Dekel rigid-penetrator cavity-expansion ballistic limit (`S131; S133`)."""
+    h_mm = max(0.5, float(plate_thickness_mm))
+    d_mm = max(0.5, float(penetrator_diam_mm))
+    l_mm = max(d_mm * 0.5, float(penetrator_len_mm))
+    cos_ob = max(0.25, math.cos(math.radians(min(75.0, abs(float(obliquity_deg))))))
+    h_los_m = (h_mm / cos_ob) * 1e-3
+    l_eff_m = l_mm * 1e-3
+    h_over_d = (h_mm / cos_ob) / d_mm
+    # Transition function from thin-plate membrane/plugging to thick-plate cavity expansion
+    f_hd = 0.55 + 0.45 * min(1.0, h_over_d / 2.5)
+    r_t_pa = max(0.1, float(target_strength_gpa)) * 1e9
+    v_bl = math.sqrt((2.0 * r_t_pa * h_los_m * f_hd) / max(500.0, float(rho_p_kg_m3) * l_eff_m))
+    return {
+        "v_bl_mps": float(v_bl),
+        "h_over_d": float(h_over_d),
+        "r_t_gpa": float(target_strength_gpa),
+    }
+
+
+@register_formula("TP-08")
+def tp_08_zaera_florence_ceramic_armor(
+    proj_mass_g: float = 9.5,
+    proj_diam_mm: float = 7.62,
+    ceramic_thk_mm: float = 8.0,
+    ceramic_rho_kg_m3: float = 3200.0,
+    backing_thk_mm: float = 6.0,
+    backing_rho_kg_m3: float = 2700.0,
+    backing_sigma_mpa: float = 450.0,
+    backing_strain_fail: float = 0.10,
+) -> dict[str, float]:
+    """Florence / Zaera-Sanchez-Galvez ceramic-composite armor V50 limit (`S132; S133`)."""
+    m_p = max(1e-4, float(proj_mass_g) * 1e-3)
+    r_p = max(0.5e-3, 0.5 * float(proj_diam_mm) * 1e-3)
+    h_c = max(0.0, float(ceramic_thk_mm) * 1e-3)
+    h_b = max(0.5e-3, float(backing_thk_mm) * 1e-3)
+    a_m = r_p + 2.0 * h_c
+    area_c = math.pi * a_m * a_m
+    ad_c = float(ceramic_rho_kg_m3) * h_c
+    ad_b = float(backing_rho_kg_m3) * h_b
+    ad_tot = max(0.5, ad_c + ad_b)
+    eps_s = float(backing_sigma_mpa) * 1e6 * max(0.01, float(backing_strain_fail)) * h_b
+    m_conoid = ad_tot * area_c
+    # Exact Florence (1969) / Hetherington (1992) form: f(a) = m_p / ((m_p + M_t) * pi * a^2)
+    f_a = m_p / max(1e-9, (m_p + m_conoid) * area_c)
+    v50 = math.sqrt(eps_s / max(1e-9, 0.91 * m_p * f_a))
+    return {
+        "v50_mps": float(v50),
+        "areal_density_kg_m2": float(ad_tot),
+        "conoid_radius_mm": float(a_m * 1000.0),
+    }
+
+
+@register_formula("CU-15")
+def cu_15_multirotor_power_and_acoustic_spl(
+    mass_kg: float = 2.1,
+    n_rotors: int = 4,
+    rotor_radius_m: float = 0.089,
+    figure_of_merit: float = 0.62,
+    range_m: float = 150.0,
+    alpha_db_m: float = 0.005,
+    ambient_floor_db: float = 45.0,
+) -> dict[str, float]:
+    """Multirotor momentum-theory hover power & acoustic SPL detection scaling (`S134; S112`)."""
+    rho = 1.225
+    g0 = 9.80665
+    thrust_n = max(0.5, float(mass_kg) * g0)
+    disk_area = max(0.005, max(1, int(n_rotors)) * math.pi * (max(0.02, float(rotor_radius_m)) ** 2))
+    v_i = math.sqrt(thrust_n / (2.0 * rho * disk_area))
+    p_hover = (thrust_n * v_i) / max(0.2, min(0.95, float(figure_of_merit)))
+    # Empirical quadcopter 1 m SPL scaling anchored to Intaratep et al. (2016)
+    spl_1m = 56.0 + 10.0 * math.log10(max(1.0, p_hover))
+    r_m = max(1.0, float(range_m))
+    spl_r = spl_1m - 20.0 * math.log10(r_m) - max(0.0, float(alpha_db_m)) * r_m
+    # Solve passive detection range where spl(R) = ambient_floor_db
+    target = float(ambient_floor_db)
+    lo, hi = 1.0, 2500.0
+    for _ in range(32):
+        mid = 0.5 * (lo + hi)
+        if (spl_1m - 20.0 * math.log10(mid) - max(0.0, float(alpha_db_m)) * mid) > target:
+            lo = mid
+        else:
+            hi = mid
+    return {
+        "spl_at_range_db": float(spl_r),
+        "spl_1m_db": float(spl_1m),
+        "hover_power_w": float(p_hover),
+        "induced_vel_mps": float(v_i),
+        "acoustic_detect_range_m": float(lo),
+    }
+
+
+@register_formula("CU-16")
+def cu_16_salvo_swarm_attrition(
+    n_attackers: int = 12,
+    defender_shots: int = 18,
+    pk_per_shot: float = 0.72,
+    drone_cost_usd: float = 650.0,
+    shot_cost_usd: float = 4.0,
+) -> dict[str, float]:
+    """Hughes-Armstrong stochastic salvo-attrition & saturation model (`S135; S136`)."""
+    from scipy.stats import binom
+
+    n_att = max(1, int(n_attackers))
+    s_def = max(0, int(defender_shots))
+    pk = max(0.0, min(1.0, float(pk_per_shot)))
+
+    sat_thresh = math.floor(s_def * pk)
+    if s_def == 0:
+        exp_leakers = float(n_att)
+        p_zero = 0.0
+    else:
+        ks = np.arange(0, s_def + 1)
+        probs = binom.pmf(ks, s_def, pk)
+        exp_leakers = float(np.sum(np.maximum(0, n_att - ks) * probs))
+        p_zero = float(1.0 - binom.cdf(n_att - 1, s_def, pk)) if n_att > 0 else 1.0
+    cer = (s_def * max(0.0, float(shot_cost_usd))) / max(1.0, n_att * max(1.0, float(drone_cost_usd)))
+    return {
+        "expected_leakers": float(exp_leakers),
+        "zero_leaker_prob": float(max(0.0, min(1.0, p_zero))),
+        "saturation_threshold": float(sat_thresh),
+        "cost_exchange_ratio": float(cer),
+    }
+
+
+@register_formula("VV-13")
+def vv_13_gum_student_t_coverage(
+    u_combined: float = 2.5,
+    nu_eff: float = 14.0,
+    confidence: float = 0.95,
+) -> dict[str, float]:
+    """JCGM 100 Annex G Welch-Satterthwaite Student-t coverage factor (`S138; S85`)."""
+    from scipy.stats import norm, t as student_t
+
+    uc = max(0.0, float(u_combined))
+    nu = max(1.0, float(nu_eff))
+    conf = max(0.50, min(0.999, float(confidence)))
+    k_t = float(student_t.ppf(0.5 * (1.0 + conf), df=nu))
+    k_norm = float(norm.ppf(0.5 * (1.0 + conf)))
+    return {
+        "k_student_t": k_t,
+        "u_expanded_t": float(k_t * uc),
+        "k_normal_ratio": float(k_t / max(1e-6, k_norm)),
+    }
+
+
 # =============================================================================
 # 6. INTERACTIVE SANDBOX CATALOG, EVALUATION & 1D SWEEP ENGINE
 # =============================================================================
@@ -2088,6 +2479,195 @@ EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
             {"name": "u_input", "label": "Input Std Uncertainty u(x)", "unit": "x", "default": 1.5, "min": 0.0, "max": 20.0, "step": 0.25},
         ],
     },
+    "IB-09": {
+        "formula_id": "IB-09",
+        "primary_output_key": "wear_um_per_round",
+        "output_label": "Lawton Bore Erosion per Round",
+        "output_unit": "um/rd",
+        "sweep_default_param": "t_max_k",
+        "params": [
+            {"name": "t_max_k", "label": "Peak Bore Surface Temp", "unit": "K", "default": 1150.0, "min": 650.0, "max": 1800.0, "step": 25.0},
+            {"name": "t_eff_ms", "label": "Exposure Duration", "unit": "ms", "default": 2.5, "min": 0.5, "max": 12.0, "step": 0.5},
+            {"name": "e_act_j_mol", "label": "Activation Energy Ea", "unit": "J/mol", "default": 78000.0, "min": 50000.0, "max": 120000.0, "step": 2000.0},
+            {"name": "a_coeff_um_ms", "label": "Pre-Exp Rate A_e", "unit": "um/ms", "default": 1450.0, "min": 200.0, "max": 5000.0, "step": 50.0},
+            {"name": "condemn_wear_mm", "label": "Condemnation Wear Limit", "unit": "mm", "default": 1.25, "min": 0.2, "max": 5.0, "step": 0.1},
+        ],
+    },
+    "IB-10": {
+        "formula_id": "IB-10",
+        "primary_output_key": "tau_eff_s",
+        "output_label": "Effective Cooling Time Constant",
+        "output_unit": "s",
+        "sweep_default_param": "temp_c",
+        "params": [
+            {"name": "temp_c", "label": "Barrel Temperature", "unit": "C", "default": 140.0, "min": 30.0, "max": 450.0, "step": 10.0},
+            {"name": "ambient_c", "label": "Ambient Temp", "unit": "C", "default": 22.0, "min": -20.0, "max": 50.0, "step": 2.0},
+            {"name": "barrel_mass_kg", "label": "Barrel Mass", "unit": "kg", "default": 1.15, "min": 0.4, "max": 12.0, "step": 0.1},
+            {"name": "h_conv_w_m2k", "label": "Convective h", "unit": "W/m^2K", "default": 24.0, "min": 5.0, "max": 120.0, "step": 2.0},
+            {"name": "emissivity", "label": "Surface Emissivity", "unit": "-", "default": 0.72, "min": 0.1, "max": 0.98, "step": 0.05},
+        ],
+    },
+    "SE-12": {
+        "formula_id": "SE-12",
+        "primary_output_key": "w_eff_cm",
+        "output_label": "Turbulent Laser Spot Radius",
+        "output_unit": "cm",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "range_m", "label": "Slant Range R", "unit": "m", "default": 800.0, "min": 50.0, "max": 3000.0, "step": 50.0},
+            {"name": "cn2_m23", "label": "Turbulence Cn2", "unit": "m^-2/3", "default": 5e-14, "min": 1e-16, "max": 1e-12, "step": 1e-14},
+            {"name": "wavelength_um", "label": "Wavelength", "unit": "um", "default": 1.064, "min": 0.5, "max": 10.6, "step": 0.1},
+            {"name": "aperture_m", "label": "Aperture Diam D", "unit": "m", "default": 0.15, "min": 0.05, "max": 0.5, "step": 0.01},
+            {"name": "beam_quality_m2", "label": "Beam Quality M^2", "unit": "-", "default": 1.8, "min": 1.0, "max": 6.0, "step": 0.1},
+        ],
+    },
+    "SE-13": {
+        "formula_id": "SE-13",
+        "primary_output_key": "scintillation_index",
+        "output_label": "Saturated Scintillation Index",
+        "output_unit": "-",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "range_m", "label": "Slant Range R", "unit": "m", "default": 800.0, "min": 50.0, "max": 5000.0, "step": 100.0},
+            {"name": "cn2_m23", "label": "Turbulence Cn2", "unit": "m^-2/3", "default": 5e-14, "min": 1e-16, "max": 1e-12, "step": 1e-14},
+            {"name": "wavelength_um", "label": "Wavelength", "unit": "um", "default": 1.064, "min": 0.5, "max": 10.6, "step": 0.1},
+        ],
+    },
+    "SE-14": {
+        "formula_id": "SE-14",
+        "primary_output_key": "blooming_strehl",
+        "output_label": "Thermal Blooming Strehl Ratio",
+        "output_unit": "-",
+        "sweep_default_param": "crosswind_mps",
+        "params": [
+            {"name": "power_kw", "label": "Laser Power", "unit": "kW", "default": 15.0, "min": 1.0, "max": 150.0, "step": 5.0},
+            {"name": "range_m", "label": "Slant Range R", "unit": "m", "default": 800.0, "min": 50.0, "max": 3000.0, "step": 50.0},
+            {"name": "alpha_abs_per_km", "label": "Absorption alpha", "unit": "km^-1", "default": 0.04, "min": 0.005, "max": 1.0, "step": 0.02},
+            {"name": "crosswind_mps", "label": "Crosswind Speed", "unit": "m/s", "default": 3.0, "min": 0.3, "max": 15.0, "step": 0.5},
+            {"name": "aperture_m", "label": "Aperture Diam D", "unit": "m", "default": 0.15, "min": 0.05, "max": 0.5, "step": 0.01},
+        ],
+    },
+    "SE-15": {
+        "formula_id": "SE-15",
+        "primary_output_key": "e_field_kv_per_m",
+        "output_label": "HPM RMS E-Field",
+        "output_unit": "kV/m",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "erp_gw", "label": "Effective Radiated Power", "unit": "GW", "default": 2.0, "min": 0.1, "max": 50.0, "step": 0.5},
+            {"name": "range_m", "label": "Slant Range R", "unit": "m", "default": 250.0, "min": 20.0, "max": 2000.0, "step": 25.0},
+            {"name": "atm_loss_db_km", "label": "Atmospheric Loss", "unit": "dB/km", "default": 0.05, "min": 0.0, "max": 2.0, "step": 0.05},
+        ],
+    },
+    "SE-16": {
+        "formula_id": "SE-16",
+        "primary_output_key": "upset_prob",
+        "output_label": "HPM Multi-Pulse Upset Prob",
+        "output_unit": "-",
+        "sweep_default_param": "e_field_kv_m",
+        "params": [
+            {"name": "e_field_kv_m", "label": "Incident E-Field", "unit": "kV/m", "default": 4.0, "min": 0.2, "max": 25.0, "step": 0.5},
+            {"name": "e50_kv_m", "label": "Median Upset E50", "unit": "kV/m", "default": 3.5, "min": 0.5, "max": 20.0, "step": 0.5},
+            {"name": "n_pulses", "label": "Pulse Burst Count", "unit": "pulses", "default": 20, "min": 1, "max": 200, "step": 5},
+            {"name": "weibull_beta", "label": "Weibull Slope beta", "unit": "-", "default": 2.6, "min": 0.8, "max": 6.0, "step": 0.2},
+            {"name": "pulse_accum_gamma", "label": "Pulse Accum gamma", "unit": "-", "default": 0.35, "min": 0.0, "max": 1.0, "step": 0.05},
+        ],
+    },
+    "TB-17": {
+        "formula_id": "TB-17",
+        "primary_output_key": "decay_b",
+        "output_label": "Friedlander Decay Constant b",
+        "output_unit": "-",
+        "sweep_default_param": "is_kpa_ms",
+        "params": [
+            {"name": "ps_kpa", "label": "Peak Overpressure Ps", "unit": "kPa", "default": 35.0, "min": 1.0, "max": 1000.0, "step": 5.0},
+            {"name": "is_kpa_ms", "label": "Positive Impulse Is", "unit": "kPa*ms", "default": 80.0, "min": 1.0, "max": 2000.0, "step": 10.0},
+            {"name": "td_ms", "label": "Positive Duration td", "unit": "ms", "default": 7.5, "min": 0.5, "max": 100.0, "step": 0.5},
+            {"name": "t_eval_frac", "label": "Eval Fraction t/td", "unit": "-", "default": 0.25, "min": 0.0, "max": 1.0, "step": 0.05},
+        ],
+    },
+    "TF-16": {
+        "formula_id": "TF-16",
+        "primary_output_key": "theta_dynamic_deg",
+        "output_label": "Dynamic Frag Spray Angle",
+        "output_unit": "deg",
+        "sweep_default_param": "v_warhead_mps",
+        "params": [
+            {"name": "v0_frag_mps", "label": "Static Frag Velocity V0", "unit": "m/s", "default": 1650.0, "min": 400.0, "max": 2800.0, "step": 50.0},
+            {"name": "v_warhead_mps", "label": "Warhead Velocity Vw", "unit": "m/s", "default": 820.0, "min": 0.0, "max": 1800.0, "step": 50.0},
+            {"name": "static_angle_deg", "label": "Static Ejection Angle", "unit": "deg", "default": 90.0, "min": 15.0, "max": 165.0, "step": 5.0},
+            {"name": "n_frags", "label": "Fragment Count", "unit": "count", "default": 420, "min": 50, "max": 5000, "step": 50},
+            {"name": "range_m", "label": "Stand-Off Range", "unit": "m", "default": 15.0, "min": 2.0, "max": 100.0, "step": 2.0},
+        ],
+    },
+    "TP-07": {
+        "formula_id": "TP-07",
+        "primary_output_key": "v_bl_mps",
+        "output_label": "Ballistic Limit V_bl",
+        "output_unit": "m/s",
+        "sweep_default_param": "plate_thickness_mm",
+        "params": [
+            {"name": "plate_thickness_mm", "label": "Plate Thickness H", "unit": "mm", "default": 20.0, "min": 2.0, "max": 120.0, "step": 2.0},
+            {"name": "penetrator_diam_mm", "label": "Penetrator Diam D", "unit": "mm", "default": 7.62, "min": 3.0, "max": 40.0, "step": 0.5},
+            {"name": "penetrator_len_mm", "label": "Penetrator Len L", "unit": "mm", "default": 28.0, "min": 6.0, "max": 200.0, "step": 2.0},
+            {"name": "target_strength_gpa", "label": "Cavity Resistance Rt", "unit": "GPa", "default": 4.8, "min": 0.5, "max": 8.0, "step": 0.2},
+            {"name": "obliquity_deg", "label": "Obliquity Angle", "unit": "deg", "default": 0.0, "min": 0.0, "max": 65.0, "step": 5.0},
+        ],
+    },
+    "TP-08": {
+        "formula_id": "TP-08",
+        "primary_output_key": "v50_mps",
+        "output_label": "Ceramic-Composite V50",
+        "output_unit": "m/s",
+        "sweep_default_param": "ceramic_thk_mm",
+        "params": [
+            {"name": "proj_mass_g", "label": "Projectile Mass", "unit": "g", "default": 9.5, "min": 1.0, "max": 100.0, "step": 1.0},
+            {"name": "proj_diam_mm", "label": "Projectile Diam", "unit": "mm", "default": 7.62, "min": 3.0, "max": 25.0, "step": 0.5},
+            {"name": "ceramic_thk_mm", "label": "Ceramic Tile Thk", "unit": "mm", "default": 8.0, "min": 2.0, "max": 40.0, "step": 1.0},
+            {"name": "backing_thk_mm", "label": "Backing Plate Thk", "unit": "mm", "default": 6.0, "min": 2.0, "max": 30.0, "step": 1.0},
+            {"name": "backing_sigma_mpa", "label": "Backing UTS", "unit": "MPa", "default": 450.0, "min": 150.0, "max": 1500.0, "step": 25.0},
+        ],
+    },
+    "CU-15": {
+        "formula_id": "CU-15",
+        "primary_output_key": "acoustic_detect_range_m",
+        "output_label": "Passive Acoustic Detect Range",
+        "output_unit": "m",
+        "sweep_default_param": "mass_kg",
+        "params": [
+            {"name": "mass_kg", "label": "Drone Mass", "unit": "kg", "default": 2.1, "min": 0.25, "max": 35.0, "step": 0.5},
+            {"name": "n_rotors", "label": "Rotor Count", "unit": "count", "default": 4, "min": 2, "max": 8, "step": 1},
+            {"name": "rotor_radius_m", "label": "Rotor Radius", "unit": "m", "default": 0.089, "min": 0.03, "max": 0.5, "step": 0.01},
+            {"name": "range_m", "label": "Observer Range", "unit": "m", "default": 150.0, "min": 10.0, "max": 800.0, "step": 10.0},
+            {"name": "ambient_floor_db", "label": "Ambient Noise Floor", "unit": "dB", "default": 45.0, "min": 25.0, "max": 75.0, "step": 2.0},
+        ],
+    },
+    "CU-16": {
+        "formula_id": "CU-16",
+        "primary_output_key": "expected_leakers",
+        "output_label": "Expected Swarm Leakers",
+        "output_unit": "drones",
+        "sweep_default_param": "n_attackers",
+        "params": [
+            {"name": "n_attackers", "label": "Attacking Swarm Size", "unit": "drones", "default": 12, "min": 1, "max": 60, "step": 1},
+            {"name": "defender_shots", "label": "Defender Shots Avail", "unit": "shots", "default": 18, "min": 1, "max": 100, "step": 1},
+            {"name": "pk_per_shot", "label": "Single-Shot Pk", "unit": "-", "default": 0.72, "min": 0.1, "max": 0.99, "step": 0.03},
+            {"name": "drone_cost_usd", "label": "Threat Unit Cost", "unit": "USD", "default": 650.0, "min": 100.0, "max": 50000.0, "step": 100.0},
+            {"name": "shot_cost_usd", "label": "Shot Cost", "unit": "USD", "default": 4.0, "min": 0.05, "max": 5000.0, "step": 1.0},
+        ],
+    },
+    "VV-13": {
+        "formula_id": "VV-13",
+        "primary_output_key": "k_student_t",
+        "output_label": "Student-t Coverage Factor k_p",
+        "output_unit": "-",
+        "sweep_default_param": "nu_eff",
+        "params": [
+            {"name": "u_combined", "label": "Combined Std Unc u_c", "unit": "m", "default": 2.5, "min": 0.1, "max": 50.0, "step": 0.5},
+            {"name": "nu_eff", "label": "Effective DoF nu_eff", "unit": "-", "default": 14.0, "min": 2.0, "max": 120.0, "step": 2.0},
+            {"name": "confidence", "label": "Confidence Level p", "unit": "-", "default": 0.95, "min": 0.68, "max": 0.99, "step": 0.01},
+        ],
+    },
 }
 
 
@@ -2381,4 +2961,18 @@ __all__ = [
     "vv_10_mc_sample_size_convergence",
     "vv_11_topsis_closeness",
     "vv_12_gum_finite_diff_sensitivity",
+    "ib_09_lawton_barrel_erosion",
+    "ib_10_barrel_convective_radiative_cooling",
+    "se_12_fried_coherence_turbulent_spread",
+    "se_13_rytov_scintillation_variance",
+    "se_14_thermal_blooming_strehl",
+    "se_15_hpm_far_field_strength",
+    "se_16_hpm_multipulse_upset_pk",
+    "tb_17_friedlander_decay_inversion",
+    "tf_16_controlled_frag_dynamic_spray",
+    "tp_07_rosenberg_dekel_perforation",
+    "tp_08_zaera_florence_ceramic_armor",
+    "cu_15_multirotor_power_and_acoustic_spl",
+    "cu_16_salvo_swarm_attrition",
+    "vv_13_gum_student_t_coverage",
 ]

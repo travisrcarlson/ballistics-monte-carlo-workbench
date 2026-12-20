@@ -1568,7 +1568,7 @@ def cmd_literature(
 def cmd_literature_audit(
     as_json: bool = typer.Option(False, "--json", help="Output CrossRef/OpenAlex citation audit & flagged formula resolutions as JSON."),
 ) -> None:
-    """Inspect the 120-source CrossRef/OpenAlex citation audit and TB-12/TF-12/TP-01 formula resolutions."""
+    """Inspect the 138-source CrossRef/OpenAlex citation audit and TB-12/TF-12/TP-01 formula resolutions."""
     from ammo_mc.literature import get_citation_audit_summary, get_flagged_formula_resolutions
 
     cit_audit = get_citation_audit_summary()
@@ -1818,6 +1818,61 @@ def cmd_systems_tradeoff(
             f"{c['rank']:<5} {c['architecture'][:37]:<38} {c['closeness_c_star']:<8.3f} "
             f"{c['peak_pk_pct']:<7.1f} {c['turret_mass_kg']:<7.1f} {'YES' if c['is_pareto_optimal'] else 'no'}"
         )
+
+
+@cuas_app.command("hpm")
+def cmd_cuas_hpm(
+    range_m: float = typer.Option(250.0, "--range-m"),
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone"),
+    erp_gw: float = typer.Option(25.0, "--erp-gw"),
+    pulses: int = typer.Option(20, "--pulses"),
+    hardened: bool = typer.Option(False, "--hardened"),
+    weather: str = typer.Option("clear_day", "--weather"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Evaluate High-Power Microwave (HPM) effector E-field and upset Pk (SE-15/SE-16)."""
+    from ammo_mc.cuas_drone_ops import evaluate_hpm_effector_engagement
+
+    res = evaluate_hpm_effector_engagement(
+        slant_range_m=range_m,
+        drone_model=drone,
+        erp_gw=erp_gw,
+        n_pulses=pulses,
+        hardened_avionics=hardened,
+        weather=weather,
+    )
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(f"HPM @ {res['slant_range_m']:.0f} m ({weather}): E={res['e_field_kv_per_m']:.2f} kV/m | Pk={res['pk']*100:.1f}% | Margin={res['margin_db']:+.1f} dB")
+
+
+@app.command("systems-swarm")
+def cmd_systems_swarm(
+    attackers: int = typer.Option(12, "--attackers"),
+    shots: int = typer.Option(18, "--shots"),
+    pk: float = typer.Option(0.72, "--pk"),
+    drone_cost: float = typer.Option(650.0, "--drone-cost"),
+    shot_cost: float = typer.Option(4.0, "--shot-cost"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Evaluate Hughes-Armstrong stochastic salvo-attrition & saturation threshold (CU-16)."""
+    from ammo_mc.systems_engineering import evaluate_swarm_salvo_attrition
+
+    res = evaluate_swarm_salvo_attrition(
+        n_attackers=attackers,
+        defender_shots=shots,
+        pk_per_shot=pk,
+        drone_cost_usd=drone_cost,
+        shot_cost_usd=shot_cost,
+    )
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(
+        f"Swarm {attackers} vs {shots} shots (Pk={pk:.2f}): E[Leakers]={res['expected_leakers']:.2f} | "
+        f"P(0 leakers)={res['zero_leaker_prob']*100:.1f}% | N_sat={res['saturation_threshold']} | CER={res['cost_exchange_ratio']:.4f}"
+    )
 
 
 if __name__ == "__main__":

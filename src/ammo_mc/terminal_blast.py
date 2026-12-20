@@ -536,6 +536,9 @@ def evaluate_blast_field(
     pr_kpa = (1.0 - w_blend) * pr_kb + w_blend * pr_rh
 
     if np.ndim(R_m) == 0 and np.ndim(w_fill_kg) == 0:
+        from ammo_mc.equations_library import tb_17_friedlander_decay_inversion
+
+        fr_b = float(tb_17_friedlander_decay_inversion(float(ps_kpa), float(is_kpa_ms), float(td_ms))["decay_b"])
         return {
             "Z_eff": float(zp),
             "Ps_kPa": float(ps_kpa),
@@ -543,6 +546,7 @@ def evaluate_blast_field(
             "Pr_kPa": float(pr_kpa),
             "q_kPa": float(q_kpa),
             "td_ms": float(td_ms),
+            "friedlander_b": fr_b,
         }
     return {
         "Z_eff": zp,

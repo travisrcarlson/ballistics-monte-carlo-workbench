@@ -53,6 +53,7 @@ from ammo_mc.systems_engineering import (
     build_vv_credibility_summary,
     compute_live_gum_error_budget,
     evaluate_ballistics_topsis_tradeoff,
+    evaluate_swarm_salvo_attrition,
     evaluate_topsis_architecture_tradeoff,
     propagate_dead_drone_carry_mc,
 )
@@ -77,8 +78,8 @@ _MARG_BG = "#FEF3C7"
 _FAIL_HEX = "#B91C1C"
 _FAIL_BG = "#FEE2E2"
 
-_DEFAULT_CUAS_FORMULAS = ("CU-12", "CU-13", "CU-14", "SE-10", "SE-11", "TB-03", "CU-04", "CU-06", "VV-09", "VV-10", "VV-11", "VV-12")
-_DEFAULT_BALLISTICS_FORMULAS = ("IB-06", "EB-01", "EB-05", "EB-07", "DA-03", "DA-04", "TB-03", "TF-01", "TV-04", "VV-09", "VV-10", "VV-11", "VV-12")
+_DEFAULT_CUAS_FORMULAS = ("CU-12", "CU-13", "CU-14", "CU-15", "CU-16", "SE-10", "SE-11", "SE-12", "SE-14", "SE-15", "SE-16", "TB-03", "CU-04", "CU-06", "VV-09", "VV-10", "VV-11", "VV-12", "VV-13")
+_DEFAULT_BALLISTICS_FORMULAS = ("IB-06", "IB-09", "EB-01", "EB-05", "EB-07", "DA-03", "DA-04", "TB-03", "TB-17", "TF-01", "TF-16", "TV-04", "VV-09", "VV-10", "VV-11", "VV-12", "VV-13")
 
 
 def _normalize_page_size(page_size: str | None) -> str:
@@ -303,6 +304,10 @@ def build_engineering_error_budget(
     k = max(1.0, float(coverage_k))
     u_exp = k * u_c
     nu_eff = (u_c ** 4) / ws_denom if ws_denom > 1e-18 else 1e6
+    nu_eff_capped = min(1e6, nu_eff)
+    from ammo_mc.equations_library import vv_13_gum_student_t_coverage
+
+    st_t = vv_13_gum_student_t_coverage(u_combined=u_c, nu_eff=nu_eff_capped, confidence=0.95)
 
     for r in rows:
         share = (100.0 * r["variance"] / tot_var) if tot_var > 1e-18 else 0.0
@@ -322,7 +327,9 @@ def build_engineering_error_budget(
         "u_type_b": round(u_b, 4),
         "u_combined": round(u_c, 4),
         "u_expanded": round(u_exp, 4),
-        "nu_eff": round(min(1e6, nu_eff), 1),
+        "k_student_t95": round(float(st_t["k_student_t"]), 4),
+        "u_expanded_t95": round(float(st_t["u_expanded_t"]), 4),
+        "nu_eff": round(nu_eff_capped, 1),
         "type_a_share_pct": round((100.0 * sum_sq_a / tot_var) if tot_var > 1e-18 else 0.0, 1),
         "type_b_share_pct": round((100.0 * sum_sq_b / tot_var) if tot_var > 1e-18 else 0.0, 1),
         "dominant_source": rows[0]["name"] if rows else "",
@@ -618,6 +625,13 @@ def build_scientific_engineering_dossier(
             mission_card=card,
             seed=int(seed),
         )
+        swarm_attr = evaluate_swarm_salvo_attrition(
+            n_attackers=12,
+            defender_shots=max(12, int(n_barrels) * 3),
+            pk_per_shot=max(0.15, min(0.98, pk_pct / 100.0)),
+            drone_cost_usd=float(card.get("threat_unit_cost_usd", 650.0)),
+            shot_cost_usd=max(1.0, float(primary_row.get("cost_per_shot_usd") or 3.5)),
+        )
         rvm_template = "cuas_system_pdr"
         trade_rows = card["effector_suite"]["summary_table"]
         swap_breakdown = {str(k): float(v) for k, v in (swap.get("mass_breakdown") or {}).items()}
@@ -635,6 +649,8 @@ def build_scientific_engineering_dossier(
             "carry_mc_survival_pct": carry_mc["asset_survival_rate_pct"],
             "cookoff_risk": str(sust_sm.get("cookoff_risk", "NOMINAL OPERATING TEMP")),
             "cookoff_limit_c": cookoff_limit_c,
+            "bore_erosion_um_per_barrel": sust_sm.get("bore_erosion_um_per_barrel", 0.0),
+            "est_barrel_life_rounds": sust_sm.get("est_barrel_life_rounds", 0),
         }
     else:
         ammo, scn = get_preset(preset_id)
@@ -672,6 +688,7 @@ def build_scientific_engineering_dossier(
             "vv_pass_rate_pct": 100.0,
         }
         topsis = evaluate_ballistics_topsis_tradeoff(metrics, weight_profile=weight_profile)
+        swarm_attr = None
         rvm_template = "ballistics_dispersion_cdr"
         trade_rows = [
             {"metric": "Mean Impact Range (m)", "value": metrics["mean_range_m"]},
@@ -754,7 +771,7 @@ def build_scientific_engineering_dossier(
     sha256_hex = hashlib.sha256(digest_src.encode("utf-8")).hexdigest()
 
     return {
-        "schema_version": "2.9.0",
+        "schema_version": "3.0.0",
         "ammo_mc_version": __version__,
         "generated_utc": stamp_utc,
         "dossier_sha256": sha256_hex,
@@ -789,6 +806,7 @@ def build_scientific_engineering_dossier(
         "error_budget": err_budget,
         "requirements_matrix": rvm,
         "topsis_tradeoff": topsis,
+        "swarm_attrition": swarm_attr,
         "fmea_alarp": fmea_alarp,
         "vv_credibility": vv_credibility,
         "trade_study_rows": trade_rows,
@@ -1696,6 +1714,8 @@ def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
         ("Safety Case Verdict", fmea.get("safety_case_verdict", "")),
         ("ASME V&V 20 Credibility", vvc.get("credibility_grade", "")),
         ("TOPSIS Recommended", f"{topsis.get('recommended_architecture', '')} (C*={topsis.get('recommended_closeness', 0.0):.3f})"),
+        ("GUM Student-t U_95,t", f"±{eb.get('u_expanded_t95', eb['u_expanded']):.3f} {eb['unit']} (k_t={eb.get('k_student_t95', eb['coverage_k']):.3f})"),
+        ("Swarm Saturation", f"N_sat={dossier['swarm_attrition']['saturation_threshold']}, E[L]={dossier['swarm_attrition']['expected_leakers']:.2f}" if dossier.get("swarm_attrition") else "N/A"),
         ("MC Convergence Verdict", conv["verdict"]),
         ("Abstract", dossier["abstract"]),
         ("Conclusions", dossier.get("conclusions", "")),
@@ -1932,7 +1952,7 @@ Path("reproduced_report.pdf").write_bytes(generate_scientific_report_pdf(dossier
     )
 
     manifest = {
-        "schema_version": "2.9.0",
+        "schema_version": "3.0.0",
         "ammo_mc_version": __version__,
         "python_version": sys.version.split()[0],
         "platform": platform.platform(),
