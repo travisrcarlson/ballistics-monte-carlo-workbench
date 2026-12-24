@@ -400,3 +400,37 @@ def le_duc_interior_ballistics(
         "peak_base_pressure_Pa": float(p_base_max),
         "peak_breech_pressure_Pa": float(p_breech_max),
     }
+
+
+@register_formula("IB-11")
+def ib_11_le_duc_interior_ballistics(
+    a_mps: float = 1100.0,
+    b_m: float = 1.65,
+    travel_m: float = 5.0,
+    proj_mass_kg: float = 43.2,
+    charge_mass_kg: float = 10.0,
+    calibre_m: float = 0.155,
+) -> dict[str, float]:
+    """IB-11: Classical Le Duc hyperbolic velocity-travel & peak breech pressure scaling."""
+    a = max(10.0, float(a_mps))
+    b = max(0.05, float(b_m))
+    length = max(0.05, float(travel_m))
+    m_p = max(1e-4, float(proj_mass_kg))
+    m_c = max(0.0, float(charge_mass_kg))
+    d = max(1e-3, float(calibre_m))
+
+    v_muzzle = a * length / (b + length)
+    x_pmax = 0.5 * b
+    peak_accel = 4.0 * (a ** 2) / (27.0 * b)
+    m_eff = m_p + m_c / 3.0
+    bore_area = 0.25 * float(np.pi) * (d ** 2)
+    p_max_mpa = (m_eff * peak_accel / bore_area) * 1e-6
+    muzzle_energy_mj = 0.5 * m_p * (v_muzzle ** 2) * 1e-6
+
+    return {
+        "v_muzzle_mps": float(v_muzzle),
+        "x_pmax_m": float(x_pmax),
+        "peak_accel_mps2": float(peak_accel),
+        "p_max_mpa": float(p_max_mpa),
+        "muzzle_energy_mj": float(muzzle_energy_mj),
+    }

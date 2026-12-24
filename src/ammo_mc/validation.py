@@ -596,16 +596,16 @@ def _run_physics_benchmarks_b01_b18(seed: int = 42) -> tuple[list[dict[str, Any]
     rows.append(_make_benchmark_row(
         benchmark_id="B-18",
         domain="Literature Governance",
-        title="138-source provenance linkage & 166-formula registry integrity",
+        title="150-source provenance linkage & 177-formula registry integrity",
         module="ammo_mc.literature",
-        source_ids=["S01", "S138"],
+        source_ids=["S01", "S150"],
         unit="%",
         computed=float(lit_summary["linked_source_coverage_pct"]),
         reference=100.0,
         tolerance=1e-9,
         extra_passed=(
-            int(lit_summary["total_sources"]) == 138
-            and int(lit_summary["total_formulas"]) == 166
+            int(lit_summary["total_sources"]) == 150
+            and int(lit_summary["total_formulas"]) == 177
             and sorted(lit_summary["flagged_formula_ids"]) == ["TB-12", "TF-12", "TP-01"]
         ),
         notes=f"{lit_summary['total_sources']} sources, {lit_summary['mapped_modules']} modules, {lit_summary['total_formulas']} formulas",
@@ -753,6 +753,113 @@ def _run_physics_benchmarks_b01_b18(seed: int = 42) -> tuple[list[dict[str, Any]
         notes=f"50m TOF={buck_50['tof_s']:.4f}s (Vret={buck_50['v_retained_mps']:.1f} m/s); Eotvos E-W={eot_exp['metrics']['east_minus_west_range_m']:+.2f} m",
     ))
 
+    # B-26..B-30: v3.1.0 HEL Turbulence, Ceramic Armor, Friedlander, Swerling Radar & NVTherm TTP Oracles
+    from ammo_mc.equations_library import (
+        se_12_fried_coherence_turbulent_spread,
+        se_13_rytov_scintillation_variance,
+        se_17_johnson_ttp_acquisition,
+        se_20_swerling_fluctuating_pd,
+        tb_17_friedlander_decay_inversion,
+        tp_08_zaera_florence_ceramic_armor,
+    )
+
+    turb_ref = se_12_fried_coherence_turbulent_spread(range_m=1000.0, cn2_m23=1.0e-14, wavelength_um=1.064, aperture_m=0.15, beam_quality_m2=1.8)
+    scint_ref = se_13_rytov_scintillation_variance(range_m=1000.0, cn2_m23=1.0e-14, wavelength_um=1.064)
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-26",
+        domain="Directed Energy & Optics",
+        title="Fried coherence r0 & Rytov scintillation variance (1.064 um, 1 km, Cn^2=1e-14)",
+        module="ammo_mc.equations_library",
+        source_ids=["S124", "S125"],
+        unit="cm",
+        computed=float(turb_ref["fried_r0_cm"]),
+        reference=4.997,
+        tolerance=0.05,
+        extra_passed=abs(float(scint_ref["rytov_variance"]) - 0.3088) < 0.015,
+        notes=f"r0={turb_ref['fried_r0_cm']:.3f} cm, Rytov sigma_R^2={scint_ref['rytov_variance']:.4f}",
+    ))
+
+    cer_ref = tp_08_zaera_florence_ceramic_armor(
+        proj_mass_g=9.5,
+        proj_diam_mm=7.62,
+        ceramic_thk_mm=10.0,
+        backing_thk_mm=6.0,
+    )
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-27",
+        domain="Terminal Vulnerability",
+        title="Florence-Hetherington ceramic armor V50 (10 mm SiC + 6 mm Al vs 7.62 mm AP)",
+        module="ammo_mc.equations_library",
+        source_ids=["S132", "S133"],
+        unit="m/s",
+        computed=float(cer_ref["v50_mps"]),
+        reference=747.2,
+        tolerance=2.0,
+        extra_passed=float(cer_ref["v50_mps"]) > 500.0,
+        notes=f"V50={cer_ref['v50_mps']:.2f} m/s",
+    ))
+
+    ps_ref, td_ref = 100.0, 10.0
+    b_true = 2.40
+    is_true = ps_ref * td_ref * ((1.0 / b_true) - (1.0 - math.exp(-b_true)) / (b_true * b_true))
+    fr_inv = tb_17_friedlander_decay_inversion(ps_kpa=ps_ref, is_kpa_ms=is_true, td_ms=td_ref)
+    b_hat = float(fr_inv["decay_b"])
+    is_rec = ps_ref * td_ref * ((1.0 / b_hat) - (1.0 - math.exp(-b_hat)) / (b_hat * b_hat))
+    rel_err_is = abs(is_rec - is_true) / is_true
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-28",
+        domain="Blast & Airblast",
+        title="Exact Friedlander decay parameter b inversion & impulse recovery",
+        module="ammo_mc.equations_library",
+        source_ids=["S02", "S129"],
+        unit="kPa*ms",
+        computed=is_rec,
+        reference=is_true,
+        tolerance=1.0e-4,
+        extra_passed=abs(b_hat - b_true) < 1.0e-4 and rel_err_is < 1.0e-6,
+        notes=f"b_true={b_true:.3f}, b_hat={b_hat:.6f}, impulse_rel_err={rel_err_is:.2e}",
+    ))
+
+    sw1_15 = se_20_swerling_fluctuating_pd(snr_db=15.0, p_fa=1.0e-6, swerling_case=1, n_pulses=1)
+    sw3_15 = se_20_swerling_fluctuating_pd(snr_db=15.0, p_fa=1.0e-6, swerling_case=3, n_pulses=1)
+    sw1_exact_ref = (1.0e-6) ** (1.0 / (1.0 + 10.0 ** 1.5))
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-29",
+        domain="Sensors & Radar",
+        title="Swerling (1960) Case 1, Case 3 & Marcum Case 0 radar Pd @ SNR=15 dB, Pfa=1e-6",
+        module="ammo_mc.equations_library",
+        source_ids=["S141", "S142"],
+        unit="Pd",
+        computed=float(sw1_15["pd"]),
+        reference=sw1_exact_ref,
+        tolerance=1.0e-3,
+        extra_passed=(float(sw1_15["pd"]) < float(sw3_15["pd"]) < float(sw1_15["pd_marcum_case0"])),
+        notes=f"Sw1={sw1_15['pd']:.4f}, Sw3={sw3_15['pd']:.4f}, Sw0={sw1_15['pd_marcum_case0']:.4f}",
+    ))
+
+    ttp0 = se_17_johnson_ttp_acquisition(target_area_m2=0.16, range_m=280.0, ifov_mrad=0.28, delta_t_k=6.0, netd_mk=50.0, extinction_km_inv=0.25)
+    ttp_r50 = se_17_johnson_ttp_acquisition(
+        target_area_m2=0.16,
+        range_m=float(ttp0["detect_range_50pct_m"]),
+        ifov_mrad=0.28,
+        delta_t_k=6.0,
+        netd_mk=50.0,
+        extinction_km_inv=0.25,
+    )
+    rows.append(_make_benchmark_row(
+        benchmark_id="B-30",
+        domain="Sensors & Radar",
+        title="NVTherm TTP EO/IR acquisition R50 inversion & task ordering (Pdet > Prec > Pid)",
+        module="ammo_mc.equations_library",
+        source_ids=["S139", "S140"],
+        unit="Pd",
+        computed=float(ttp_r50["p_detect"]),
+        reference=0.5000,
+        tolerance=0.005,
+        extra_passed=(float(ttp_r50["p_detect"]) > float(ttp_r50["p_recognize"]) > float(ttp_r50["p_identify"])),
+        notes=f"R50={ttp0['detect_range_50pct_m']:.1f} m, Pdet={ttp_r50['p_detect']:.4f}, Prec={ttp_r50['p_recognize']:.4f}, Pid={ttp_r50['p_identify']:.4f}",
+    ))
+
     return rows, lit_summary
 
 
@@ -794,7 +901,7 @@ def run_extended_vv_benchmarks(seed: int = 42, n_mc_v08: int = 50_000) -> dict[s
     phys_total = len(physics_benchmarks)
 
     return {
-        "version": "3.0.0",
+        "version": "3.1.0",
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seed": int(seed),
         "n_mc_v08": int(n_mc_v08),
@@ -829,7 +936,7 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
     summary = report["summary"]
     lit = summary["literature"]
     lines = [
-        f"# Ammunition Monte Carlo (`ammo-mc`) v{report.get('version', '3.0.0')} — Verification & Validation Audit Certificate",
+        f"# Ammunition Monte Carlo (`ammo-mc`) v{report.get('version', '3.1.0')} — Verification & Validation Audit Certificate",
         "",
         f"- **Generated (UTC):** `{report.get('generated_utc', '')}`",
         f"- **RNG Seed:** `{report.get('seed', 42)}` | **V-08 MC Samples:** `{report.get('n_mc_v08', 50_000):,}` | **Runtime:** `{report.get('elapsed_s', 0.0):.3f} s`",
@@ -839,12 +946,12 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
         "",
         "| Metric | Passed / Observed | Total / Target | Status |",
         "| --- | ---: | ---: | --- |",
-        f"| Extended Physics V&V Benchmarks (`B-01..B-25`) | {summary['physics_passed']} | {summary['physics_total']} | {'PASS' if summary['physics_passed'] == summary['physics_total'] else 'FAIL'} ({summary['overall_physics_pass_rate_pct']:.1f}%) |",
+        f"| Extended Physics V&V Benchmarks (`B-01..B-30`) | {summary['physics_passed']} | {summary['physics_total']} | {'PASS' if summary['physics_passed'] == summary['physics_total'] else 'FAIL'} ({summary['overall_physics_pass_rate_pct']:.1f}%) |",
         f"| Workbook Regression Cases (`V-01a..V-12` Excel Match) | {summary['workbook_excel_passed']} | {summary['workbook_total']} | {'PASS' if summary['workbook_excel_passed'] == summary['workbook_total'] else 'FAIL'} |",
         f"| Workbook Source Tolerances | {summary['workbook_source_passed']} | {summary['workbook_total']} | Open Governed Issue: {', '.join(summary['workbook_flagged_open_ids']) or 'None'} |",
         f"| Authoritative Literature Linkage | {lit['total_sources']} sources ({lit['linked_source_coverage_pct']:.1f}%) | {lit['mapped_modules']} modules / {lit['total_formulas']} formulas | GOVERNED ({', '.join(lit['flagged_formula_ids'])}) |",
         "",
-        "## Domain Breakdown (`B-01..B-25`)",
+        "## Domain Breakdown (`B-01..B-30`)",
         "",
         "| Domain | Passed | Total | Pass Rate | Max Tolerance Utilization |",
         "| --- | ---: | ---: | ---: | ---: |",
@@ -856,7 +963,7 @@ def generate_vv_certificate_markdown(report: dict[str, Any]) -> str:
 
     lines.extend([
         "",
-        "## Extended Physics & Standards Benchmarks (`B-01..B-25`)",
+        "## Extended Physics & Standards Benchmarks (`B-01..B-30`)",
         "",
         "| ID | Domain | Benchmark | Computed | Reference | Rel Error | Tol | Util % | Status | Sources |",
         "| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
@@ -986,7 +1093,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ammo-mc v{html.escape(str(report.get('version', '3.0.0')))} V&amp;V Audit Certificate</title>
+<title>ammo-mc v{html.escape(str(report.get('version', '3.1.0')))} V&amp;V Audit Certificate</title>
 <style>
   :root {{ --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --accent:#0f4c81; }}
   body {{ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); margin:0; padding:28px; line-height:1.45; }}
@@ -1019,7 +1126,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>Ammunition Monte Carlo (ammo-mc) v{html.escape(str(report.get('version', '3.0.0')))} — V&amp;V Audit Certificate</h1>
+      <h1>Ammunition Monte Carlo (ammo-mc) v{html.escape(str(report.get('version', '3.1.0')))} — V&amp;V Audit Certificate</h1>
       <p>Generated UTC: {html.escape(str(report.get('generated_utc', '')))} &middot; Seed: {report.get('seed', 42)} &middot; V-08 MC: {report.get('n_mc_v08', 50000):,} &middot; Runtime: {report.get('elapsed_s', 0.0):.3f} s</p>
     </div>
     <div class="status-badge">{badge_txt}</div>
@@ -1040,7 +1147,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
   <br/>
 
   <div class="card">
-    <h2>Domain Summary Scorecard (B-01..B-25)</h2>
+    <h2>Domain Summary Scorecard (B-01..B-30)</h2>
     <table>
       <thead><tr><th>Physics / Engineering Domain</th><th>Passed / Total</th><th>Pass Rate</th><th>Max Tolerance Utilization</th></tr></thead>
       <tbody>{"".join(dom_rows_html)}</tbody>
@@ -1048,7 +1155,7 @@ def generate_vv_certificate_html(report: dict[str, Any]) -> str:
   </div>
 
   <div class="card">
-    <h2>Extended Physics &amp; Standards Benchmarks (B-01..B-25)</h2>
+    <h2>Extended Physics &amp; Standards Benchmarks (B-01..B-30)</h2>
     <table>
       <thead><tr><th>ID</th><th>Domain</th><th>Benchmark &amp; Notes</th><th class="num">Computed</th><th class="num">Reference</th><th class="num">Rel Error</th><th class="num">Tolerance</th><th class="num">Util %</th><th>Status</th><th>Sources</th></tr></thead>
       <tbody>{"".join(bench_rows_html)}</tbody>

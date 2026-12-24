@@ -91,7 +91,7 @@ app = FastAPI(
         "Production REST API for stochastic ammunition effects, trajectory dispersion, "
         "fuze reliability, blast/fragmentation hazard modeling, and Counter-UAS trade studies."
     ),
-    version="3.0.0",
+    version="3.1.0",
 )
 
 app.add_middleware(
@@ -176,7 +176,7 @@ def get_health() -> HealthResponse:
     """Return API health status, version, and official use limitation notice."""
     return HealthResponse(
         status="ok",
-        version="3.0.0",
+        version="3.1.0",
         uptime_seconds=round(time.time() - START_TIME, 2),
         use_limitation=USE_LIMITATION_NOTICE,
     )
@@ -2331,4 +2331,107 @@ def post_armor_ceramic_v50(req: CeramicArmorRequest) -> dict[str, Any]:
             rha_plate_mm=req.rha_plate_mm,
             obliquity_deg=req.obliquity_deg,
         )
+    )
+
+
+class CapabilityMatrixRequest(BaseModel):
+    asset_type: str = Field(default="fixed_site")
+    urban_collateral_limit: str = Field(default="suburban")
+    vehicle_speed_mps: float = Field(default=0.0, ge=0.0, le=40.0)
+    turret_max_elev_deg: float = Field(default=78.0, ge=45.0, le=90.0)
+
+
+class CompareDossiersRequest(BaseModel):
+    dossier_a: dict[str, Any]
+    dossier_b: dict[str, Any]
+
+
+class UrbanBlastShieldingRequest(BaseModel):
+    charge_mass_tnt_kg: float = Field(default=10.0, ge=0.05, le=5000.0)
+    charge_to_wall_m: float = Field(default=4.0, ge=0.5, le=100.0)
+    wall_height_m: float = Field(default=3.5, ge=0.0, le=20.0)
+    wall_to_target_m: float = Field(default=8.0, ge=0.5, le=200.0)
+    target_height_m: float = Field(default=1.5, ge=0.0, le=20.0)
+    chamber_volume_m3: float = Field(default=80.0, ge=1.0, le=10000.0)
+    vent_area_m2: float = Field(default=0.0, ge=0.0, le=500.0)
+    ground_shock_range_m: float = Field(default=15.0, ge=1.0, le=500.0)
+
+
+class EoirRadarRequest(BaseModel):
+    target_area_m2: float = Field(default=0.16, ge=0.01, le=20.0)
+    range_m: float = Field(default=280.0, ge=10.0, le=5000.0)
+    extinction_km_inv: float = Field(default=0.25, ge=0.01, le=10.0)
+    snr_db: float = Field(default=15.0, ge=-5.0, le=40.0)
+    p_fa: float = Field(default=1.0e-6, ge=1.0e-12, le=0.1)
+    swerling_case: int = Field(default=1)
+    n_pulses: int = Field(default=1, ge=1, le=64)
+    radar_height_m: float = Field(default=4.0, ge=0.2, le=50.0)
+    target_height_m: float = Field(default=8.0, ge=0.2, le=500.0)
+
+
+@app.post("/systems/capability-matrix", tags=["Systems Engineering"], dependencies=[Depends(_verify_api_auth)])
+def post_systems_capability_matrix(req: CapabilityMatrixRequest) -> dict[str, Any]:
+    """Evaluate 13-drone x 4-weather x 3-attack capability gap matrix (156 cells)."""
+    from ammo_mc.systems_engineering import evaluate_capability_gap_matrix
+
+    return _to_json_safe(evaluate_capability_gap_matrix(**req.model_dump()))
+
+
+@app.post("/systems/compare-dossiers", tags=["Systems Engineering"], dependencies=[Depends(_verify_api_auth)])
+def post_systems_compare_dossiers(req: CompareDossiersRequest) -> dict[str, Any]:
+    """Compare Rev A vs Rev B engineering dossiers for PDR-to-CDR delta closeout."""
+    from ammo_mc.systems_engineering import compare_engineering_dossiers
+
+    return _to_json_safe(compare_engineering_dossiers(req.dossier_a, req.dossier_b))
+
+
+@app.post("/systems/mitigations", tags=["Systems Engineering"], dependencies=[Depends(_verify_api_auth)])
+def post_systems_mitigations(req: ScientificReportRequest) -> dict[str, Any]:
+    """Recommend ranked minimum-SWaP-C upgrades to close red cells in a dossier."""
+    from ammo_mc.systems_engineering import recommend_system_mitigations
+
+    return _to_json_safe(recommend_system_mitigations(_build_dossier_from_req(req)))
+
+
+@app.post("/blast/urban-shielding", tags=["Terminal Effects"], dependencies=[Depends(_verify_api_auth)])
+def post_blast_urban_shielding(req: UrbanBlastShieldingRequest) -> dict[str, Any]:
+    """Evaluate blast-wall diffraction (TB-18), confined pressure (TB-19) & ground-shock PPV (TB-20)."""
+    from ammo_mc.terminal_blast import (
+        tb_18_blast_wall_diffraction,
+        tb_19_confined_quasistatic_pressure,
+        tb_20_ground_shock_ppv,
+    )
+
+    return _to_json_safe(
+        {
+            "blast_wall": tb_18_blast_wall_diffraction(
+                req.charge_mass_tnt_kg, req.charge_to_wall_m, req.wall_height_m, req.wall_to_target_m, req.target_height_m
+            ),
+            "confined_quasistatic": tb_19_confined_quasistatic_pressure(
+                req.charge_mass_tnt_kg, req.chamber_volume_m3, req.vent_area_m2
+            ),
+            "ground_shock": tb_20_ground_shock_ppv(req.charge_mass_tnt_kg, req.ground_shock_range_m),
+        }
+    )
+
+
+@app.post("/sensors/eoir-radar", tags=["Sensors"], dependencies=[Depends(_verify_api_auth)])
+def post_sensors_eoir_radar(req: EoirRadarRequest) -> dict[str, Any]:
+    """Evaluate EO/IR TTP/SNR (SE-17/18), Marcum/Swerling radar Pd (SE-19/20) & multipath (SE-21)."""
+    from ammo_mc.equations_library import (
+        se_17_johnson_ttp_acquisition,
+        se_18_eoir_thermal_snr_range,
+        se_19_marcum_nonfluctuating_pd,
+        se_20_swerling_fluctuating_pd,
+        se_21_two_ray_multipath_factor,
+    )
+
+    return _to_json_safe(
+        {
+            "eoir_ttp": se_17_johnson_ttp_acquisition(target_area_m2=req.target_area_m2, range_m=req.range_m, extinction_km_inv=req.extinction_km_inv),
+            "eoir_snr": se_18_eoir_thermal_snr_range(target_area_m2=req.target_area_m2, range_m=req.range_m, extinction_km_inv=req.extinction_km_inv),
+            "marcum_case0": se_19_marcum_nonfluctuating_pd(snr_db=req.snr_db, p_fa=req.p_fa, n_pulses=req.n_pulses),
+            "swerling": se_20_swerling_fluctuating_pd(snr_db=req.snr_db, p_fa=req.p_fa, swerling_case=req.swerling_case, n_pulses=req.n_pulses),
+            "two_ray_multipath": se_21_two_ray_multipath_factor(radar_height_m=req.radar_height_m, target_height_m=req.target_height_m, range_m=req.range_m),
+        }
     )

@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for ammo-mc v3.0.0 Operational Drone Defense Pack & 3-Tier UI."""
+"""Comprehensive regression tests for ammo-mc v3.1.0 Operational Drone Defense Pack & 3-Tier UI."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ ROOT_APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 def test_v27_dead_drone_carry_kill_classes_and_coupled_attitude() -> None:
     """Verify dead-drone carry R_min,safe, kill-class differentiation, and coupled multirotor attitude."""
-    assert ammo_mc.__version__ == "3.0.0"
+    assert ammo_mc.__version__ == "3.1.0"
 
     close_kill = evaluate_dead_drone_carry(
         intercept_range_m=12.0,
@@ -199,7 +199,7 @@ def test_v27_dji_kml_replay_equations_explainer_api_cli() -> None:
     assert "dynamic_pitch_deg" in rep["engagement_opportunity_timelines"][first_tid][0]
     assert "zone" in rep["engagement_opportunity_timelines"][first_tid][0]
 
-    assert len(EQUATION_SANDBOX_SPECS) == 79
+    assert len(EQUATION_SANDBOX_SPECS) == 115
     for fid in ("CU-12", "CU-13", "CU-14", "SE-10", "SE-11"):
         ev = evaluate_sandbox_equation(fid)
         assert math.isfinite(ev["primary_value"])
@@ -216,7 +216,7 @@ def test_v27_dji_kml_replay_equations_explainer_api_cli() -> None:
     assert gif_path.is_file() and gif_path.stat().st_size > 10_000
 
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "3.0.0"
+    assert client.get("/health").json()["version"] == "3.1.0"
     assert client.post("/cuas/dead-drone-carry", json={"intercept_range_m": 15.0}).json()["asset_survived"] is False
     assert len(client.post("/cuas/effectors/compare", json={"drone_model": "fpv_7in_18cm_pg7m"}).json()["summary_table"]) == 7
     assert client.post("/cuas/convoy-otm", json={"attack_geometry": "top_attack_dive", "n_trials": 15}).json()["zenith_blind_risk"] is True

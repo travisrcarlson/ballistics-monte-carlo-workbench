@@ -2374,5 +2374,201 @@
       "literature"
     ],
     "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S139",
+    "title": "New metric for predicting target acquisition performance",
+    "authors": "Richard H. Vollmerhausen, Eddie L. Jacobs, Ronald G. Driggers",
+    "year": 2004,
+    "doi": "10.1117/1.1799111",
+    "category": "Sensors, Radar, Optics & EW",
+    "type": "Peer-reviewed journal article (Optical Engineering 43(11), 2806-2818)",
+    "url": "https://doi.org/10.1117/1.1799111",
+    "used_for": "NVTherm Targeting Task Performance (TTP) metric & Johnson acquisition probability SE-17",
+    "workbenches": [
+      "cuas",
+      "literature",
+      "validation"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S140",
+    "title": "Electro-Optical Imaging System Performance, Sixth Edition",
+    "authors": "Gerald C. Holst",
+    "year": 2017,
+    "doi": "10.1117/3.2588947",
+    "category": "Sensors, Radar, Optics & EW",
+    "type": "Reference monograph (SPIE Press)",
+    "url": "https://doi.org/10.1117/3.2588947",
+    "used_for": "EO/IR apparent thermal contrast, sub-pixel fill factor & NETD SNR model SE-18",
+    "workbenches": [
+      "cuas",
+      "literature",
+      "validation"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S141",
+    "title": "A statistical theory of target detection by pulsed radar",
+    "authors": "J. I. Marcum",
+    "year": 1960,
+    "doi": "10.1109/tit.1960.1057560",
+    "category": "Sensors, Radar, Optics & EW",
+    "type": "Peer-reviewed journal article (IEEE Trans. Information Theory 6(2), 59-267)",
+    "url": "https://doi.org/10.1109/tit.1960.1057560",
+    "used_for": "Marcum non-fluctuating (Swerling 0) pulsed radar detection probability SE-19",
+    "workbenches": [
+      "cuas",
+      "literature",
+      "validation"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S142",
+    "title": "Probability of detection for fluctuating targets",
+    "authors": "Peter Swerling",
+    "year": 1960,
+    "doi": "10.1109/tit.1960.1057561",
+    "category": "Sensors, Radar, Optics & EW",
+    "type": "Peer-reviewed journal article (IEEE Trans. Information Theory 6(2), 269-308)",
+    "url": "https://doi.org/10.1109/tit.1960.1057561",
+    "used_for": "Swerling Case 1 and Case 3 fluctuating-RCS radar detection probability SE-20",
+    "workbenches": [
+      "cuas",
+      "literature",
+      "validation"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S143",
+    "title": "Propagation of Short Radio Waves",
+    "authors": "Donald E. Kerr, S. A. Goudsmit, L. B. Linford, A. M. Stone",
+    "year": 1987,
+    "doi": "10.1049/pbew024e",
+    "category": "Sensors, Radar, Optics & EW",
+    "type": "Reference monograph (IET / MIT Radiation Laboratory Series Vol. 13)",
+    "url": "https://doi.org/10.1049/pbew024e",
+    "used_for": "Two-ray ground/sea multipath propagation factor SE-21 for low-altitude radar",
+    "workbenches": [
+      "cuas",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S144",
+    "title": "The effectiveness of walls designed for the protection of structures against airblast from high explosives",
+    "authors": "Timothy A. Rose, P. D. Smith, G. C. Mays",
+    "year": 1995,
+    "doi": "10.1680/istbu.1995.27306",
+    "category": "Blast, Airblast & Structural Effects",
+    "type": "Peer-reviewed journal article (Proc. ICE - Structures and Buildings 110(1), 78-85)",
+    "url": "https://doi.org/10.1680/istbu.1995.27306",
+    "used_for": "Blast-wall diffraction and shadow-zone pressure/impulse attenuation TB-18",
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S145",
+    "title": "Prediction of airblast loads on structures behind a protective barrier",
+    "authors": "Xiaoqing Zhou, Hong Hao",
+    "year": 2008,
+    "doi": "10.1016/j.ijimpeng.2007.03.003",
+    "category": "Blast, Airblast & Structural Effects",
+    "type": "Peer-reviewed journal article (Int. J. Impact Engineering 35(5), 363-375)",
+    "url": "https://doi.org/10.1016/j.ijimpeng.2007.03.003",
+    "used_for": "Protective barrier diffraction scaling & impulse shielding factor TB-18",
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S146",
+    "title": "On Blast Pressure Analysis Due to a Partially Confined Explosion: I. Experimental Studies",
+    "authors": "Idan E. Edri, Z. Savir, Vladimir R. Feldgun, Yuri S. Karinski, David Z. Yankelevsky",
+    "year": 2011,
+    "doi": "10.1260/2041-4196.2.1.1",
+    "category": "Blast, Airblast & Structural Effects",
+    "type": "Peer-reviewed journal article (Int. J. Protective Structures 2(1), 1-20)",
+    "url": "https://doi.org/10.1260/2041-4196.2.1.1",
+    "used_for": "Partially confined explosion quasi-static overpressure experimental baseline TB-19",
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S147",
+    "title": "Prediction of the quasi-static pressure in confined and partially confined explosions and its application to blast response simulation of flexible structures",
+    "authors": "Vladimir R. Feldgun, Yuri S. Karinski, Idan E. Edri, David Z. Yankelevsky",
+    "year": 2016,
+    "doi": "10.1016/j.ijimpeng.2015.12.001",
+    "category": "Blast, Airblast & Structural Effects",
+    "type": "Peer-reviewed journal article (Int. J. Impact Engineering 90, 46-60)",
+    "url": "https://doi.org/10.1016/j.ijimpeng.2015.12.001",
+    "used_for": "Confined/vented quasi-static pressure & blowdown time model TB-19",
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S148",
+    "title": "Modeling of simultaneous ground shock and airblast pressure on nearby structures from surface explosions",
+    "authors": "Chengqing Wu, Hong Hao",
+    "year": 2005,
+    "doi": "10.1016/j.ijimpeng.2004.03.002",
+    "category": "Blast, Airblast & Structural Effects",
+    "type": "Peer-reviewed journal article (Int. J. Impact Engineering 31(6), 699-717)",
+    "url": "https://doi.org/10.1016/j.ijimpeng.2004.03.002",
+    "used_for": "Ground-shock peak particle velocity (PPV) attenuation law TB-20",
+    "workbenches": [
+      "iatg",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S149",
+    "title": "Theory of Stagnation Point Heat Transfer in Dissociated Air",
+    "authors": "James A. Fay, Frederick R. Riddell",
+    "year": 1958,
+    "doi": "10.2514/8.7517",
+    "category": "Aerodynamics & Exterior Ballistics",
+    "type": "Peer-reviewed journal article (J. Aeronautical Sciences 25(2), 73-85)",
+    "url": "https://doi.org/10.2514/8.7517",
+    "used_for": "Hypersonic stagnation-point convective heat flux EA-12",
+    "workbenches": [
+      "ballistics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
+  },
+  {
+    "source_id": "S150",
+    "title": "Laminar Heat Transfer Over Blunt-Nosed Bodies at Hypersonic Flight Speeds",
+    "authors": "Lester Lees",
+    "year": 1956,
+    "doi": "10.2514/8.6977",
+    "category": "Aerodynamics & Exterior Ballistics",
+    "type": "Peer-reviewed journal article (Jet Propulsion 26(4), 259-269)",
+    "url": "https://doi.org/10.2514/8.6977",
+    "used_for": "Modified Newtonian pressure coefficient & nose heating scaling EA-12",
+    "workbenches": [
+      "ballistics",
+      "literature"
+    ],
+    "verification_status": "VERIFIED-DOI"
   }
 ]

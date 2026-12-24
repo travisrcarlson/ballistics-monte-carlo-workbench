@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for ammo-mc v3.0.0: 138 DOIs, 166 equations, 79 sandboxes & live solvers."""
+"""Comprehensive regression tests for ammo-mc v3.1.0: 150 sources, 177 equations, 115 sandboxes & live solvers."""
 
 from __future__ import annotations
 
@@ -42,16 +42,16 @@ ROOT_APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 
 def test_v30_138_sources_166_equations_and_79_sandboxes() -> None:
-    """Verify 138 OpenAlex-verified sources at 100% linkage, 166 formulas & all 14 new sandboxes."""
-    assert ammo_mc.__version__ == "3.0.0"
+    """Verify 150 OpenAlex-verified sources at 100% linkage, 177 formulas & all 14 new sandboxes."""
+    assert ammo_mc.__version__ == "3.1.0"
     kb = get_kb()
-    assert len(kb.sources) == 138
-    assert len(kb.formulas) == 166
-    assert len(EQUATION_SANDBOX_SPECS) == 79
+    assert len(kb.sources) == 150
+    assert len(kb.formulas) == 177
+    assert len(EQUATION_SANDBOX_SPECS) == 115
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
 
     lit_sum = build_literature_audit_summary()
-    assert lit_sum["total_sources"] == 138
+    assert lit_sum["total_sources"] == 150
     assert lit_sum["linked_source_coverage_pct"] == 100.0
     assert lit_sum["doi_sources"] >= 80
     for idx in range(121, 139):
@@ -132,7 +132,7 @@ def test_v30_applied_hel_hpm_thermal_blast_frag_armor_acoustics_and_swarm() -> N
     assert eb["u_expanded_t95"] >= eb["u_expanded"]
 
     d = build_scientific_engineering_dossier(n_mc_samples=24, seed=42)
-    assert d["schema_version"] == "3.0.0"
+    assert d["schema_version"] == "3.1.0"
     assert d["swarm_attrition"] is not None
     assert "S138" in d["cited_source_ids"]
 
@@ -140,7 +140,7 @@ def test_v30_applied_hel_hpm_thermal_blast_frag_armor_acoustics_and_swarm() -> N
 def test_v30_api_cli_and_ui() -> None:
     """Verify new FastAPI routes, CLI subcommands & Streamlit Reporting/Literature views."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "3.0.0"
+    assert client.get("/health").json()["version"] == "3.1.0"
     assert client.post("/cuas/hpm", json={"slant_range_m": 180.0, "weather": "heavy_fog_rain"}).status_code == 200
     assert client.post("/systems/swarm-attrition", json={"n_attackers": 10, "defender_shots": 16}).status_code == 200
     assert client.post("/armor/ceramic-v50", json={"ceramic_thk_mm": 10.0}).status_code == 200

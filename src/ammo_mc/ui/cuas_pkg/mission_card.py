@@ -1,4 +1,4 @@
-"""1-Screen Drone Defense Mission Card & 6-Effector Physics Comparison UI."""
+"""1-Screen Drone Defense Mission Card & 7-Effector Physics Comparison UI."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import streamlit as st
 from ammo_mc.small_arms import get_drone_target_specs
 from ammo_mc.ui.common import _cached_drone_mission_card
 
-_PALETTE = ("#EF4444", "#38BDF8", "#F59E0B", "#10B981", "#A855F7", "#94A3B8")
+_PALETTE = ("#EF4444", "#38BDF8", "#F59E0B", "#10B981", "#A855F7", "#06B6D4", "#94A3B8")
 
 
 def render_drone_mission_card(compact: bool = False) -> None:
@@ -24,7 +24,8 @@ def render_drone_mission_card(compact: bool = False) -> None:
         st.subheader("🛡️ Drone Defense Mission Card")
         st.caption(
             "Single-screen operational planner combining dead-drone carry ($R_{\\text{min,safe}}$), "
-            "6 physics-backed effectors, zenith blind-cone check, moving-convoy OTM, and ATAK/WinTAK CoT XML export."
+            "7 physics-backed effectors (incl. HPM), acoustics (`CU-15`), HEL turbulence/blooming (`SE-12`–`SE-14`), "
+            "EO/IR & Swerling radar (`SE-17`–`SE-21`), zenith blind-cone check, moving-convoy OTM, and ATAK/WinTAK CoT XML export."
         )
     else:
         st.markdown("### 🛡️ Quick Drone Defense Mission Card")
@@ -129,6 +130,27 @@ def render_drone_mission_card(compact: bool = False) -> None:
     k3.metric("Primary $/Kill", cpk_txt, delta=f"Threat: ${card['threat_unit_cost_usd']:.0f}")
     k4.metric("Zenith Blind Radius", f"{card['zenith_blind_radius_m']:.1f} m", delta=f"Guidance: {card['guidance_mode']}")
 
+    ac = card.get("acoustic_signature") or {}
+    ha = card.get("hel_atmosphere") or {}
+    sp = card.get("sensor_physics") or {}
+    if ac or ha or sp:
+        t1, t2, t3 = st.columns(3)
+        if ac:
+            t1.caption(
+                f"🔊 **Acoustics (`CU-15`):** SPL@1m `{ac.get('spl_1m_db', 0.0):.1f} dB` · "
+                f"Passive Detect `{ac.get('acoustic_detect_range_m', 0.0):.0f} m`"
+            )
+        if ha:
+            t2.caption(
+                f"⚡ **HEL Atmos (`SE-12–14`):** r₀ `{ha.get('fried_r0_cm', 0.0):.1f} cm` · "
+                f"σ_R² `{ha.get('rytov_variance', 0.0):.3f}` · Strehl `{ha.get('blooming_strehl', 1.0):.2f}`"
+            )
+        if sp:
+            t3.caption(
+                f"📡 **EO/IR & Radar (`SE-17–21`):** TTP R₅₀ `{sp.get('eoir_r50_detect_m', 0.0):.0f} m` · "
+                f"Sw-1 Pd `{sp.get('radar_swerling1_pd', 0.0) * 100.0:.0f}%` · F⁴ `{sp.get('multipath_f4_db', 0.0):+.1f} dB`"
+            )
+
     suite = card["effector_suite"]
     fig = go.Figure()
     r_min = float(card["min_safe_intercept_range_m"])
@@ -151,7 +173,7 @@ def render_drone_mission_card(compact: bool = False) -> None:
             )
         )
     fig.update_layout(
-        title=f"6-Effector Kill Probability vs. Slant Range — {card['drone_name']}",
+        title=f"7-Effector Kill Probability vs. Slant Range — {card['drone_name']}",
         xaxis_title="Slant Range (m)",
         yaxis_title="Engagement Pk (%)",
         yaxis_range=[0, 105],
@@ -203,7 +225,7 @@ def render_drone_mission_card(compact: bool = False) -> None:
         )
         from ammo_mc.ui.common import _cached_scientific_dossier
 
-        if st.button("📄 Prepare Print-Ready Scientific PDF & 7-Sheet Excel Dossier", key=f"{prefix}prep_dossier", width="stretch"):
+        if st.button("📄 Prepare Print-Ready ISO A4 PDF & 9-Sheet Excel Dossier", key=f"{prefix}prep_dossier", width="stretch"):
             d_obj = _cached_scientific_dossier(
                 title=f"C-UAS Mission Dossier: {card['drone_name']}",
                 domain="cuas_mission",

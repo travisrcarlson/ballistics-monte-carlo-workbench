@@ -864,6 +864,34 @@ def evaluate_ew_jammer_link_budget(
     }
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=256)
+def _cached_interceptor_drone_pk_cost(r_m: float, key: str, spd: float) -> tuple[float, float]:
+    res = evaluate_interceptor_drone_pn_engagement(r_m, key, target_speed_mps=spd)
+    return float(res["pk"]), float(res["cost_per_engagement_usd"])
+
+
+@lru_cache(maxsize=256)
+def _cached_dead_drone_carry(
+    intercept_range_m: float,
+    intercept_altitude_m: float,
+    approach_speed_mps: float,
+    dive_angle_deg: float,
+    drone_model: str,
+    asset_radius_m: float,
+) -> dict[str, Any]:
+    return evaluate_dead_drone_carry(
+        intercept_range_m=intercept_range_m,
+        intercept_altitude_m=intercept_altitude_m,
+        approach_speed_mps=approach_speed_mps,
+        dive_angle_deg=dive_angle_deg,
+        drone_model=drone_model,
+        asset_radius_m=asset_radius_m,
+    )
+
+
 def compare_cuas_effector_suite(
     drone_model: str = "fpv_7in_18cm_pg7m",
     guidance_mode: str | None = None,
@@ -873,21 +901,14 @@ def compare_cuas_effector_suite(
     dive_angle_deg: float = 20.0,
     asset_radius_m: float = 5.0,
 ) -> dict[str, Any]:
-    """Compare all 6 physics-backed C-UAS effectors across slant range & safe intercept corridor."""
+    """Compare all 7 physics-backed C-UAS effectors across slant range & safe intercept corridor."""
     key, spec, meta = _resolve_drone_spec_and_meta(drone_model)
     g_mode = str(guidance_mode if guidance_mode else meta["guidance_mode"])
     spd = float(drone_speed_mps if drone_speed_mps is not None else meta["max_speed_mps"])
     threat_cost = float(meta["unit_cost_usd"])
     r_list = [float(r) for r in ranges_m]
 
-    carry = evaluate_dead_drone_carry(
-        intercept_range_m=40.0,
-        intercept_altitude_m=22.0,
-        approach_speed_mps=spd,
-        dive_angle_deg=dive_angle_deg,
-        drone_model=key,
-        asset_radius_m=asset_radius_m,
-    )
+    carry = _cached_dead_drone_carry(40.0, 22.0, spd, float(dive_angle_deg), key, float(asset_radius_m))
     r_min_safe = float(carry["min_safe_intercept_range_m"])
 
     sg_presets = get_shotgun_presets()
@@ -930,10 +951,7 @@ def compare_cuas_effector_suite(
         ),
         (
             "Kinetic Interceptor Drone",
-            lambda r: (
-                (res := evaluate_interceptor_drone_pn_engagement(r, key, target_speed_mps=spd))["pk"],
-                res["cost_per_engagement_usd"],
-            ),
+            lambda r: _cached_interceptor_drone_pk_cost(float(r), key, spd),
         ),
         (
             "15 kW Tactical Laser (HEL)",
@@ -1188,20 +1206,19 @@ def build_drone_defense_mission_card(
     turret_max_elev_deg: float = 78.0,
     origin_lat: float = 32.9000,
     origin_lon: float = -106.4000,
+    include_cot_xml: bool = True,
+    include_convoy_mc: bool = True,
 ) -> dict[str, Any]:
     """Build a 1-screen unified Drone Defense Mission Card with ATAK CoT XML export."""
+    from ammo_mc.cuas_mission import evaluate_sensor_physics_diagnostics
+
     key, spec, meta = _resolve_drone_spec_and_meta(drone_model)
     g_mode = str(guidance_mode if guidance_mode else meta["guidance_mode"])
     spd = float(meta["max_speed_mps"])
     dive_deg = 60.0 if attack_profile == "steep_top_attack" else (12.0 if attack_profile == "noe_low_pop" else 22.0)
+    eff_alt_m = 6.0 if attack_profile == "noe_low_pop" else float(threat_altitude_m)
 
-    carry = evaluate_dead_drone_carry(
-        intercept_range_m=45.0,
-        intercept_altitude_m=threat_altitude_m,
-        approach_speed_mps=spd,
-        dive_angle_deg=dive_deg,
-        drone_model=key,
-    )
+    carry = _cached_dead_drone_carry(45.0, float(eff_alt_m), spd, float(dive_deg), key, 5.0)
     suite = compare_cuas_effector_suite(
         drone_model=key,
         guidance_mode=g_mode,
@@ -1209,11 +1226,26 @@ def build_drone_defense_mission_card(
         drone_speed_mps=spd,
         dive_angle_deg=dive_deg,
     )
-    zenith_blind_r = float(threat_altitude_m) / max(0.05, math.tan(math.radians(min(89.0, float(turret_max_elev_deg)))))
+    zenith_blind_r = eff_alt_m / max(0.05, math.tan(math.radians(min(89.0, float(turret_max_elev_deg)))))
     acoustic_sig = evaluate_drone_acoustic_signature(key, range_m=150.0)
+    hel_atm = evaluate_hel_dwell_engagement(
+        slant_range_m=350.0,
+        drone_model=key,
+        weather=weather,
+        drone_speed_mps=spd,
+        min_safe_range_m=float(carry["min_safe_intercept_range_m"]),
+    )
+    geom = compute_drone_projected_geometry(spec, aspect_mode="head_on_frontal")
+    sensor_phys = evaluate_sensor_physics_diagnostics(
+        presented_area_cm2=float(geom.get("presented_area_cm2", 250.0)),
+        weather=weather,
+        approach_altitude_m=eff_alt_m,
+        range_m=250.0,
+        asset_type=asset_type,
+    )
 
     convoy_res = None
-    if str(asset_type).lower() == "moving_convoy" or float(vehicle_speed_mps) > 0.5:
+    if include_convoy_mc and (str(asset_type).lower() == "moving_convoy" or float(vehicle_speed_mps) > 0.5):
         convoy_res = simulate_convoy_otm_engagement_mc(
             vehicle_speed_mps=max(10.0, float(vehicle_speed_mps)),
             attack_geometry="top_attack_dive" if attack_profile == "steep_top_attack" else "head_on",
@@ -1282,6 +1314,14 @@ def build_drone_defense_mission_card(
         "effector_suite": suite,
         "convoy_otm": convoy_res,
         "acoustic_signature": acoustic_sig,
+        "hel_atmosphere": {
+            "fried_r0_cm": hel_atm["fried_r0_cm"],
+            "rytov_variance": hel_atm["rytov_variance"],
+            "blooming_strehl": hel_atm["blooming_strehl"],
+            "turbulence_cn2": hel_atm["turbulence_cn2"],
+            "transmission": hel_atm["transmission"],
+        },
+        "sensor_physics": sensor_phys,
     }
-    card["cot_xml"] = export_cuas_mission_cot_xml(card, origin_lat=origin_lat, origin_lon=origin_lon)
+    card["cot_xml"] = export_cuas_mission_cot_xml(card, origin_lat=origin_lat, origin_lon=origin_lon) if include_cot_xml else ""
     return card

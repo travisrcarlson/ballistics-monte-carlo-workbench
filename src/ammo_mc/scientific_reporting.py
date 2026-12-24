@@ -771,7 +771,7 @@ def build_scientific_engineering_dossier(
     sha256_hex = hashlib.sha256(digest_src.encode("utf-8")).hexdigest()
 
     return {
-        "schema_version": "3.0.0",
+        "schema_version": "3.1.0",
         "ammo_mc_version": __version__,
         "generated_utc": stamp_utc,
         "dossier_sha256": sha256_hex,
@@ -1068,9 +1068,66 @@ def _pdf_page_chrome(
     fig.text(0.94, 0.022, f"Page {page_no} of {total_pages}", fontsize=7.0, color=_MUTED, ha="right")
 
 
-def generate_scientific_report_pdf(dossier: dict[str, Any], page_size: str | None = None) -> bytes:
-    """Render print-ready 6-page ISO A4 (default) or US Letter white-background PDF dossier."""
-    figs = render_publication_figures(dossier, formats=("png",), dpi=170)
+def render_capability_gap_heatmap(
+    matrix: dict[str, Any],
+    formats: tuple[str, ...] = ("png",),
+    dpi: int = 180,
+) -> dict[str, bytes]:
+    """Render white-background GREEN/AMBER/RED 13x12 capability gap heatmap."""
+    from matplotlib.colors import ListedColormap
+
+    z_v = np.asarray(matrix["z_verdict"], dtype=np.float64)
+    z_c = np.asarray(matrix["z_corridor_m"], dtype=np.float64)
+    rows = list(matrix["row_labels"])
+    cols = list(matrix["col_labels"])
+    cmap = ListedColormap(["#FCA5A5", "#FDE68A", "#86EFAC"])
+
+    fig = Figure(figsize=(11.5, 5.4), facecolor="#FFFFFF")
+    ax = fig.add_subplot(111)
+    ax.imshow(z_v, aspect="auto", cmap=cmap, vmin=0, vmax=2, interpolation="nearest")
+    for i in range(z_v.shape[0]):
+        for j in range(z_v.shape[1]):
+            ax.text(j, i, f"{z_c[i, j]:.0f}", ha="center", va="center", fontsize=6.4, color="#0F172A", fontweight="bold")
+    ax.set_xticks(range(len(cols)))
+    ax.set_xticklabels(cols, rotation=32, ha="right", fontsize=7.0, color="#1E293B")
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels(rows, fontsize=7.0, color="#1E293B")
+    ax.set_title(
+        f"Threat × Weather × Attack Capability Matrix — Safe Corridor (m)  "
+        f"[GREEN={matrix['green_count']} | AMBER={matrix['amber_count']} | RED={matrix['red_count']}]",
+        fontsize=9.6,
+        fontweight="bold",
+        color=_NAVY,
+        pad=10,
+    )
+    fig.subplots_adjust(left=0.22, right=0.98, top=0.89, bottom=0.22)
+    return _export_fig_formats(fig, formats, dpi)
+
+
+def generate_scientific_report_pdf(
+    dossier: dict[str, Any],
+    page_size: str | None = None,
+    figures_png: dict[str, bytes] | None = None,
+) -> bytes:
+    """Render print-ready 6-page ISO A4 (default) or US Letter white-background PDF dossier.
+
+    Accepts optional pre-rendered ``figures_png`` mapping to avoid duplicate Matplotlib rendering.
+    """
+    needed = (
+        "fig1_effector_corridor",
+        "fig2_mc_convergence",
+        "fig3_error_budget_pareto",
+        "fig4_requirements_margins",
+        "fig5_topsis_and_risk_matrix",
+    )
+    if figures_png is not None and all(k in figures_png for k in needed):
+        figs = {k: {"png": figures_png[k]} for k in needed}
+    else:
+        raw_figs = render_publication_figures(dossier, formats=("png",), dpi=170)
+        figs = {
+            k: {"png": figures_png[k]} if (figures_png is not None and k in figures_png) else raw_figs[k]
+            for k in needed
+        }
     dc = dossier["document_control"]
     rvm = dossier["requirements_matrix"]
     eb = dossier["error_budget"]
@@ -1680,8 +1737,11 @@ def _autosize(ws: Any, max_w: int = 44) -> None:
         ws.column_dimensions[get_column_letter(col_idx)].width = best
 
 
-def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
-    """Build a 9-sheet openpyxl Engineering Dossier with live Excel formulas."""
+def generate_engineering_excel_dossier(
+    dossier: dict[str, Any],
+    capability_matrix: dict[str, Any] | None = None,
+) -> bytes:
+    """Build a 9-sheet (or 10-sheet w/ Capability_Matrix) openpyxl Engineering Dossier with live formulas."""
     wb = Workbook()
     dc = dossier["document_control"]
     rvm = dossier["requirements_matrix"]
@@ -1852,6 +1912,34 @@ def generate_engineering_excel_dossier(dossier: dict[str, Any]) -> bytes:
     _style_header(ws7, 5)
     _autosize(ws7, 55)
 
+    cap_mat = capability_matrix if capability_matrix is not None else dossier.get("capability_matrix")
+    if isinstance(cap_mat, dict) and cap_mat.get("cells"):
+        ws_cm = wb.create_sheet("Capability_Matrix")
+        ws_cm.append(["Drone Model", "Drone Name", "Weather", "Attack Profile", "Verdict", "Safe Corridor (m)", "R_min,safe (m)", "R_max,eff (m)", "Primary Effector", "Limiting Bottleneck"])
+        for cell_row in cap_mat["cells"]:
+            ws_cm.append([
+                cell_row["drone_model"],
+                cell_row["drone_name"],
+                cell_row["weather"],
+                cell_row["attack_profile"],
+                cell_row["verdict"],
+                cell_row["safe_corridor_m"],
+                cell_row["min_safe_range_m"],
+                cell_row["r_max_eff_m"],
+                cell_row["recommended_primary"],
+                cell_row["bottleneck"],
+            ])
+            v_cell = ws_cm.cell(row=ws_cm.max_row, column=5)
+            v_key = "PASS" if cell_row["verdict"] == "GREEN" else ("MARGINAL" if cell_row["verdict"] == "AMBER" else "FAIL")
+            v_cell.fill = fills[v_key]
+        last_cm = max(2, ws_cm.max_row)
+        ws_cm.append([])
+        ws_cm.append(["Summary", "GREEN", f'=COUNTIF(E2:E{last_cm},"GREEN")'])
+        ws_cm.append(["Summary", "AMBER", f'=COUNTIF(E2:E{last_cm},"AMBER")'])
+        ws_cm.append(["Summary", "RED", f'=COUNTIF(E2:E{last_cm},"RED")'])
+        _style_header(ws_cm, 10)
+        _autosize(ws_cm, 40)
+
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -1870,7 +1958,7 @@ def build_reproducibility_bundle_zip(
     """Package PDF, HTML, LaTeX+BibTeX, 9-sheet Excel, 5 figures, 7 CSVs, reproduce.py & SHA-256 manifest."""
     figs = render_publication_figures(dossier, formats=("png", "svg", "pdf"), dpi=figure_dpi)
     figs_png = {k: v["png"] for k, v in figs.items()}
-    pdf_bytes = generate_scientific_report_pdf(dossier)
+    pdf_bytes = generate_scientific_report_pdf(dossier, figures_png=figs_png)
     html_bytes = generate_scientific_report_html(dossier, figures_png=figs_png).encode("utf-8")
     tex_pkg = generate_latex_manuscript_package(dossier, style=latex_style)
     xlsx_bytes = generate_engineering_excel_dossier(dossier)
@@ -1952,7 +2040,7 @@ Path("reproduced_report.pdf").write_bytes(generate_scientific_report_pdf(dossier
     )
 
     manifest = {
-        "schema_version": "3.0.0",
+        "schema_version": "3.1.0",
         "ammo_mc_version": __version__,
         "python_version": sys.version.split()[0],
         "platform": platform.platform(),

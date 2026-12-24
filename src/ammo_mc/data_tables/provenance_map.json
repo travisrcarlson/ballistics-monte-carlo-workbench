@@ -1670,7 +1670,7 @@
     {
       "table_name": "sources.json",
       "domain": "Master Literature Registry",
-      "description": "138 curated primary standards, NATO STANAGs/AOPs, UNODA IATG guidelines, US Army field manuals, peer-reviewed OpenAlex/CrossRef DOI papers, and textbooks with verification flags.",
+      "description": "150 curated primary standards, NATO STANAGs/AOPs, UNODA IATG guidelines, US Army field manuals, peer-reviewed OpenAlex/CrossRef DOI papers, and textbooks with verification flags.",
       "source_ids": [
         "S01",
         "S13",
@@ -1689,13 +1689,25 @@
         "S102",
         "S105",
         "S121",
-        "S138"
+        "S138",
+        "S139",
+        "S140",
+        "S141",
+        "S142",
+        "S143",
+        "S144",
+        "S145",
+        "S146",
+        "S147",
+        "S148",
+        "S149",
+        "S150"
       ]
     },
     {
       "table_name": "formulas.json",
       "domain": "Registered Governing Equations",
-      "description": "166 formal ballistics, compressible aero, gas dynamics, HEL/HPM, C-UAS, drone carry/effectors/acoustics, concrete/ceramic/armor, sensor/EW, swarm salvo attrition, GUM metrology/Student-t/V&V, and TOPSIS MCDA equations with LaTeX and governance flags (TB-12, TF-12, TP-01).",
+      "description": "177 formal ballistics, compressible aero, gas dynamics, hypersonic heating, HEL/HPM, EO/IR TTP, Swerling radar, 2-ray multipath, blast-wall/confined/ground-shock, C-UAS, drone carry/effectors/acoustics, concrete/ceramic/armor, swarm salvo attrition, GUM metrology/Student-t/V&V, and TOPSIS MCDA equations with LaTeX and governance flags (TB-12, TF-12, TP-01).",
       "source_ids": [
         "S01",
         "S13",
@@ -1712,7 +1724,19 @@
         "S115",
         "S124",
         "S131",
-        "S138"
+        "S138",
+        "S139",
+        "S140",
+        "S141",
+        "S142",
+        "S143",
+        "S144",
+        "S145",
+        "S146",
+        "S147",
+        "S148",
+        "S149",
+        "S150"
       ]
     },
     {
@@ -1798,7 +1822,7 @@
     {
       "table_name": "validation_cases.json",
       "domain": "Benchmark Test Vectors",
-      "description": "22 closed-form and stochastic acceptance reference vectors (V-01a through V-12) paired with 18 extended physics verification benchmarks (B-01 through B-18).",
+      "description": "22 closed-form and stochastic acceptance reference vectors (V-01a through V-12) paired with 30 extended physics verification benchmarks (B-01 through B-30).",
       "source_ids": [
         "S01",
         "S02",

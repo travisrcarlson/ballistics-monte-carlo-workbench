@@ -398,6 +398,34 @@ def tab_iatg() -> None:
             )
         st.dataframe(pd.DataFrame(qd_rows), width="stretch")
 
+        with st.expander("🧱 Urban Blast Shielding (TB-18), Confined Gas Pressure (TB-19) & Ground-Shock PPV (TB-20)", expanded=False):
+            from ammo_mc.terminal_blast import (
+                tb_18_blast_wall_diffraction,
+                tb_19_confined_quasistatic_pressure,
+                tb_20_ground_shock_ppv,
+            )
+
+            ub1, ub2, ub3 = st.columns(3)
+            with ub1:
+                st.markdown("**Blast-Wall Diffraction (`TB-18`)**")
+                hw = st.slider("Wall Height Hw (m)", 0.0, 10.0, 3.5, 0.25, key="iatg_tb18_hw")
+                r1 = st.slider("Charge→Wall R1 (m)", 1.0, 20.0, 4.0, 0.5, key="iatg_tb18_r1")
+                r2 = st.slider("Wall→Target R2 (m)", 1.0, 40.0, 8.0, 1.0, key="iatg_tb18_r2")
+                res18 = tb_18_blast_wall_diffraction(q_tnt, r1, hw, r2, 1.5)
+                st.metric("Shielded Ps", f"{res18['ps_shielded_kpa']:.1f} kPa", delta=f"Kp={res18['pressure_attenuation_factor']:.2f} ({'Shadow' if res18['in_shadow_zone'] else 'LOS'})")
+            with ub2:
+                st.markdown("**Confined Gas Pressure (`TB-19`)**")
+                vol = st.slider("Room Volume V (m³)", 10.0, 500.0, 80.0, 10.0, key="iatg_tb19_vol")
+                av = st.slider("Vent Area Av (m²)", 0.0, 25.0, 0.0, 0.5, key="iatg_tb19_av")
+                res19 = tb_19_confined_quasistatic_pressure(min(q_tnt, 25.0), vol, av, 1.0)
+                st.metric("Quasi-Static P_qs", f"{res19['p_qs_kpa']:.1f} kPa", delta=f"t_blow={res19['blowdown_time_ms']:.0f} ms")
+            with ub3:
+                st.markdown("**Ground-Shock PPV (`TB-20`)**")
+                gs_r = st.slider("Stand-Off Range (m)", 2.0, 80.0, 15.0, 1.0, key="iatg_tb20_r")
+                fc = st.slider("Coupling Factor f_c", 0.04, 1.0, 0.14, 0.02, key="iatg_tb20_fc")
+                res20 = tb_20_ground_shock_ppv(q_tnt, gs_r, fc)
+                st.metric("Ground-Shock PPV", f"{res20['ppv_mm_s']:.1f} mm/s", delta=f"{res20['damage_ratio_vs_50mms']:.2f}× 50 mm/s limit")
+
     # --- IATG SUB-TAB 2: STRUCTURAL DAMAGE (TB-10) & SWISS GLAZING (TB-11) ---
     elif active_iatg_tool == _IATG_TOOLS[1]:
         st.subheader("🧱 IATG 01.80 Clause 10.1: Brick-House Damage (`TB-10`) & Swiss Glazing $P_s\text{–}I_s$ Hyperbola (`TB-11`)")

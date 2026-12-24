@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for ammo-mc v3.0.0 Defence Research & Systems Engineering Suite."""
+"""Comprehensive regression tests for ammo-mc v3.1.0 Defence Research & Systems Engineering Suite."""
 
 from __future__ import annotations
 
@@ -45,11 +45,11 @@ ROOT_APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 def test_v29_live_mc_propagation_and_finite_diff_gum() -> None:
     """Verify live ODE MC propagation, signed central-FD GUM budgets, overrides & VV-11/VV-12."""
-    assert ammo_mc.__version__ == "3.0.0"
+    assert ammo_mc.__version__ == "3.1.0"
     kb = get_kb()
-    assert len(kb.formulas) == 166
+    assert len(kb.formulas) == 177
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
-    assert len(EQUATION_SANDBOX_SPECS) == 79
+    assert len(EQUATION_SANDBOX_SPECS) == 115
 
     ev11 = evaluate_sandbox_equation("VV-11", {"d_pos": 0.2, "d_neg": 0.8})
     ev12 = evaluate_sandbox_equation("VV-12", {"y_plus": 42.0, "y_minus": 38.0, "delta_x": 2.0, "u_input": 1.5})
@@ -157,7 +157,7 @@ def test_v29_iso_a4_nato_latex_9sheet_excel_and_bundle() -> None:
         n_mc_samples=32,
         seed=42,
     )
-    assert d_a4["schema_version"] == "3.0.0"
+    assert d_a4["schema_version"] == "3.1.0"
     assert d_a4["document_control"]["page_size"] == "A4"
     assert "Adopt layered kinetic" in d_a4["conclusions"]
     # Confirm barrel temperature comes from live thermal solver, not legacy 112 + 4.5*n heuristic
@@ -204,7 +204,7 @@ def test_v29_iso_a4_nato_latex_9sheet_excel_and_bundle() -> None:
         assert "figures/fig5_topsis_and_risk_matrix.pdf" in names
         ast.parse(zf.read("reproduce.py").decode("utf-8"))
         manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
-        assert manifest["schema_version"] == "3.0.0"
+        assert manifest["schema_version"] == "3.1.0"
         assert manifest["page_size"] == "A4"
         for fpath, expected_sha in manifest["files"].items():
             assert hashlib.sha256(zf.read(fpath)).hexdigest() == expected_sha
@@ -213,7 +213,7 @@ def test_v29_iso_a4_nato_latex_9sheet_excel_and_bundle() -> None:
 def test_v29_api_cli_and_reporting_studio_ui(tmp_path: Path) -> None:
     """Verify FastAPI /systems/*, CLI systems-tradeoff & report-dossier, and Streamlit Studio UI."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "3.0.0"
+    assert client.get("/health").json()["version"] == "3.1.0"
 
     r_top = client.post("/systems/topsis", json={"weight_profile": "swap_constrained"})
     assert r_top.status_code == 200 and len(r_top.json()["candidates"]) == 7

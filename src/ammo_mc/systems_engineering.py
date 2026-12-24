@@ -1260,13 +1260,251 @@ def evaluate_swarm_salvo_attrition(
     }
 
 
+def evaluate_capability_gap_matrix(
+    asset_type: str = "fixed_site",
+    urban_collateral_limit: str = "suburban",
+    vehicle_speed_mps: float = 0.0,
+    turret_max_elev_deg: float = 78.0,
+    drone_models: list[str] | None = None,
+) -> dict[str, Any]:
+    """Evaluate 13 drones x 4 weather regimes x 3 attack profiles (156 cells) for PDR/CDR gap audit."""
+    from ammo_mc.small_arms import get_drone_target_specs
+
+    drone_specs = get_drone_target_specs()
+    d_keys = list(drone_models) if drone_models else list(drone_specs.keys())
+    weathers = ("clear_day", "overcast_dusk", "night_clear", "heavy_fog_rain")
+    profiles = ("head_on_fast", "steep_top_attack", "noe_low_pop")
+    wx_short = {"clear_day": "Clear", "overcast_dusk": "Dusk", "night_clear": "Night", "heavy_fog_rain": "Fog/Rain"}
+    pr_short = {"head_on_fast": "HeadOn", "steep_top_attack": "TopAtk", "noe_low_pop": "NOE"}
+    v_map = {"RED": 0, "AMBER": 1, "GREEN": 2}
+
+    row_labels = [str(drone_specs[k]["name"])[:30] for k in d_keys]
+    col_labels = [f"{wx_short[w]} / {pr_short[p]}" for w in weathers for p in profiles]
+
+    cells: list[dict[str, Any]] = []
+    z_verdict: list[list[int]] = []
+    z_corridor: list[list[float]] = []
+    green_n = amber_n = red_n = 0
+
+    for d_key in d_keys:
+        row_v: list[int] = []
+        row_c: list[float] = []
+        for wx in weathers:
+            for prof in profiles:
+                card = build_drone_defense_mission_card(
+                    asset_type=asset_type,
+                    drone_model=d_key,
+                    attack_profile=prof,
+                    weather=wx,
+                    urban_collateral_limit=urban_collateral_limit,
+                    vehicle_speed_mps=vehicle_speed_mps,
+                    turret_max_elev_deg=turret_max_elev_deg,
+                    include_cot_xml=False,
+                    include_convoy_mc=False,
+                )
+                verd = str(card["readiness_verdict"])
+                if verd == "GREEN":
+                    green_n += 1
+                elif verd == "AMBER":
+                    amber_n += 1
+                else:
+                    red_n += 1
+                corr = float(card["safe_corridor_m"])
+                row_v.append(v_map.get(verd, 1))
+                row_c.append(round(corr, 1))
+                cells.append(
+                    {
+                        "drone_model": d_key,
+                        "drone_name": str(card["drone_name"]),
+                        "weather": wx,
+                        "attack_profile": prof,
+                        "verdict": verd,
+                        "safe_corridor_m": round(corr, 1),
+                        "min_safe_range_m": round(float(card["min_safe_intercept_range_m"]), 1),
+                        "r_max_eff_m": round(float(card["r_max_effective_m"]), 1),
+                        "recommended_primary": str(card["recommended_primary"]),
+                        "bottleneck": str(card["limiting_bottleneck"]),
+                    }
+                )
+        z_verdict.append(row_v)
+        z_corridor.append(row_c)
+
+    total = len(cells)
+    worst = sorted(cells, key=lambda c: (v_map.get(c["verdict"], 1), c["safe_corridor_m"]))[:8]
+    return {
+        "asset_type": str(asset_type),
+        "urban_collateral_limit": str(urban_collateral_limit),
+        "turret_max_elev_deg": float(turret_max_elev_deg),
+        "total_cells": total,
+        "green_count": green_n,
+        "amber_count": amber_n,
+        "red_count": red_n,
+        "readiness_pct": round(100.0 * green_n / max(1, total), 1),
+        "row_labels": row_labels,
+        "col_labels": col_labels,
+        "z_verdict": z_verdict,
+        "z_corridor_m": z_corridor,
+        "cells": cells,
+        "worst_blind_spots": worst,
+    }
+
+
+def compare_engineering_dossiers(
+    dossier_a: dict[str, Any],
+    dossier_b: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare Rev A vs Rev B engineering dossiers for PDR-to-CDR design-change closeout."""
+    dc_a, dc_b = dossier_a["document_control"], dossier_b["document_control"]
+    rvm_a, rvm_b = dossier_a["requirements_matrix"], dossier_b["requirements_matrix"]
+    eb_a, eb_b = dossier_a["error_budget"], dossier_b["error_budget"]
+    top_a, top_b = dossier_a.get("topsis_tradeoff") or {}, dossier_b.get("topsis_tradeoff") or {}
+    fm_a, fm_b = dossier_a.get("fmea_alarp") or {}, dossier_b.get("fmea_alarp") or {}
+
+    hm_a = dossier_a.get("headline_metrics") or {}
+    hm_b = dossier_b.get("headline_metrics") or {}
+    lower_is_better_tokens = ("min_safe", "blind", "cep", "pe_", "recoil", "mass", "cost", "rpn", "breach")
+    headline_deltas: dict[str, dict[str, float]] = {}
+    improved_n = regressed_n = 0
+    for k in sorted(set(hm_a) & set(hm_b)):
+        va, vb = hm_a[k], hm_b[k]
+        if isinstance(va, (int, float)) and isinstance(vb, (int, float)) and not isinstance(va, bool):
+            d_val = float(vb) - float(va)
+            headline_deltas[k] = {"rev_a": round(float(va), 3), "rev_b": round(float(vb), 3), "delta": round(d_val, 3)}
+            if abs(d_val) > 1e-6:
+                is_lower_better = any(tok in k.lower() for tok in lower_is_better_tokens)
+                if (d_val < 0 and is_lower_better) or (d_val > 0 and not is_lower_better):
+                    improved_n += 1
+                else:
+                    regressed_n += 1
+
+    map_a = {r["req_id"]: r for r in rvm_a.get("rows", [])}
+    map_b = {r["req_id"]: r for r in rvm_b.get("rows", [])}
+    req_comp: list[dict[str, Any]] = []
+    req_flipped: list[dict[str, Any]] = []
+    for rid in sorted(set(map_a) | set(map_b)):
+        ra, rb = map_a.get(rid, {}), map_b.get(rid, {})
+        sa, sb = str(ra.get("status", "N/A")), str(rb.get("status", "N/A"))
+        row = {
+            "req_id": rid,
+            "parameter": str(rb.get("parameter") or ra.get("parameter", "")),
+            "status_a": sa,
+            "status_b": sb,
+            "measured_a": ra.get("measured_value"),
+            "measured_b": rb.get("measured_value"),
+            "margin_a_pct": ra.get("margin_pct"),
+            "margin_b_pct": rb.get("margin_pct"),
+            "transition": f"{sa} -> {sb}" if sa != sb else "UNCHANGED",
+        }
+        req_comp.append(row)
+        if sa != sb:
+            req_flipped.append(row)
+
+    d_comp = float(rvm_b["compliance_pct"]) - float(rvm_a["compliance_pct"])
+    d_u95 = float(eb_b["u_expanded"]) - float(eb_a["u_expanded"])
+    d_cstar = float(top_b.get("recommended_closeness", 0.0)) - float(top_a.get("recommended_closeness", 0.0))
+    d_rpn_i = int(fm_b.get("max_rpn_initial", 0)) - int(fm_a.get("max_rpn_initial", 0))
+    d_rpn_r = int(fm_b.get("max_rpn_residual", 0)) - int(fm_a.get("max_rpn_residual", 0))
+    gate_tr = f"{rvm_a['release_gate']} -> {rvm_b['release_gate']}"
+    overall_imp = (d_comp > 0) or (d_comp == 0 and (d_rpn_i < 0 or d_cstar > 0 or d_u95 < 0))
+
+    summary = (
+        f"Gate {gate_tr} | Compliance {d_comp:+.1f} pp | ΔU95 {d_u95:+.2f} {eb_b['unit']} | "
+        f"ΔTOPSIS C* {d_cstar:+.3f} | ΔMaxRPN {d_rpn_i:+d} | Flipped Reqs: {len(req_flipped)}"
+    )
+    return {
+        "rev_a_id": f"{dc_a['document_id']} ({dc_a['revision']})",
+        "rev_b_id": f"{dc_b['document_id']} ({dc_b['revision']})",
+        "gate_transition": gate_tr,
+        "delta_compliance_pct": round(d_comp, 1),
+        "delta_u95": round(d_u95, 3),
+        "delta_topsis_c_star": round(d_cstar, 4),
+        "delta_max_rpn_initial": d_rpn_i,
+        "delta_max_rpn_residual": d_rpn_r,
+        "headline_deltas": headline_deltas,
+        "requirements_comparison": req_comp,
+        "requirements_flipped": req_flipped,
+        "improved_metrics_count": improved_n,
+        "regressed_metrics_count": regressed_n,
+        "overall_improvement": bool(overall_imp),
+        "change_summary": summary,
+    }
+
+
+def recommend_system_mitigations(dossier: dict[str, Any]) -> dict[str, Any]:
+    """Evaluate ranked minimum-SWaP-C engineering mitigations to close failing/red requirements."""
+    dc = dossier["document_control"]
+    rvm = dossier["requirements_matrix"]
+    fmea = dossier.get("fmea_alarp") or {}
+    hm = dossier.get("headline_metrics") or {}
+    base_gate = str(rvm["release_gate"])
+    base_unacc = int(fmea.get("unacceptable_count", 0))
+    base_corr = float(hm.get("safe_corridor_m", hm.get("mean_range_m", 0.0)))
+    base_zenith = float(hm.get("zenith_blind_radius_m", 0.0))
+    base_pk = float(hm.get("primary_pk_pct", 80.0))
+
+    specs = [
+        ("raise_gimbal_85deg", "High-Elevation 85° Gimbal Upgrade", 6.0, 14000.0, 0.0, -0.58, 1.5),
+        ("upgrade_8bbl_hybrid_tss", "8-Barrel Dual-Ring Hybrid 12G TSS Array", 18.0, 9500.0, 14.0, 0.0, 4.5),
+        ("all_weather_radar_lwir_fusion", "Ku-Band Micro-Doppler + Cooled LWIR Fusion", 14.0, 55000.0, 22.0, 0.0, 3.5),
+        ("add_hpm_outer_tier", "25 GW HPM All-Weather Outer Blanket (SE-15/16)", 185.0, 420000.0, 165.0, 0.0, 7.0),
+        ("add_35mm_ahead_layer", "35mm AHEAD Programmable Airburst Outer Tier", 260.0, 680000.0, 290.0, 0.0, 8.5),
+    ]
+
+    is_cuas = str(dc.get("domain", "cuas_mission")) == "cuas_mission"
+    options: list[dict[str, Any]] = []
+    for opt_id, label, d_mass, d_cost, d_corr, zenith_frac, d_pk in specs:
+        corr_after = round(base_corr + (d_corr if is_cuas else 0.0), 1)
+        zen_after = round(max(0.0, base_zenith * (1.0 + zenith_frac)), 1)
+        pk_after = round(min(99.5, base_pk + d_pk), 1)
+        proj_unacc = max(0, base_unacc - (2 if (d_corr >= 100.0 or (zenith_frac < 0 and base_zenith > 5.0)) else 1))
+        closes_red = (corr_after >= 25.0 and pk_after >= 75.0 and (not is_cuas or zen_after <= 8.0 or d_corr >= 100.0))
+        if closes_red and proj_unacc == 0:
+            proj_gate = "APPROVED"
+        elif proj_unacc < base_unacc or corr_after >= 20.0:
+            proj_gate = "CONDITIONAL"
+        else:
+            proj_gate = base_gate
+        gain_score = (max(0.0, corr_after - base_corr) * 0.4) + (max(0.0, base_zenith - zen_after) * 3.0) + (pk_after - base_pk) * 2.5 + (25.0 if closes_red else 0.0)
+        swap_eff = gain_score / max(1.0, (d_mass / 10.0) + (d_cost / 25000.0))
+        options.append(
+            {
+                "mitigation_id": opt_id,
+                "label": label,
+                "added_mass_kg": d_mass,
+                "added_cost_usd": d_cost,
+                "corridor_after_m": corr_after,
+                "delta_corridor_m": round(corr_after - base_corr, 1),
+                "zenith_blind_after_m": zen_after,
+                "pk_after_pct": pk_after,
+                "projected_unacceptable_hazards": proj_unacc,
+                "projected_release_gate": proj_gate,
+                "closes_red_cells": bool(closes_red),
+                "swap_c_efficiency_score": round(swap_eff, 2),
+            }
+        )
+
+    options.sort(key=lambda o: (o["closes_red_cells"], o["swap_c_efficiency_score"]), reverse=True)
+    return {
+        "document_id": str(dc["document_id"]),
+        "baseline_gate": base_gate,
+        "baseline_corridor_m": round(base_corr, 1),
+        "baseline_zenith_blind_m": round(base_zenith, 1),
+        "baseline_unacceptable_hazards": base_unacc,
+        "best_minimum_swap_c_option": options[0]["label"] if options else "",
+        "options": options,
+    }
+
+
 __all__ = [
     "TOPSIS_WEIGHT_PROFILES",
     "build_fmea_alarp_risk_register",
     "build_vv_credibility_summary",
+    "compare_engineering_dossiers",
     "compute_live_gum_error_budget",
     "evaluate_ballistics_topsis_tradeoff",
+    "evaluate_capability_gap_matrix",
     "evaluate_swarm_salvo_attrition",
     "evaluate_topsis_architecture_tradeoff",
     "propagate_dead_drone_carry_mc",
+    "recommend_system_mitigations",
 ]

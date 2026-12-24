@@ -1875,5 +1875,59 @@ def cmd_systems_swarm(
     )
 
 
+@app.command("systems-matrix")
+def cmd_systems_matrix(
+    asset_type: str = typer.Option("fixed_site", "--asset"),
+    collateral: str = typer.Option("suburban", "--collateral"),
+    turret_elev: float = typer.Option(78.0, "--max-elev"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Evaluate 13-drone x 4-weather x 3-attack capability gap matrix (156 cells)."""
+    from ammo_mc.systems_engineering import evaluate_capability_gap_matrix
+
+    res = evaluate_capability_gap_matrix(
+        asset_type=asset_type,
+        urban_collateral_limit=collateral,
+        turret_max_elev_deg=turret_elev,
+    )
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(
+        f"Capability Matrix ({res['total_cells']} cells): GREEN={res['green_count']} | "
+        f"AMBER={res['amber_count']} | RED={res['red_count']} | Readiness={res['readiness_pct']:.1f}%"
+    )
+
+
+@app.command("systems-mitigate")
+def cmd_systems_mitigate(
+    drone: str = typer.Option("fpv_7in_18cm_pg7m", "--drone"),
+    attack_profile: str = typer.Option("steep_top_attack", "--attack-profile"),
+    weather: str = typer.Option("heavy_fog_rain", "--weather"),
+    as_json: bool = typer.Option(False, "--json"),
+) -> None:
+    """Rank minimum-SWaP-C engineering mitigations to close failing/red requirements."""
+    from ammo_mc.scientific_reporting import build_scientific_engineering_dossier
+    from ammo_mc.systems_engineering import recommend_system_mitigations
+
+    d = build_scientific_engineering_dossier(
+        domain="cuas_mission",
+        drone_model=drone,
+        attack_profile=attack_profile,
+        weather=weather,
+        n_mc_samples=40,
+    )
+    res = recommend_system_mitigations(d)
+    if as_json:
+        typer.echo(json.dumps(res, indent=2))
+        return
+    typer.echo(f"Baseline Gate: {res['baseline_gate']} | Best Min-SWaP-C Fix: {res['best_minimum_swap_c_option']}")
+    for o in res["options"]:
+        typer.echo(
+            f"  - {o['label']}: +${o['added_cost_usd']:,.0f}, +{o['added_mass_kg']:.0f} kg -> "
+            f"Corridor={o['corridor_after_m']:.1f}m | Gate={o['projected_release_gate']} | Score={o['swap_c_efficiency_score']:.2f}"
+        )
+
+
 if __name__ == "__main__":
     app()

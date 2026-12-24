@@ -24,10 +24,16 @@ from ammo_mc.scientific_reporting import (
     generate_latex_manuscript_package,
     generate_scientific_report_html,
     generate_scientific_report_pdf,
+    render_capability_gap_heatmap,
     render_publication_figures,
 )
 from ammo_mc.small_arms import get_drone_target_specs, get_shotgun_presets
-from ammo_mc.systems_engineering import TOPSIS_WEIGHT_PROFILES
+from ammo_mc.systems_engineering import (
+    TOPSIS_WEIGHT_PROFILES,
+    compare_engineering_dossiers,
+    evaluate_capability_gap_matrix,
+    recommend_system_mitigations,
+)
 from ammo_mc.ui.common import (
     _cached_scientific_dossier,
     _render_sidebar_header,
@@ -230,6 +236,7 @@ def tab_reporting() -> None:
         t_vv,
         t_figs,
         t_uq,
+        t_pdr,
         t_tex,
         t_exp,
     ) = st.tabs([
@@ -239,11 +246,13 @@ def tab_reporting() -> None:
         "🔬 ASME V&V 20 Credibility",
         "📊 Publication Figures (300-DPI)",
         "📐 GUM Error Budget & MC",
+        "🗺️ PDR/CDR Matrix & Mitigations",
         "📝 LaTeX & Scoped BibTeX",
         "📦 One-Click Export Center",
     ])
 
     figs = render_publication_figures(dossier, formats=("png", "svg", "pdf"), dpi=170)
+    figs_png = {k: v["png"] for k, v in figs.items()}
 
     with t_rvm:
         st.dataframe(pd.DataFrame(rvm["rows"]), width="stretch", hide_index=True)
@@ -315,6 +324,44 @@ def tab_reporting() -> None:
             f"Skew={conv['skewness']:.2f} | Kurtosis={conv['excess_kurtosis']:.2f} | N_req for target CI = {conv['n_required_for_target_ci']}"
         )
 
+    with t_pdr:
+        st.subheader("🗺️ Capability Gap Matrix (13 Drones × 4 Weathers × 3 Profiles = 156 Cells)")
+        if st.button("▶️ Run 156-Cell Threat × Environment Stress Test", key="rpt_run_cap_matrix", width="stretch"):
+            st.session_state["_rpt_cap_matrix"] = evaluate_capability_gap_matrix(urban_collateral_limit=str(urban_limit))
+        cap_mat = st.session_state.get("_rpt_cap_matrix")
+        if cap_mat:
+            mc1, mc2, mc3, mc4 = st.columns(4)
+            mc1.metric("Readiness %", f"{cap_mat['readiness_pct']:.1f}%", delta=f"{cap_mat['total_cells']} cells")
+            mc2.metric("GREEN", str(cap_mat["green_count"]))
+            mc3.metric("AMBER", str(cap_mat["amber_count"]))
+            mc4.metric("RED Blind Spots", str(cap_mat["red_count"]))
+            hm_img = render_capability_gap_heatmap(cap_mat, formats=("png",), dpi=160)["png"]
+            st.image(hm_img, caption="Threat × Weather × Attack Profile Safe Corridor Heatmap (m)", width="stretch")
+            st.dataframe(pd.DataFrame(cap_mat["worst_blind_spots"]), width="stretch", hide_index=True)
+        else:
+            st.caption("Click the button above to compute the full 156-cell PDR/CDR Capability Gap Matrix and unlock the 10-sheet Excel export.")
+
+        st.divider()
+        st.subheader("🛠️ Close the Red Cells — Minimum-SWaP-C Mitigations")
+        mit = recommend_system_mitigations(dossier)
+        st.caption(f"Baseline Gate: **{mit['baseline_gate']}** | Best Min-SWaP-C Upgrade: **{mit['best_minimum_swap_c_option']}**")
+        st.dataframe(pd.DataFrame(mit["options"]), width="stretch", hide_index=True)
+
+        st.divider()
+        st.subheader("🔀 Rev A vs. Rev B Engineering Dossier Comparator")
+        rc1, rc2 = st.columns([1.4, 2.6])
+        if rc1.button("📌 Pin Current Dossier as Rev A", key="rpt_pin_rev_a", width="stretch"):
+            st.session_state["_rpt_rev_a"] = dossier
+            rc2.success(f"Pinned Rev A: `{dossier['document_control']['document_id']}` (SHA-256 `{dossier['dossier_sha256'][:12]}`)")
+        rev_a = st.session_state.get("_rpt_rev_a")
+        if rev_a:
+            diff = compare_engineering_dossiers(rev_a, dossier)
+            st.info(diff["change_summary"])
+            if diff["requirements_flipped"]:
+                st.dataframe(pd.DataFrame(diff["requirements_flipped"]), width="stretch", hide_index=True)
+            else:
+                st.caption("No requirements changed status between Rev A and current dossier — tweak scenario inputs above to compare.")
+
     tex_pkg = generate_latex_manuscript_package(dossier, style=str(latex_style), page_size=str(page_size))
     with t_tex:
         st.caption(f"Compiled for `{tex_pkg['style']}` (`{tex_pkg['page_size']}`) — auto-scoped to **{len(tex_pkg['cited_source_ids'])}** cited sources: `{', '.join(tex_pkg['cited_source_ids'])}`")
@@ -325,11 +372,13 @@ def tab_reporting() -> None:
 
     with t_exp:
         e1, e2, e3 = st.columns(3)
-        pdf_bytes = generate_scientific_report_pdf(dossier, page_size=str(page_size))
-        xlsx_bytes = generate_engineering_excel_dossier(dossier)
-        html_str = generate_scientific_report_html(dossier, figures_png={k: v["png"] for k, v in figs.items()})
+        pdf_bytes = generate_scientific_report_pdf(dossier, page_size=str(page_size), figures_png=figs_png)
+        cap_mat_opt = st.session_state.get("_rpt_cap_matrix")
+        xlsx_bytes = generate_engineering_excel_dossier(dossier, capability_matrix=cap_mat_opt)
+        html_str = generate_scientific_report_html(dossier, figures_png=figs_png)
+        xlsx_lbl = "📊 10-Sheet Excel w/ Matrix (.xlsx)" if cap_mat_opt else "📊 9-Sheet Live-Formula Excel (.xlsx)"
         e1.download_button(f"📑 Print-Ready 6-Page {page_size} PDF", pdf_bytes, f"{doc_id}.pdf", "application/pdf", type="primary", width="stretch", key="rpt_dl_pdf")
-        e2.download_button("📊 9-Sheet Live-Formula Excel (.xlsx)", xlsx_bytes, f"{doc_id}_engineering_dossier.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch", key="rpt_dl_xlsx")
+        e2.download_button(xlsx_lbl, xlsx_bytes, f"{doc_id}_engineering_dossier.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", width="stretch", key="rpt_dl_xlsx")
         e3.download_button("🌐 Print-CSS HTML Report", html_str, f"{doc_id}.html", "text/html", width="stretch", key="rpt_dl_html")
 
         b1, b2 = st.columns(2)

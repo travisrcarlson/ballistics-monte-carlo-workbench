@@ -1,29 +1,29 @@
 # Scientific Equations & Literature Library Compendium (`ammo_mc`)
 
-> **Registry Scope:** **166** governed equations across **17** engineering domains • **138** primary literature & standards citations (`81` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
+> **Registry Scope:** **177** governed equations across **17** engineering domains • **150** primary literature & standards citations (`93` peer-reviewed DOIs, `100%` traceability coverage) • Flagged equations: `TB-12, TF-12, TP-01`
 
 > **GOVERNANCE & USE LIMITATION:** Models and estimators herein are engineering approximations anchored to unclassified peer-reviewed literature and international standards (UNODA IATG, NATO STANAG, ASME V&V 20, DoD/Army). Flagged equations (`TB-12`, `TF-12`, `TP-01`) carry explicit primary-source governance notices and cannot serve as the sole basis of a safety-distance output.
 
 ## Table of Contents
 
-- [Interior ballistics (10)](#interior-ballistics)
-- [Exterior ballistics (17)](#exterior-ballistics)
+- [Interior ballistics (11)](#interior-ballistics)
+- [Exterior ballistics (18)](#exterior-ballistics)
 - [Fuze & reliability (7)](#fuze-reliability)
 - [Delivery accuracy (9)](#delivery-accuracy)
-- [Terminal - blast (16)](#terminal-blast)
+- [Terminal - blast (19)](#terminal-blast)
 - [Terminal - thermal (1)](#terminal-thermal)
 - [Terminal - fragmentation (16)](#terminal-fragmentation)
 - [Terminal - penetration (8)](#terminal-penetration)
 - [Target vulnerability (8)](#target-vulnerability)
 - [MC statistics (8)](#mc-statistics)
 - [MC numerics (2)](#mc-numerics)
-- [Compressible aero & shock physics (11)](#compressible-aero-shock-physics)
+- [Compressible aero & shock physics (12)](#compressible-aero-shock-physics)
 - [C-UAS ballistics & armor terminal effects (13)](#c-uas-ballistics-armor-terminal-effects)
-- [Sensors, radar, optics & EW (16)](#sensors-radar-optics-ew)
+- [Sensors, radar, optics & EW (21)](#sensors-radar-optics-ew)
 - [Fire control, doctrine & surveillance (8)](#fire-control-doctrine-surveillance)
 - [Statistical V&V, sensitivity & surrogates (13)](#statistical-v-v-sensitivity-surrogates)
 - [C-UAS & advanced terminal mechanics (3)](#c-uas-advanced-terminal-mechanics)
-- [Bibliography & Primary Sources Appendix (`S01`–`S138`)](#bibliography--primary-sources-appendix-s01s138)
+- [Bibliography & Primary Sources Appendix (`S01`–`S150`)](#bibliography--primary-sources-appendix-s01s150)
 
 ---
 
@@ -148,6 +148,18 @@ $$
 - **Validity & Assumptions:** Lumped-capacitance steel tube cooling (Bi < 0.1) in quiescent or breezy air
 - **Monte Carlo / Solver Role:** Drives nonlinear inter-wave thermal decay in simulate_cuas_sustained_logistics_mc
 - **Primary Sources:** `S128` | **Status:** `VERIFIED-SRC`
+
+### `IB-11` — Le Duc hyperbolic velocity-travel & peak pressure estimate
+
+$$
+v(x) = \frac{a x}{b + x}, \quad x_{P_{\max}} = \frac{b}{2}, \quad P_{\max} = \frac{4 a^2 (m_p + m_c/3)}{27 b\,A_{\mathrm{bore}}}
+$$
+
+- **Variables & Units:** a asymptotic velocity [m/s]; b travel constant [m]; L travel [m]; m_p, m_c [kg]; d calibre [m]; P_max [MPa]
+- **Code Form:** `ib_11_le_duc_interior_ballistics(a_mps=1100.0, b_m=1.65, travel_m=5.0, proj_mass_kg=43.2, charge_mass_kg=10.0, calibre_m=0.155)`
+- **Validity & Assumptions:** Classical single-parameter Le Duc interior ballistics sanity check for gun charge design (Carlucci & Jacobson 2018)
+- **Monte Carlo / Solver Role:** Fast analytical cross-check for lumped-parameter interior ballistics ODE
+- **Primary Sources:** `S26` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -356,6 +368,18 @@ $$
 - **Validity & Assumptions:** Short-range, flat trajectory; gravity neglected
 - **Monte Carlo / Solver Role:** Fast striking-velocity estimate at target
 - **Primary Sources:** `S01; S07` | **Status:** `STD-FORM`
+
+### `EB-18` — Dynamic stability factor Sd & spin-damping boundary
+
+$$
+S_d = \frac{2\left(C_{L_\alpha} - C_{m_{p\alpha}}/k_a^2\right)}{C_{L_\alpha} - C_D - (C_{m_q}+C_{m_{\dot\alpha}})/k_t^2}, \quad S_g > \frac{1}{S_d(2 - S_d)}
+$$
+
+- **Variables & Units:** CLa, Cd, Cmpa, Cmq+Cmadot aero derivatives; ka^2, kt^2 dimensionless radii of gyration; Sg gyroscopic stability
+- **Code Form:** `eb_18_dynamic_stability_factor(cl_alpha=2.2, cd=0.28, cm_p_alpha=-0.25, cm_q_plus_cm_adot=-12.0, k_a_sq=0.135, k_t_sq=1.45, sg=1.80)`
+- **Validity & Assumptions:** Linearized symmetric spin-stabilized projectile epicyclic motion (McCoy 2012; STANAG 4355)
+- **Monte Carlo / Solver Role:** Pairs with EB-07 gyroscopic Sg to detect dynamic yaw divergence / limit-cycle instability
+- **Primary Sources:** `S27; S15` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -752,6 +776,42 @@ $$
 - **Validity & Assumptions:** Positive-phase ideal airblast waveform with impulse ratio 0.025 <= eta <= 0.495
 - **Monte Carlo / Solver Role:** Populates exact friedlander_b inside terminal_blast.evaluate_blast_field
 - **Primary Sources:** `S129; S01` | **Status:** `VERIFIED-SRC`
+
+### `TB-18` — Rose-Smith-Mays & Zhou-Hao blast-wall diffraction attenuation
+
+$$
+K_p = \mathrm{clip}\!\left[\left(\frac{R_1+R_2}{R_{\mathrm{diff}}}\right)^{1.8}\exp\!\left(-\frac{0.55\,H_w/W^{1/3}}{1 + 0.35\,R_2/H_w}\right),\;0.18,\;1\right], \quad K_i = \mathrm{clip}(0.25 + 0.75 K_p,\;0.32,\;1)
+$$
+
+- **Variables & Units:** W TNT mass [kg]; R1 charge-to-wall [m]; Hw wall height [m]; R2 wall-to-target [m]; Ht target height [m]
+- **Code Form:** `tb_18_blast_wall_diffraction(charge_mass_tnt_kg=10.0, charge_to_wall_m=4.0, wall_height_m=3.5, wall_to_target_m=8.0, target_height_m=1.5)`
+- **Validity & Assumptions:** Rigid vertical barrier in shadow zone (Ht < Hw*(R1+R2)/R1); empirical fit to Rose et al. (1995) & Zhou & Hao (2008)
+- **Monte Carlo / Solver Role:** Evaluates T-wall/HESCO blast shielding inside terminal_blast.py & IATG safety UI
+- **Primary Sources:** `S144; S145; S11` | **Status:** `VERIFIED-SRC`
+
+### `TB-19` — Confined & partially vented quasi-static gas overpressure
+
+$$
+P_{\mathrm{qs}} = \frac{0.28\,Q_{\mathrm{det}}\,f_{\mathrm{ab}}\,W/V}{1 + 1.8\,A_v/V^{2/3}}, \quad t_b = \frac{V}{0.65\,A_v\,c_g}
+$$
+
+- **Variables & Units:** W TNT mass [kg]; V chamber volume [m^3]; A_v vent area [m^2]; f_ab afterburning multiplier; P_qs [kPa]
+- **Code Form:** `tb_19_confined_quasistatic_pressure(charge_mass_tnt_kg=2.0, chamber_volume_m3=80.0, vent_area_m2=0.0, afterburn_factor=1.0)`
+- **Validity & Assumptions:** Internal TNT detonation with optional partial venting; linear energy-loading regime W/V <= 1.0 kg/m^3 (Edri 2011; Feldgun 2016; UFC 3-340-02)
+- **Monte Carlo / Solver Role:** Models bunker, hangar, and vehicle-bay internal gas pressure hazard in terminal_blast.py & IATG UI
+- **Primary Sources:** `S146; S147; S11` | **Status:** `VERIFIED-SRC`
+
+### `TB-20` — Ground-shock peak particle velocity (PPV) attenuation law
+
+$$
+\mathrm{PPV} = f_c\,k_{\mathrm{soil}}\,\left(2.52\,\frac{R}{W^{1/3}}\right)^{-n}
+$$
+
+- **Variables & Units:** W TNT mass [kg]; R range [m]; f_c ground coupling factor; n attenuation exponent; k_soil [m/s]; PPV [mm/s]
+- **Code Form:** `tb_20_ground_shock_ppv(charge_mass_tnt_kg=25.0, range_m=15.0, coupling_factor=0.14, attenuation_n=2.5, soil_k_mps=48.77)`
+- **Validity & Assumptions:** Surface/near-surface burst ground shock scaling (Wu & Hao 2005; UFC 3-340-02 / TM 5-855-1)
+- **Monte Carlo / Solver Role:** Adds structural ground-vibration hazard diagnostic to evaluate_blast_field & IATG UI
+- **Primary Sources:** `S148; S11` | **Status:** `VERIFIED-SRC`
 
 ---
 
@@ -1429,6 +1489,18 @@ $$
 - **Monte Carlo / Solver Role:** Boattail shoulder expansion pressure drop & base-pressure estimation
 - **Primary Sources:** `S15; S27` | **Status:** `STD-FORM`
 
+### `EA-12` — Fay-Riddell / Sutton-Graves hypersonic stagnation heat flux & Lees Cp,max
+
+$$
+\dot{q}_s = k_{\mathrm{SG}}\,\sqrt{\frac{\rho_\infty}{R_n}}\,V_\infty^3, \quad C_{p,\max} = \frac{2}{\gamma M^2}\!\left[\frac{p_{02}}{p_\infty} - 1\right]
+$$
+
+- **Variables & Units:** V velocity [m/s]; rho [kg/m^3]; R_n nose radius [m]; k_SG = 1.7415e-4 SI air constant; q_dot_s [MW/m^2]
+- **Code Form:** `ea_12_fay_riddell_stagnation_heating(velocity_mps=2100.0, rho_kg_m3=1.225, nose_radius_m=0.012, temp_k=288.15)`
+- **Validity & Assumptions:** Cold-wall laminar stagnation heating for blunt bodies in equilibrium air (Fay & Riddell 1958; Lees 1956)
+- **Monte Carlo / Solver Role:** Evaluates thermal nose-tip loading on high-Mach kinetic penetrators & interceptors
+- **Primary Sources:** `S149; S150` | **Status:** `VERIFIED-SRC`
+
 ---
 
 ## C-UAS ballistics & armor terminal effects
@@ -1785,6 +1857,66 @@ $$
 - **Monte Carlo / Solver Role:** Computes HPM Pk against RF-silent fiber-optic & autonomous AI drones
 - **Primary Sources:** `S125; S126` | **Status:** `VERIFIED-SRC`
 
+### `SE-17` — Johnson / NVTherm TTP EO-IR target acquisition probability
+
+$$
+P_{\mathrm{task}}(R) = \frac{(V / V_{50})^E}{1 + (V / V_{50})^E}, \quad E = 2.7 + 0.7\,\frac{V}{V_{50}}, \quad V = \frac{\sqrt{A_t}}{R\,\mathrm{IFOV}}\,\sqrt{\frac{\Delta T_{\mathrm{eff}}}{\mathrm{NETD}}}\,e^{-\beta R}
+$$
+
+- **Variables & Units:** A_t target area [m^2]; R range [m]; IFOV [mrad]; delta_T [K]; NETD [mK]; beta [km^-1]; V50 task criterion [cycles]
+- **Code Form:** `se_17_johnson_ttp_acquisition(target_area_m2=0.16, range_m=280.0, ifov_mrad=0.28, delta_t_k=6.0, netd_mk=50.0, extinction_km_inv=0.25)`
+- **Validity & Assumptions:** Targeting Task Performance (TTP) logistic acquisition curve (Vollmerhausen, Jacobs & Driggers 2004; Holst 2017)
+- **Monte Carlo / Solver Role:** Physics-backed EO/IR P_det, P_rec, P_id and R_50 range in cuas_mission.py & mission_card.py
+- **Primary Sources:** `S139; S140` | **Status:** `VERIFIED-SRC`
+
+### `SE-18` — EO/IR apparent thermal contrast, fill factor & NETD SNR
+
+$$
+\Delta T_{\mathrm{app}} = \Delta T_0 e^{-\beta R}, \quad f_{\mathrm{fill}} = \min\!\left(1, \frac{A_t}{(R\,\mathrm{IFOV})^2}\right), \quad \mathrm{SNR} = \frac{\Delta T_{\mathrm{app}}\,f_{\mathrm{fill}}}{\mathrm{NETD}}\,\sqrt{N_{\mathrm{int}}}
+$$
+
+- **Variables & Units:** dT_0 target-background contrast [K]; beta extinction [km^-1]; IFOV [mrad]; NETD [mK]; N_int integrated frames
+- **Code Form:** `se_18_eoir_thermal_snr_range(delta_t_k=6.0, target_area_m2=0.16, range_m=280.0, ifov_mrad=0.28, netd_mk=50.0, extinction_km_inv=0.25, n_frames_integrated=4)`
+- **Validity & Assumptions:** Beer-Lambert atmospheric transmission with sub-pixel area dilution and stationary white sensor noise (Holst 2017)
+- **Monte Carlo / Solver Role:** Thermal contrast & point-target SNR check for micro-drone detection ranges
+- **Primary Sources:** `S140; S139` | **Status:** `VERIFIED-SRC`
+
+### `SE-19` — Marcum (1960) non-fluctuating (Swerling 0) pulsed radar Pd
+
+$$
+P_d = Q_{N_p}\!\left(\sqrt{2 N_p\,\mathrm{SNR}},\; \sqrt{2\gamma_{\mathrm{th}}}\right), \quad P_{fa} = 1 - \frac{\gamma(N_p, \gamma_{\mathrm{th}})}{\Gamma(N_p)}
+$$
+
+- **Variables & Units:** SNR [dB]; P_fa false-alarm probability; N_p non-coherently integrated pulses; gamma_th detection threshold
+- **Code Form:** `se_19_marcum_nonfluctuating_pd(snr_db=15.0, p_fa=1e-6, n_pulses=1)`
+- **Validity & Assumptions:** Constant-amplitude target in zero-mean complex Gaussian thermal noise with square-law detector (Marcum 1960)
+- **Monte Carlo / Solver Role:** Exact non-fluctuating radar detection baseline & Swerling fluctuation-loss reference
+- **Primary Sources:** `S141` | **Status:** `VERIFIED-SRC`
+
+### `SE-20` — Swerling (1960) Case 1 & Case 3 fluctuating-RCS radar Pd
+
+$$
+P_{d,\mathrm{Sw1}}(N_p=1) = P_{fa}^{\frac{1}{1+\mathrm{SNR}}}, \quad P_{d,\mathrm{Sw3}}(N_p=1) = \left(1 + \frac{2\gamma\,\mathrm{SNR}}{(2+\mathrm{SNR})^2}\right)e^{-\frac{2\gamma}{2+\mathrm{SNR}}}
+$$
+
+- **Variables & Units:** SNR [dB]; P_fa false-alarm probability; swerling_case in {1, 3}; N_p pulses; gamma = -ln(P_fa)
+- **Code Form:** `se_20_swerling_fluctuating_pd(snr_db=15.0, p_fa=1e-6, swerling_case=1, n_pulses=1)`
+- **Validity & Assumptions:** Scan-to-scan correlated Rayleigh (Case 1) or chi-squared 4-DoF (Case 3) RCS fluctuation (Swerling 1960)
+- **Monte Carlo / Solver Role:** Upgrades micro-Doppler radar detection probability in cuas_mission.py & mission_card.py
+- **Primary Sources:** `S142; S141` | **Status:** `VERIFIED-SRC`
+
+### `SE-21` — Two-ray ground/sea multipath propagation factor F^4
+
+$$
+F^4 = \left|1 + \Gamma e^{-j\,\frac{4\pi h_r h_t}{\lambda R}}\right|^4, \quad \mathrm{Gain}_{2\text{-way}} = 40\log_{10}(F)
+$$
+
+- **Variables & Units:** h_r radar height [m]; h_t target height [m]; R range [m]; freq [GHz]; Gamma surface reflection coeff
+- **Code Form:** `se_21_two_ray_multipath_factor(radar_height_m=4.0, target_height_m=8.0, range_m=250.0, freq_ghz=15.0, reflection_coeff=-0.92)`
+- **Validity & Assumptions:** Flat-earth specular reflection geometry with R >> h_r, h_t (Kerr 1951/1987)
+- **Monte Carlo / Solver Role:** Models NOE low-pop and maritime sea-skimming radar multipath lobing & nulls
+- **Primary Sources:** `S143` | **Status:** `VERIFIED-SRC`
+
 ---
 
 ## Fire control, doctrine & surveillance
@@ -2087,7 +2219,7 @@ $$
 
 ---
 
-## Bibliography & Primary Sources Appendix (`S01`–`S138`)
+## Bibliography & Primary Sources Appendix (`S01`–`S150`)
 
 | ID | Year | Authors / Authority | Title | DOI / Reference |
 | :--- | :---: | :--- | :--- | :--- |
@@ -2229,3 +2361,15 @@ $$
 | **S136** | 2005 | Michael J. Armstrong | A Stochastic Salvo Model for Naval Surface Combat | [`10.1287/opre.1040.0195`](https://doi.org/10.1287/opre.1040.0195) |
 | **S137** | 1981 | Ching-Lai Hwang, Kwangsun Yoon | Multiple Attribute Decision Making: Methods and Applications | [`10.1007/978-3-642-48318-9`](https://doi.org/10.1007/978-3-642-48318-9) |
 | **S138** | 2008 | BIPM / JCGM Working Group 1 | Evaluation of measurement data - Guide to the expression of uncertainty in measurement (JCGM 100:2008 GUM) | [`10.59161/jcgm100-2008e`](https://doi.org/10.59161/jcgm100-2008e) |
+| **S139** | 2004 | Richard H. Vollmerhausen, Eddie L. Jacobs, Ronald G. Driggers | New metric for predicting target acquisition performance | [`10.1117/1.1799111`](https://doi.org/10.1117/1.1799111) |
+| **S140** | 2017 | Gerald C. Holst | Electro-Optical Imaging System Performance, Sixth Edition | [`10.1117/3.2588947`](https://doi.org/10.1117/3.2588947) |
+| **S141** | 1960 | J. I. Marcum | A statistical theory of target detection by pulsed radar | [`10.1109/tit.1960.1057560`](https://doi.org/10.1109/tit.1960.1057560) |
+| **S142** | 1960 | Peter Swerling | Probability of detection for fluctuating targets | [`10.1109/tit.1960.1057561`](https://doi.org/10.1109/tit.1960.1057561) |
+| **S143** | 1987 | Donald E. Kerr, S. A. Goudsmit, L. B. Linford, A. M. Stone | Propagation of Short Radio Waves | [`10.1049/pbew024e`](https://doi.org/10.1049/pbew024e) |
+| **S144** | 1995 | Timothy A. Rose, P. D. Smith, G. C. Mays | The effectiveness of walls designed for the protection of structures against airblast from high explosives | [`10.1680/istbu.1995.27306`](https://doi.org/10.1680/istbu.1995.27306) |
+| **S145** | 2008 | Xiaoqing Zhou, Hong Hao | Prediction of airblast loads on structures behind a protective barrier | [`10.1016/j.ijimpeng.2007.03.003`](https://doi.org/10.1016/j.ijimpeng.2007.03.003) |
+| **S146** | 2011 | Idan E. Edri, Z. Savir, Vladimir R. Feldgun, Yuri S. Karinski, David Z. Yankelevsky | On Blast Pressure Analysis Due to a Partially Confined Explosion: I. Experimental Studies | [`10.1260/2041-4196.2.1.1`](https://doi.org/10.1260/2041-4196.2.1.1) |
+| **S147** | 2016 | Vladimir R. Feldgun, Yuri S. Karinski, Idan E. Edri, David Z. Yankelevsky | Prediction of the quasi-static pressure in confined and partially confined explosions and its application to blast response simulation of flexible structures | [`10.1016/j.ijimpeng.2015.12.001`](https://doi.org/10.1016/j.ijimpeng.2015.12.001) |
+| **S148** | 2005 | Chengqing Wu, Hong Hao | Modeling of simultaneous ground shock and airblast pressure on nearby structures from surface explosions | [`10.1016/j.ijimpeng.2004.03.002`](https://doi.org/10.1016/j.ijimpeng.2004.03.002) |
+| **S149** | 1958 | James A. Fay, Frederick R. Riddell | Theory of Stagnation Point Heat Transfer in Dissociated Air | [`10.2514/8.7517`](https://doi.org/10.2514/8.7517) |
+| **S150** | 1956 | Lester Lees | Laminar Heat Transfer Over Blunt-Nosed Bodies at Hypersonic Flight Speeds | [`10.2514/8.6977`](https://doi.org/10.2514/8.6977) |

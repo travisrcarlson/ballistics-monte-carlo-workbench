@@ -425,7 +425,7 @@ def export_equations_markdown(domain: str | None = None) -> str:
     for mod in domains:
         cnt = len(by_domain[mod])
         lines.append(f"- [{mod} ({cnt})](#{_slug(mod)})")
-    lines.append("- [Bibliography & Primary Sources Appendix (`S01`–`S138`)](#bibliography--primary-sources-appendix-s01s138)")
+    lines.append("- [Bibliography & Primary Sources Appendix (`S01`–`S150`)](#bibliography--primary-sources-appendix-s01s150)")
     lines.append("")
 
     for mod in domains:
@@ -455,7 +455,7 @@ def export_equations_markdown(domain: str | None = None) -> str:
         [
             "---",
             "",
-            "## Bibliography & Primary Sources Appendix (`S01`–`S138`)",
+            "## Bibliography & Primary Sources Appendix (`S01`–`S150`)",
             "",
             "| ID | Year | Authors / Authority | Title | DOI / Reference |",
             "| :--- | :---: | :--- | :--- | :--- |",

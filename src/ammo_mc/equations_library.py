@@ -1654,6 +1654,258 @@ def vv_13_gum_student_t_coverage(
 
 
 # =============================================================================
+# 5B. v3.1.0 EO/IR NVTHERM TTP, SWERLING RADAR, MULTIPATH & HYPERSONIC HEATING
+# =============================================================================
+
+
+@register_formula("SE-17")
+def se_17_johnson_ttp_acquisition(
+    target_area_m2: float = 0.16,
+    range_m: float = 280.0,
+    ifov_mrad: float = 0.28,
+    delta_t_k: float = 6.0,
+    netd_mk: float = 50.0,
+    extinction_km_inv: float = 0.25,
+    v50_detect: float = 1.8,
+    v50_recognize: float = 6.0,
+    v50_identify: float = 11.5,
+) -> dict[str, float]:
+    """Johnson / Vollmerhausen-Jacobs-Driggers (2004) NVTherm TTP EO-IR acquisition (`S139; S140`)."""
+    a_t = max(1e-4, float(target_area_m2))
+    d_char = math.sqrt(a_t)
+    ifov_rad = max(1e-6, float(ifov_mrad) * 1e-3)
+    dt_k = max(0.05, float(delta_t_k))
+    netd_k = max(1e-4, float(netd_mk) * 1e-3)
+    beta_m = max(1e-6, float(extinction_km_inv) * 1e-3)
+    contrast_gain = math.sqrt(dt_k / netd_k)
+
+    def _ttp_at(r_val: float) -> float:
+        r_safe = max(1.0, float(r_val))
+        return (d_char / (r_safe * ifov_rad)) * contrast_gain * math.exp(-beta_m * r_safe)
+
+    def _prob(v_val: float, v50: float) -> float:
+        ratio = max(0.0, v_val / max(0.1, float(v50)))
+        if ratio <= 1e-9:
+            return 0.0
+        exp_e = 2.7 + 0.7 * ratio
+        log_val = exp_e * math.log(ratio)
+        if log_val >= 50.0:
+            return 1.0
+        if log_val <= -50.0:
+            return 0.0
+        val = math.exp(log_val)
+        return float(val / (1.0 + val))
+
+    ttp_v = _ttp_at(range_m)
+    p_det = _prob(ttp_v, v50_detect)
+    p_rec = _prob(ttp_v, v50_recognize)
+    p_id = _prob(ttp_v, v50_identify)
+
+    # Exact bisection solve for R_50 detection range where TTP(R) == v50_detect
+    lo, hi = 1.0, 20000.0
+    if _ttp_at(hi) >= v50_detect:
+        r50_det = hi
+    elif _ttp_at(lo) <= v50_detect:
+        r50_det = lo
+    else:
+        for _ in range(44):
+            mid = 0.5 * (lo + hi)
+            if _ttp_at(mid) > v50_detect:
+                lo = mid
+            else:
+                hi = mid
+        r50_det = 0.5 * (lo + hi)
+
+    return {
+        "ttp_cycles": float(ttp_v),
+        "p_detect": float(p_det),
+        "p_recognize": float(p_rec),
+        "p_identify": float(p_id),
+        "detect_range_50pct_m": float(r50_det),
+    }
+
+
+@register_formula("SE-18")
+def se_18_eoir_thermal_snr_range(
+    delta_t_k: float = 6.0,
+    target_area_m2: float = 0.16,
+    range_m: float = 280.0,
+    ifov_mrad: float = 0.28,
+    netd_mk: float = 50.0,
+    extinction_km_inv: float = 0.25,
+    n_frames_integrated: int = 4,
+) -> dict[str, float]:
+    """EO/IR apparent thermal contrast, sub-pixel fill factor & frame-integrated NETD SNR (`S140; S139`)."""
+    dt0 = max(0.0, float(delta_t_k))
+    a_t = max(1e-5, float(target_area_m2))
+    r_m = max(1.0, float(range_m))
+    ifov_rad = max(1e-6, float(ifov_mrad) * 1e-3)
+    netd_k = max(1e-4, float(netd_mk) * 1e-3)
+    beta_m = max(0.0, float(extinction_km_inv) * 1e-3)
+    n_int = max(1, int(n_frames_integrated))
+
+    trans = math.exp(-beta_m * r_m)
+    dt_app = dt0 * trans
+    pixel_area = (r_m * ifov_rad) ** 2
+    fill = min(1.0, a_t / max(pixel_area, 1e-9))
+    snr_lin = (dt_app * fill / netd_k) * math.sqrt(float(n_int))
+    snr_db = 10.0 * math.log10(max(snr_lin, 1e-12))
+
+    return {
+        "snr_linear": float(snr_lin),
+        "snr_db": float(snr_db),
+        "delta_t_apparent_k": float(dt_app),
+        "pixel_fill_factor": float(fill),
+        "transmission": float(trans),
+    }
+
+
+@register_formula("SE-19")
+def se_19_marcum_nonfluctuating_pd(
+    snr_db: float = 15.0,
+    p_fa: float = 1.0e-6,
+    n_pulses: int = 1,
+) -> dict[str, float]:
+    """Marcum (1960) non-fluctuating (Swerling 0) pulsed radar Pd (`S141`)."""
+    from scipy.stats import chi2, ncx2
+
+    snr_lin = 10.0 ** (float(snr_db) / 10.0)
+    pfa = max(1e-12, min(0.5, float(p_fa)))
+    n_p = max(1, int(n_pulses))
+
+    gamma_th = 0.5 * float(chi2.isf(pfa, df=2 * n_p))
+    pd = float(ncx2.sf(2.0 * gamma_th, df=2 * n_p, nc=2.0 * n_p * snr_lin))
+    return {
+        "pd": float(max(0.0, min(1.0, pd))),
+        "threshold_gamma": float(gamma_th),
+        "snr_linear": float(snr_lin),
+    }
+
+
+@register_formula("SE-20")
+def se_20_swerling_fluctuating_pd(
+    snr_db: float = 15.0,
+    p_fa: float = 1.0e-6,
+    swerling_case: int = 1,
+    n_pulses: int = 1,
+) -> dict[str, float]:
+    """Swerling (1960) Case 1 & Case 3 fluctuating-RCS radar detection Pd (`S142; S141`)."""
+    from scipy.special import gammainc
+    from scipy.stats import chi2
+
+    snr_lin = max(1e-9, 10.0 ** (float(snr_db) / 10.0))
+    pfa = max(1e-12, min(0.5, float(p_fa)))
+    n_p = max(1, int(n_pulses))
+    sw_case = 3 if int(swerling_case) == 3 else 1
+
+    gamma_th = 0.5 * float(chi2.isf(pfa, df=2 * n_p))
+
+    def _sw1_of_c(c_val: float) -> float:
+        if n_p == 1:
+            return float(math.exp(-gamma_th / (1.0 + c_val)))
+        p_nm1 = float(gammainc(n_p - 1, gamma_th))
+        p_arg = float(gammainc(n_p - 1, gamma_th / (1.0 + 1.0 / c_val)))
+        return float((1.0 - p_nm1) + ((1.0 + 1.0 / c_val) ** (n_p - 1)) * math.exp(-gamma_th / (1.0 + c_val)) * p_arg)
+
+    if sw_case == 1:
+        pd = float(pfa ** (1.0 / (1.0 + snr_lin))) if n_p == 1 else _sw1_of_c(n_p * snr_lin)
+    else:
+        if n_p == 1:
+            pd = float((1.0 + (2.0 * gamma_th * snr_lin) / ((2.0 + snr_lin) ** 2)) * math.exp(-2.0 * gamma_th / (2.0 + snr_lin)))
+        else:
+            # Exact identity: f_3(x) = u*e^(-u) with c = Np*SNR/2 => Pd_Sw3 = Pd_Sw1(c) + c * d/dc[Pd_Sw1(c)]
+            c = 0.5 * n_p * snr_lin
+            eps = max(1e-7, 1e-5 * c)
+            pd = _sw1_of_c(c) + c * (_sw1_of_c(c + eps) - _sw1_of_c(c - eps)) / (2.0 * eps)
+
+    pd_sw0 = float(se_19_marcum_nonfluctuating_pd(snr_db=snr_db, p_fa=pfa, n_pulses=n_p)["pd"])
+    return {
+        "pd": float(max(0.0, min(1.0, pd))),
+        "pd_marcum_case0": pd_sw0,
+        "fluctuation_delta_pd": float(pd - pd_sw0),
+        "threshold_gamma": float(gamma_th),
+        "swerling_case": float(sw_case),
+    }
+
+
+@register_formula("SE-21")
+def se_21_two_ray_multipath_factor(
+    radar_height_m: float = 4.0,
+    target_height_m: float = 8.0,
+    range_m: float = 250.0,
+    freq_ghz: float = 15.0,
+    reflection_coeff: float = -0.92,
+) -> dict[str, float]:
+    """Kerr (1951/1987) two-ray ground/sea multipath propagation factor F^4 (`S143`)."""
+    h_r = max(0.05, float(radar_height_m))
+    h_t = max(0.05, float(target_height_m))
+    r_m = max(1.0, float(range_m))
+    lam = 0.299792458 / max(0.05, float(freq_ghz))
+    gamma_r = max(-1.0, min(1.0, float(reflection_coeff)))
+
+    delta_r = (2.0 * h_r * h_t) / r_m
+    delta_phi = (2.0 * math.pi * delta_r) / lam
+    f_one_way = abs(complex(1.0 + gamma_r * math.cos(delta_phi), -gamma_r * math.sin(delta_phi)))
+    f_one_way_clamped = max(1e-4, f_one_way)
+    f4_lin = f_one_way_clamped ** 4
+    f4_db = 40.0 * math.log10(f_one_way_clamped)
+
+    return {
+        "f4_db": float(f4_db),
+        "f_one_way": float(f_one_way),
+        "f4_linear": float(f4_lin),
+        "path_diff_m": float(delta_r),
+        "phase_diff_rad": float(delta_phi),
+    }
+
+
+@register_formula("EA-12")
+def ea_12_fay_riddell_stagnation_heating(
+    velocity_mps: float = 2100.0,
+    rho_kg_m3: float = 1.225,
+    nose_radius_m: float = 0.012,
+    temp_k: float = 288.15,
+    gamma: float = 1.4,
+) -> dict[str, float]:
+    """Fay-Riddell (1958) / Sutton-Graves stagnation heat flux & Lees (1956) modified Newtonian Cp,max (`S149; S150`)."""
+    v = max(1.0, float(velocity_mps))
+    rho = max(1e-6, float(rho_kg_m3))
+    r_n = max(1e-4, float(nose_radius_m))
+    t_k = max(50.0, float(temp_k))
+    g = max(1.1, float(gamma))
+
+    a_inf = math.sqrt(g * 287.05287 * t_k)
+    mach = v / a_inf
+    k_sg = 1.7415e-4  # SI air constant (Sutton-Graves / Fay-Riddell cold-wall baseline)
+    q_dot_w_m2 = k_sg * math.sqrt(rho / r_n) * (v ** 3)
+    q_dot_mw_m2 = q_dot_w_m2 * 1e-6
+
+    if mach >= 1.0:
+        term1 = (((g + 1.0) ** 2) * (mach ** 2) / (4.0 * g * (mach ** 2) - 2.0 * (g - 1.0))) ** (g / (g - 1.0))
+        term2 = (1.0 - g + 2.0 * g * (mach ** 2)) / (g + 1.0)
+        cp_max = (2.0 / (g * (mach ** 2))) * (term1 * term2 - 1.0)
+    else:
+        cp_max = 1.0 + 0.25 * (mach ** 2)
+
+    return {
+        "q_dot_mw_m2": float(q_dot_mw_m2),
+        "q_dot_w_m2": float(q_dot_w_m2),
+        "mach": float(mach),
+        "cp_max_newtonian": float(cp_max),
+    }
+
+
+# Import v3.1.0 solvers from dedicated domain modules so importing equations_library registers all 177 formulas
+from ammo_mc.exterior import eb_18_dynamic_stability_factor  # noqa: E402, F401
+from ammo_mc.interior import ib_11_le_duc_interior_ballistics  # noqa: E402, F401
+from ammo_mc.terminal_blast import (  # noqa: E402, F401
+    tb_18_blast_wall_diffraction,
+    tb_19_confined_quasistatic_pressure,
+    tb_20_ground_shock_ppv,
+)
+
+
+# =============================================================================
 # 6. INTERACTIVE SANDBOX CATALOG, EVALUATION & 1D SWEEP ENGINE
 # =============================================================================
 
@@ -2668,6 +2920,462 @@ EQUATION_SANDBOX_SPECS: dict[str, dict[str, Any]] = {
             {"name": "confidence", "label": "Confidence Level p", "unit": "-", "default": 0.95, "min": 0.68, "max": 0.99, "step": 0.01},
         ],
     },
+    # v3.1.0 — 11 new governed equations
+    "SE-17": {
+        "formula_id": "SE-17",
+        "primary_output_key": "p_detect",
+        "output_label": "EO/IR TTP Detection Prob",
+        "output_unit": "-",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "target_area_m2", "label": "Target Area", "unit": "m^2", "default": 0.16, "min": 0.02, "max": 4.0, "step": 0.02},
+            {"name": "range_m", "label": "Slant Range", "unit": "m", "default": 280.0, "min": 20.0, "max": 2500.0, "step": 20.0},
+            {"name": "ifov_mrad", "label": "Sensor IFOV", "unit": "mrad", "default": 0.28, "min": 0.05, "max": 2.0, "step": 0.02},
+            {"name": "delta_t_k", "label": "Thermal Contrast dT", "unit": "K", "default": 6.0, "min": 0.5, "max": 40.0, "step": 0.5},
+            {"name": "netd_mk", "label": "Camera NETD", "unit": "mK", "default": 50.0, "min": 10.0, "max": 200.0, "step": 5.0},
+            {"name": "extinction_km_inv", "label": "Extinction beta", "unit": "1/km", "default": 0.25, "min": 0.05, "max": 5.0, "step": 0.05},
+        ],
+    },
+    "SE-18": {
+        "formula_id": "SE-18",
+        "primary_output_key": "snr_db",
+        "output_label": "EO/IR Thermal SNR",
+        "output_unit": "dB",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "delta_t_k", "label": "Thermal Contrast dT", "unit": "K", "default": 6.0, "min": 0.5, "max": 40.0, "step": 0.5},
+            {"name": "target_area_m2", "label": "Target Area", "unit": "m^2", "default": 0.16, "min": 0.02, "max": 4.0, "step": 0.02},
+            {"name": "range_m", "label": "Slant Range", "unit": "m", "default": 280.0, "min": 20.0, "max": 2500.0, "step": 20.0},
+            {"name": "ifov_mrad", "label": "Sensor IFOV", "unit": "mrad", "default": 0.28, "min": 0.05, "max": 2.0, "step": 0.02},
+            {"name": "netd_mk", "label": "Camera NETD", "unit": "mK", "default": 50.0, "min": 10.0, "max": 200.0, "step": 5.0},
+            {"name": "extinction_km_inv", "label": "Extinction beta", "unit": "1/km", "default": 0.25, "min": 0.05, "max": 5.0, "step": 0.05},
+            {"name": "n_frames_integrated", "label": "Integrated Frames", "unit": "-", "default": 4, "min": 1, "max": 32, "step": 1},
+        ],
+    },
+    "SE-19": {
+        "formula_id": "SE-19",
+        "primary_output_key": "pd",
+        "output_label": "Marcum Non-Fluctuating Pd",
+        "output_unit": "-",
+        "sweep_default_param": "snr_db",
+        "params": [
+            {"name": "snr_db", "label": "Single-Pulse SNR", "unit": "dB", "default": 15.0, "min": 0.0, "max": 28.0, "step": 0.5},
+            {"name": "p_fa", "label": "False Alarm Prob P_fa", "unit": "-", "default": 1.0e-6, "min": 1.0e-9, "max": 1.0e-2, "step": 1.0e-6},
+            {"name": "n_pulses", "label": "Integrated Pulses", "unit": "-", "default": 1, "min": 1, "max": 32, "step": 1},
+        ],
+    },
+    "SE-20": {
+        "formula_id": "SE-20",
+        "primary_output_key": "pd",
+        "output_label": "Swerling Fluctuating Pd",
+        "output_unit": "-",
+        "sweep_default_param": "snr_db",
+        "params": [
+            {"name": "snr_db", "label": "Mean SNR", "unit": "dB", "default": 15.0, "min": 0.0, "max": 30.0, "step": 0.5},
+            {"name": "p_fa", "label": "False Alarm Prob P_fa", "unit": "-", "default": 1.0e-6, "min": 1.0e-9, "max": 1.0e-2, "step": 1.0e-6},
+            {"name": "swerling_case", "label": "Swerling Case (1 or 3)", "unit": "-", "default": 1, "min": 1, "max": 3, "step": 2},
+            {"name": "n_pulses", "label": "Integrated Pulses", "unit": "-", "default": 1, "min": 1, "max": 32, "step": 1},
+        ],
+    },
+    "SE-21": {
+        "formula_id": "SE-21",
+        "primary_output_key": "f4_db",
+        "output_label": "Two-Ray Multipath Factor F^4",
+        "output_unit": "dB",
+        "sweep_default_param": "target_height_m",
+        "params": [
+            {"name": "radar_height_m", "label": "Radar Height", "unit": "m", "default": 4.0, "min": 0.5, "max": 30.0, "step": 0.5},
+            {"name": "target_height_m", "label": "Target Height", "unit": "m", "default": 8.0, "min": 0.5, "max": 60.0, "step": 0.5},
+            {"name": "range_m", "label": "Slant Range", "unit": "m", "default": 250.0, "min": 25.0, "max": 2000.0, "step": 25.0},
+            {"name": "freq_ghz", "label": "Carrier Frequency", "unit": "GHz", "default": 15.0, "min": 1.0, "max": 40.0, "step": 1.0},
+            {"name": "reflection_coeff", "label": "Surface Reflection Gamma", "unit": "-", "default": -0.92, "min": -1.0, "max": 0.0, "step": 0.02},
+        ],
+    },
+    "TB-18": {
+        "formula_id": "TB-18",
+        "primary_output_key": "ps_shielded_kpa",
+        "output_label": "Shielded Overpressure",
+        "output_unit": "kPa",
+        "sweep_default_param": "wall_height_m",
+        "params": [
+            {"name": "charge_mass_tnt_kg", "label": "TNT Mass", "unit": "kg", "default": 10.0, "min": 0.2, "max": 500.0, "step": 1.0},
+            {"name": "charge_to_wall_m", "label": "Charge-to-Wall R1", "unit": "m", "default": 4.0, "min": 1.0, "max": 30.0, "step": 0.5},
+            {"name": "wall_height_m", "label": "Wall Height Hw", "unit": "m", "default": 3.5, "min": 0.0, "max": 12.0, "step": 0.25},
+            {"name": "wall_to_target_m", "label": "Wall-to-Target R2", "unit": "m", "default": 8.0, "min": 1.0, "max": 60.0, "step": 1.0},
+            {"name": "target_height_m", "label": "Target Height Ht", "unit": "m", "default": 1.5, "min": 0.2, "max": 8.0, "step": 0.25},
+        ],
+    },
+    "TB-19": {
+        "formula_id": "TB-19",
+        "primary_output_key": "p_qs_kpa",
+        "output_label": "Quasi-Static Gas Pressure",
+        "output_unit": "kPa",
+        "sweep_default_param": "vent_area_m2",
+        "params": [
+            {"name": "charge_mass_tnt_kg", "label": "TNT Mass", "unit": "kg", "default": 2.0, "min": 0.05, "max": 50.0, "step": 0.2},
+            {"name": "chamber_volume_m3", "label": "Chamber Volume", "unit": "m^3", "default": 80.0, "min": 5.0, "max": 2000.0, "step": 5.0},
+            {"name": "vent_area_m2", "label": "Vent Area", "unit": "m^2", "default": 0.0, "min": 0.0, "max": 40.0, "step": 0.5},
+            {"name": "afterburn_factor", "label": "Afterburn Factor", "unit": "-", "default": 1.0, "min": 0.8, "max": 2.5, "step": 0.1},
+        ],
+    },
+    "TB-20": {
+        "formula_id": "TB-20",
+        "primary_output_key": "ppv_mm_s",
+        "output_label": "Ground-Shock PPV",
+        "output_unit": "mm/s",
+        "sweep_default_param": "range_m",
+        "params": [
+            {"name": "charge_mass_tnt_kg", "label": "TNT Mass", "unit": "kg", "default": 25.0, "min": 0.5, "max": 1000.0, "step": 2.0},
+            {"name": "range_m", "label": "Stand-Off Range", "unit": "m", "default": 15.0, "min": 2.0, "max": 120.0, "step": 1.0},
+            {"name": "coupling_factor", "label": "Ground Coupling f_c", "unit": "-", "default": 0.14, "min": 0.02, "max": 1.0, "step": 0.02},
+            {"name": "attenuation_n", "label": "Attenuation Exponent n", "unit": "-", "default": 2.5, "min": 1.5, "max": 3.5, "step": 0.1},
+        ],
+    },
+    "IB-11": {
+        "formula_id": "IB-11",
+        "primary_output_key": "p_max_mpa",
+        "output_label": "Le Duc Peak Pressure",
+        "output_unit": "MPa",
+        "sweep_default_param": "b_m",
+        "params": [
+            {"name": "a_mps", "label": "Asymptotic Vel (a)", "unit": "m/s", "default": 1100.0, "min": 400.0, "max": 2200.0, "step": 25.0},
+            {"name": "b_m", "label": "Travel Constant (b)", "unit": "m", "default": 1.65, "min": 0.3, "max": 5.0, "step": 0.05},
+            {"name": "travel_m", "label": "Barrel Travel (L)", "unit": "m", "default": 5.0, "min": 0.4, "max": 12.0, "step": 0.2},
+            {"name": "proj_mass_kg", "label": "Projectile Mass", "unit": "kg", "default": 43.2, "min": 0.01, "max": 100.0, "step": 1.0},
+            {"name": "charge_mass_kg", "label": "Charge Mass", "unit": "kg", "default": 10.0, "min": 0.002, "max": 25.0, "step": 0.5},
+            {"name": "calibre_m", "label": "Bore Calibre", "unit": "m", "default": 0.155, "min": 0.005, "max": 0.25, "step": 0.005},
+        ],
+    },
+    "EB-18": {
+        "formula_id": "EB-18",
+        "primary_output_key": "dynamic_stability_sd",
+        "output_label": "Dynamic Stability Factor Sd",
+        "output_unit": "-",
+        "sweep_default_param": "cm_p_alpha",
+        "params": [
+            {"name": "cl_alpha", "label": "Lift Slope C_La", "unit": "1/rad", "default": 2.2, "min": 0.5, "max": 6.0, "step": 0.1},
+            {"name": "cd", "label": "Drag Coeff C_D", "unit": "-", "default": 0.28, "min": 0.05, "max": 1.0, "step": 0.02},
+            {"name": "cm_p_alpha", "label": "Magnus Moment C_mpa", "unit": "1/rad", "default": -0.25, "min": -1.5, "max": 0.8, "step": 0.05},
+            {"name": "cm_q_plus_cm_adot", "label": "Pitch Damping Sum", "unit": "1/rad", "default": -12.0, "min": -30.0, "max": -1.0, "step": 0.5},
+            {"name": "sg", "label": "Gyroscopic Sg", "unit": "-", "default": 1.80, "min": 1.0, "max": 5.0, "step": 0.1},
+        ],
+    },
+    "EA-12": {
+        "formula_id": "EA-12",
+        "primary_output_key": "q_dot_mw_m2",
+        "output_label": "Stagnation Heat Flux",
+        "output_unit": "MW/m^2",
+        "sweep_default_param": "velocity_mps",
+        "params": [
+            {"name": "velocity_mps", "label": "Flight Velocity", "unit": "m/s", "default": 2100.0, "min": 400.0, "max": 6000.0, "step": 100.0},
+            {"name": "rho_kg_m3", "label": "Air Density", "unit": "kg/m^3", "default": 1.225, "min": 0.01, "max": 1.5, "step": 0.05},
+            {"name": "nose_radius_m", "label": "Nose Tip Radius", "unit": "m", "default": 0.012, "min": 0.001, "max": 0.2, "step": 0.002},
+            {"name": "temp_k", "label": "Ambient Temp", "unit": "K", "default": 288.15, "min": 200.0, "max": 330.0, "step": 5.0},
+        ],
+    },
+    # v3.1.0 — Track 1 sandbox coverage closure (Fuze 7/7, Fire Control 8/8, Target Vuln 8/8, DA 8/9, MC +3)
+    "FZ-01": {
+        "formula_id": "FZ-01",
+        "primary_output_key": "r_system",
+        "output_label": "Series System Reliability",
+        "output_unit": "-",
+        "sweep_default_param": "r_fuze",
+        "params": [
+            {"name": "r_arm", "label": "Arming Reliability", "unit": "-", "default": 0.992, "min": 0.70, "max": 0.9999, "step": 0.005},
+            {"name": "r_fuze", "label": "Fuze Function Rel.", "unit": "-", "default": 0.975, "min": 0.70, "max": 0.9999, "step": 0.005},
+            {"name": "r_det", "label": "Detonator Train Rel.", "unit": "-", "default": 0.995, "min": 0.70, "max": 0.9999, "step": 0.005},
+        ],
+    },
+    "FZ-02": {
+        "formula_id": "FZ-02",
+        "primary_output_key": "expected_uxo",
+        "output_label": "Expected UXO Duds",
+        "output_unit": "rounds",
+        "sweep_default_param": "p_dud",
+        "params": [
+            {"name": "n_rounds", "label": "Rounds Fired", "unit": "rounds", "default": 1000, "min": 10, "max": 10000, "step": 50},
+            {"name": "p_dud", "label": "Dud Probability", "unit": "-", "default": 0.02, "min": 0.0005, "max": 0.25, "step": 0.005},
+        ],
+    },
+    "FZ-03": {
+        "formula_id": "FZ-03",
+        "primary_output_key": "post_mean",
+        "output_label": "Bayesian Posterior Mean Dud Rate",
+        "output_unit": "-",
+        "sweep_default_param": "n_tests",
+        "params": [
+            {"name": "failures", "label": "Observed Failures (k)", "unit": "-", "default": 2.0, "min": 0.0, "max": 50.0, "step": 1.0},
+            {"name": "n_tests", "label": "Test Trials (n)", "unit": "-", "default": 100.0, "min": 10.0, "max": 2000.0, "step": 10.0},
+            {"name": "a0", "label": "Beta Prior a0", "unit": "-", "default": 1.0, "min": 0.5, "max": 10.0, "step": 0.5},
+            {"name": "b0", "label": "Beta Prior b0", "unit": "-", "default": 1.0, "min": 0.5, "max": 50.0, "step": 0.5},
+        ],
+    },
+    "FZ-04": {
+        "formula_id": "FZ-04",
+        "primary_output_key": "_scalar",
+        "output_label": "Zero-Failure UCB Dud Rate",
+        "output_unit": "-",
+        "sweep_default_param": "n_tests",
+        "params": [
+            {"name": "n_tests", "label": "Zero-Failure Trials (n)", "unit": "-", "default": 60, "min": 5, "max": 1000, "step": 5},
+            {"name": "confidence", "label": "Confidence Level", "unit": "-", "default": 0.95, "min": 0.50, "max": 0.999, "step": 0.01},
+        ],
+    },
+    "FZ-05": {
+        "formula_id": "FZ-05",
+        "primary_output_key": "mean_hob_m",
+        "output_label": "Mean Burst HOB",
+        "output_unit": "m",
+        "sweep_default_param": "hob_nom_m",
+        "params": [
+            {"name": "hob_nom_m", "label": "Nominal HOB", "unit": "m", "default": 12.0, "min": 0.5, "max": 50.0, "step": 0.5},
+            {"name": "sigma_hob_m", "label": "HOB Dispersion sigma", "unit": "m", "default": 1.5, "min": 0.1, "max": 10.0, "step": 0.2},
+            {"name": "n_samples", "label": "MC Samples", "unit": "-", "default": 500, "min": 50, "max": 2000, "step": 50},
+        ],
+    },
+    "FZ-06": {
+        "formula_id": "FZ-06",
+        "primary_output_key": "p_function",
+        "output_label": "Impact Fuze Function Prob",
+        "output_unit": "-",
+        "sweep_default_param": "angle_of_fall_deg",
+        "params": [
+            {"name": "angle_of_fall_deg", "label": "Angle of Fall", "unit": "deg", "default": 25.0, "min": 1.0, "max": 89.0, "step": 1.0},
+            {"name": "v_impact_mps", "label": "Impact Velocity", "unit": "m/s", "default": 320.0, "min": 20.0, "max": 1000.0, "step": 15.0},
+            {"name": "graze_threshold_deg", "label": "Graze Threshold", "unit": "deg", "default": 8.0, "min": 1.0, "max": 30.0, "step": 0.5},
+            {"name": "min_arm_vel_mps", "label": "Min Arming Vel.", "unit": "m/s", "default": 60.0, "min": 10.0, "max": 250.0, "step": 5.0},
+        ],
+    },
+    "FZ-07": {
+        "formula_id": "FZ-07",
+        "primary_output_key": "_scalar",
+        "output_label": "Residual Dud Prob (w/ SD)",
+        "output_unit": "-",
+        "sweep_default_param": "common_cause_beta",
+        "params": [
+            {"name": "p_dud_primary", "label": "Primary Dud Prob", "unit": "-", "default": 0.05, "min": 0.001, "max": 0.30, "step": 0.005},
+            {"name": "p_fail_sd", "label": "SD Fail Prob", "unit": "-", "default": 0.02, "min": 0.001, "max": 0.30, "step": 0.005},
+            {"name": "common_cause_beta", "label": "Common-Cause Beta", "unit": "-", "default": 0.05, "min": 0.0, "max": 0.5, "step": 0.01},
+        ],
+    },
+    "FC-01": {
+        "formula_id": "FC-01",
+        "primary_output_key": "a_apn_mps2",
+        "output_label": "APN Guidance Accel",
+        "output_unit": "m/s^2",
+        "sweep_default_param": "los_rate_rad_s",
+        "params": [
+            {"name": "range_m", "label": "Range to Target", "unit": "m", "default": 1200.0, "min": 50.0, "max": 5000.0, "step": 50.0},
+            {"name": "closing_velocity_mps", "label": "Closing Velocity", "unit": "m/s", "default": 450.0, "min": 50.0, "max": 1800.0, "step": 25.0},
+            {"name": "los_rate_rad_s", "label": "LOS Rate", "unit": "rad/s", "default": 0.04, "min": -0.2, "max": 0.2, "step": 0.01},
+            {"name": "n_prime", "label": "Nav Gain N'", "unit": "-", "default": 3.5, "min": 2.0, "max": 6.0, "step": 0.25},
+            {"name": "a_target_perp_mps2", "label": "Target Normal Accel", "unit": "m/s^2", "default": 15.0, "min": 0.0, "max": 90.0, "step": 5.0},
+        ],
+    },
+    "FC-02": {
+        "formula_id": "FC-02",
+        "primary_output_key": "phi_k",
+        "output_label": "Singer Accel Correlation",
+        "output_unit": "-",
+        "sweep_default_param": "dt_s",
+        "params": [
+            {"name": "dt_s", "label": "Update Step dt", "unit": "s", "default": 0.05, "min": 0.01, "max": 2.0, "step": 0.05},
+            {"name": "tau_maneuver_s", "label": "Maneuver Time Const tau", "unit": "s", "default": 2.0, "min": 0.2, "max": 10.0, "step": 0.2},
+            {"name": "sigma_accel_mps2", "label": "Accel Std Dev", "unit": "m/s^2", "default": 12.0, "min": 1.0, "max": 50.0, "step": 1.0},
+        ],
+    },
+    "FC-03": {
+        "formula_id": "FC-03",
+        "primary_output_key": "_scalar",
+        "output_label": "Wilkening SLS Cumulative Pk",
+        "output_unit": "-",
+        "sweep_default_param": "p1",
+        "params": [
+            {"name": "p1", "label": "Salvo 1 SSPK", "unit": "-", "default": 0.45, "min": 0.05, "max": 0.99, "step": 0.05},
+            {"name": "n1_shots", "label": "Salvo 1 Shots", "unit": "-", "default": 2, "min": 1, "max": 8, "step": 1},
+            {"name": "p2", "label": "Salvo 2 SSPK", "unit": "-", "default": 0.45, "min": 0.05, "max": 0.99, "step": 0.05},
+            {"name": "n2_shots", "label": "Salvo 2 Shots", "unit": "-", "default": 2, "min": 1, "max": 8, "step": 1},
+        ],
+    },
+    "FC-04": {
+        "formula_id": "FC-04",
+        "primary_output_key": "pk_shared_lower",
+        "output_label": "Washburn Salvo Lower Pk",
+        "output_unit": "-",
+        "sweep_default_param": "n_shots",
+        "params": [
+            {"name": "lambda0", "label": "Target Density lambda0", "unit": "-", "default": 1.6, "min": 0.2, "max": 5.0, "step": 0.2},
+            {"name": "sigma_p_m", "label": "Pattern Sigma", "unit": "m", "default": 0.45, "min": 0.1, "max": 2.0, "step": 0.05},
+            {"name": "sigma_aim_m", "label": "Aim Error Sigma", "unit": "m", "default": 0.30, "min": 0.05, "max": 2.0, "step": 0.05},
+            {"name": "n_shots", "label": "Shots Fired", "unit": "-", "default": 4, "min": 1, "max": 12, "step": 1},
+        ],
+    },
+    "FC-05": {
+        "formula_id": "FC-05",
+        "primary_output_key": "_scalar",
+        "output_label": "Gittins Priority Index",
+        "output_unit": "-",
+        "sweep_default_param": "p_kill_shot",
+        "params": [
+            {"name": "target_value", "label": "Target Value", "unit": "-", "default": 100.0, "min": 10.0, "max": 500.0, "step": 10.0},
+            {"name": "p_kill_shot", "label": "Single-Shot Pk", "unit": "-", "default": 0.45, "min": 0.05, "max": 0.99, "step": 0.05},
+            {"name": "discount_factor", "label": "Discount Factor", "unit": "-", "default": 0.90, "min": 0.50, "max": 0.99, "step": 0.02},
+            {"name": "p_alive", "label": "Target Alive Prob", "unit": "-", "default": 1.0, "min": 0.1, "max": 1.0, "step": 0.05},
+            {"name": "shot_cost", "label": "Shot Cost", "unit": "-", "default": 0.0, "min": 0.0, "max": 25.0, "step": 1.0},
+        ],
+    },
+    "FC-06": {
+        "formula_id": "FC-06",
+        "primary_output_key": "usable_window_time_s",
+        "output_label": "Usable Engagement Window",
+        "output_unit": "s",
+        "sweep_default_param": "drone_speed_mps",
+        "params": [
+            {"name": "drone_speed_mps", "label": "Drone Speed", "unit": "m/s", "default": 25.0, "min": 5.0, "max": 60.0, "step": 2.0},
+            {"name": "drone_altitude_m", "label": "Drone Altitude", "unit": "m", "default": 15.0, "min": 2.0, "max": 80.0, "step": 2.0},
+            {"name": "warhead_blast_radius_m", "label": "Warhead Blast Radius", "unit": "m", "default": 8.0, "min": 1.0, "max": 30.0, "step": 1.0},
+            {"name": "n_barrels", "label": "Turret Barrels", "unit": "-", "default": 4, "min": 1, "max": 12, "step": 1},
+        ],
+    },
+    "TV-02": {
+        "formula_id": "TV-02",
+        "primary_output_key": "_scalar",
+        "output_label": "Cookie-Cutter Damage",
+        "output_unit": "-",
+        "sweep_default_param": "r_m",
+        "params": [
+            {"name": "r_m", "label": "Miss Distance r", "unit": "m", "default": 8.0, "min": 0.0, "max": 30.0, "step": 0.5},
+            {"name": "lethal_radius_m", "label": "Lethal Radius R_L", "unit": "m", "default": 10.0, "min": 1.0, "max": 30.0, "step": 0.5},
+        ],
+    },
+    "TV-05": {
+        "formula_id": "TV-05",
+        "primary_output_key": "_scalar",
+        "output_label": "Multi-Round Cumulative Pk",
+        "output_unit": "-",
+        "sweep_default_param": "n_rounds",
+        "params": [
+            {"name": "sspk", "label": "Single-Shot Pk", "unit": "-", "default": 0.35, "min": 0.01, "max": 0.99, "step": 0.02},
+            {"name": "n_rounds", "label": "Independent Rounds", "unit": "-", "default": 4, "min": 1, "max": 20, "step": 1},
+        ],
+    },
+    "TV-06": {
+        "formula_id": "TV-06",
+        "primary_output_key": "_scalar",
+        "output_label": "Area Target Fractional Damage",
+        "output_unit": "-",
+        "sweep_default_param": "Rx_m",
+        "params": [
+            {"name": "target_half_width_m", "label": "Target Half-Width", "unit": "m", "default": 25.0, "min": 5.0, "max": 100.0, "step": 5.0},
+            {"name": "Rx_m", "label": "Lethal Radius Rx", "unit": "m", "default": 12.0, "min": 1.0, "max": 40.0, "step": 1.0},
+        ],
+    },
+    "TV-07": {
+        "formula_id": "TV-07",
+        "primary_output_key": "lethal_area_m2",
+        "output_label": "Mean Area of Effectiveness",
+        "output_unit": "m^2",
+        "sweep_default_param": "peak_pk",
+        "params": [
+            {"name": "lethal_radius_m", "label": "Gaussian Radius sigma_L", "unit": "m", "default": 10.0, "min": 1.0, "max": 40.0, "step": 1.0},
+            {"name": "peak_pk", "label": "Center Pk(0)", "unit": "-", "default": 0.92, "min": 0.1, "max": 1.0, "step": 0.02},
+        ],
+    },
+    "TV-08": {
+        "formula_id": "TV-08",
+        "primary_output_key": "_scalar",
+        "output_label": "Union Kill Probability",
+        "output_unit": "-",
+        "sweep_default_param": "p_frag",
+        "params": [
+            {"name": "p_blast", "label": "Blast Kill Prob", "unit": "-", "default": 0.40, "min": 0.0, "max": 1.0, "step": 0.05},
+            {"name": "p_frag", "label": "Fragment Kill Prob", "unit": "-", "default": 0.65, "min": 0.0, "max": 1.0, "step": 0.05},
+            {"name": "p_thermal", "label": "Thermal Kill Prob", "unit": "-", "default": 0.15, "min": 0.0, "max": 1.0, "step": 0.05},
+        ],
+    },
+    "DA-02": {
+        "formula_id": "DA-02",
+        "primary_output_key": "_scalar",
+        "output_label": "Std Dev sigma from PE",
+        "output_unit": "m",
+        "sweep_default_param": "pe",
+        "params": [
+            {"name": "pe", "label": "Probable Error (PE)", "unit": "m", "default": 15.0, "min": 0.5, "max": 200.0, "step": 2.0},
+        ],
+    },
+    "DA-06": {
+        "formula_id": "DA-06",
+        "primary_output_key": "_scalar",
+        "output_label": "Rect. Target Hit Prob",
+        "output_unit": "-",
+        "sweep_default_param": "sx",
+        "params": [
+            {"name": "half_x", "label": "Target Half-Length", "unit": "m", "default": 3.0, "min": 0.2, "max": 30.0, "step": 0.5},
+            {"name": "half_y", "label": "Target Half-Width", "unit": "m", "default": 1.5, "min": 0.2, "max": 30.0, "step": 0.5},
+            {"name": "sx", "label": "Dispersion sigma_x", "unit": "m", "default": 2.5, "min": 0.2, "max": 30.0, "step": 0.25},
+            {"name": "sy", "label": "Dispersion sigma_y", "unit": "m", "default": 2.0, "min": 0.2, "max": 30.0, "step": 0.25},
+            {"name": "mx", "label": "MPI Bias X", "unit": "m", "default": 0.5, "min": -15.0, "max": 15.0, "step": 0.5},
+        ],
+    },
+    "DA-08": {
+        "formula_id": "DA-08",
+        "primary_output_key": "_scalar",
+        "output_label": "RSS Combined Error",
+        "output_unit": "m",
+        "sweep_default_param": "sigma_v0",
+        "params": [
+            {"name": "sigma_v0", "label": "Vel. Error Contrib.", "unit": "m", "default": 12.0, "min": 0.0, "max": 80.0, "step": 2.0},
+            {"name": "sigma_wind", "label": "Wind Error Contrib.", "unit": "m", "default": 9.0, "min": 0.0, "max": 80.0, "step": 2.0},
+            {"name": "sigma_aim", "label": "Aim Error Contrib.", "unit": "m", "default": 6.0, "min": 0.0, "max": 80.0, "step": 2.0},
+        ],
+    },
+    "DA-09": {
+        "formula_id": "DA-09",
+        "primary_output_key": "sample_corr",
+        "output_label": "Realized Sample Correlation",
+        "output_unit": "-",
+        "sweep_default_param": "rho",
+        "params": [
+            {"name": "sx", "label": "Range sigma_x", "unit": "m", "default": 20.0, "min": 1.0, "max": 100.0, "step": 2.0},
+            {"name": "sy", "label": "Deflection sigma_y", "unit": "m", "default": 10.0, "min": 1.0, "max": 100.0, "step": 2.0},
+            {"name": "rho", "label": "Target Correlation rho", "unit": "-", "default": 0.65, "min": -0.95, "max": 0.95, "step": 0.05},
+        ],
+    },
+    "MC-01": {
+        "formula_id": "MC-01",
+        "primary_output_key": "ci_half_width",
+        "output_label": "MC 95% CI Half-Width",
+        "output_unit": "m",
+        "sweep_default_param": "n_samples",
+        "params": [
+            {"name": "sigma", "label": "Sample Std Dev", "unit": "m", "default": 20.0, "min": 1.0, "max": 200.0, "step": 2.0},
+            {"name": "n_samples", "label": "Sample Count N", "unit": "-", "default": 200, "min": 20, "max": 5000, "step": 50},
+            {"name": "confidence", "label": "Confidence Level", "unit": "-", "default": 0.95, "min": 0.80, "max": 0.99, "step": 0.01},
+        ],
+    },
+    "MC-04": {
+        "formula_id": "MC-04",
+        "primary_output_key": "z1",
+        "output_label": "Box-Muller Normal z1",
+        "output_unit": "-",
+        "sweep_default_param": "u1",
+        "params": [
+            {"name": "u1", "label": "Uniform u1", "unit": "-", "default": 0.35, "min": 0.01, "max": 0.99, "step": 0.02},
+            {"name": "u2", "label": "Uniform u2", "unit": "-", "default": 0.25, "min": 0.01, "max": 0.99, "step": 0.02},
+        ],
+    },
+    "MC-09": {
+        "formula_id": "MC-09",
+        "primary_output_key": "hazard_distance_m",
+        "output_label": "Quantile Hazard Distance",
+        "output_unit": "m",
+        "sweep_default_param": "q",
+        "params": [
+            {"name": "mean_range_m", "label": "Mean Max Range", "unit": "m", "default": 450.0, "min": 50.0, "max": 3000.0, "step": 50.0},
+            {"name": "sigma_range_m", "label": "Range Std Dev", "unit": "m", "default": 45.0, "min": 5.0, "max": 300.0, "step": 5.0},
+            {"name": "q", "label": "Safety Quantile q", "unit": "-", "default": 0.99, "min": 0.50, "max": 0.999, "step": 0.01},
+        ],
+    },
 }
 
 
@@ -2743,6 +3451,58 @@ def _invoke_sandbox_formula(fid: str, merged: dict[str, Any]) -> Any:
         return fn(v0_mps=merged["v0_mps"], theta_rad=math.radians(float(merged["theta_deg"])))
     if fid == "TP-05":
         return fn(t_plate_m=merged["t_plate_m"], obliquity_rad=math.radians(float(merged["obliquity_deg"])))
+    if fid == "FZ-01":
+        r_sys, p_dud = fn([merged["r_arm"], merged["r_fuze"], merged["r_det"]])
+        return {"r_system": float(r_sys), "p_dud": float(p_dud)}
+    if fid == "FZ-02":
+        return fn(int(merged["n_rounds"]), float(merged["p_dud"]), rng=np.random.default_rng(42))
+    if fid == "FZ-03":
+        a_post = float(merged["a0"]) + float(merged["failures"])
+        b_post = float(merged["b0"]) + max(0.0, float(merged["n_tests"]) - float(merged["failures"]))
+        draw = float(fn(merged["failures"], merged["n_tests"], merged["a0"], merged["b0"], rng=np.random.default_rng(42)))
+        return {"post_mean": float(a_post / (a_post + b_post)), "sample_draw": draw}
+    if fid == "FZ-05":
+        res = fn("proximity", hob_nom_m=merged["hob_nom_m"], sigma_hob_m=merged["sigma_hob_m"], n_samples=int(merged["n_samples"]), rng=np.random.default_rng(42))
+        arr = np.asarray(res["hob_m"], dtype=np.float64)
+        return {"mean_hob_m": float(np.mean(arr)), "p95_hob_m": float(np.percentile(arr, 95))}
+    if fid == "FZ-06":
+        return fn(
+            angle_of_fall_rad=math.radians(float(merged["angle_of_fall_deg"])),
+            v_impact_mps=merged["v_impact_mps"],
+            graze_threshold_deg=merged["graze_threshold_deg"],
+            min_arm_vel_mps=merged["min_arm_vel_mps"],
+        )
+    if fid == "FC-06":
+        return dict(fn(**merged)["summary"])
+    if fid == "TV-06":
+        impacts = np.array([[0.0, 0.0], [merged["target_half_width_m"] * 0.4, 0.0]], dtype=np.float64)
+        return float(fn(impacts, merged["target_half_width_m"], merged["target_half_width_m"], merged["Rx_m"]))
+    if fid == "TV-07":
+        dx = 0.5
+        coords = np.linspace(-3.0 * merged["lethal_radius_m"], 3.0 * merged["lethal_radius_m"], 41)
+        xx, yy = np.meshgrid(coords, coords)
+        sig2 = max(1e-4, float(merged["lethal_radius_m"]) ** 2)
+        pk_grid = float(merged["peak_pk"]) * np.exp(-0.5 * (xx ** 2 + yy ** 2) / sig2)
+        return fn(pk_grid, dx_m=float(coords[1] - coords[0]))
+    if fid == "DA-06":
+        return float(fn(-merged["half_x"], merged["half_x"], -merged["half_y"], merged["half_y"], merged["sx"], merged["sy"], mx=merged["mx"]))
+    if fid == "DA-08":
+        return float(fn([1.0, 1.0, 1.0], [merged["sigma_v0"], merged["sigma_wind"], merged["sigma_aim"]]))
+    if fid == "DA-09":
+        samples = fn(merged["sx"], merged["sy"], rho=merged["rho"], n_samples=400, rng=np.random.default_rng(42))
+        corr = float(np.corrcoef(samples[:, 0], samples[:, 1])[0, 1])
+        return {"sample_corr": corr, "mean_x": float(np.mean(samples[:, 0])), "mean_y": float(np.mean(samples[:, 1]))}
+    if fid == "MC-01":
+        rng = np.random.default_rng(42)
+        arr = rng.normal(0.0, float(merged["sigma"]), size=int(merged["n_samples"]))
+        return fn(arr, confidence=float(merged["confidence"]))
+    if fid == "MC-04":
+        z1, z2 = fn(merged["u1"], merged["u2"])
+        return {"z1": float(z1), "z2": float(z2)}
+    if fid == "MC-09":
+        rng = np.random.default_rng(42)
+        arr = rng.normal(float(merged["mean_range_m"]), float(merged["sigma_range_m"]), size=2000)
+        return {"hazard_distance_m": float(fn(arr, q=float(merged["q"])))}
     return fn(**merged)
 
 
@@ -2975,4 +3735,15 @@ __all__ = [
     "cu_15_multirotor_power_and_acoustic_spl",
     "cu_16_salvo_swarm_attrition",
     "vv_13_gum_student_t_coverage",
+    "se_17_johnson_ttp_acquisition",
+    "se_18_eoir_thermal_snr_range",
+    "se_19_marcum_nonfluctuating_pd",
+    "se_20_swerling_fluctuating_pd",
+    "se_21_two_ray_multipath_factor",
+    "tb_18_blast_wall_diffraction",
+    "tb_19_confined_quasistatic_pressure",
+    "tb_20_ground_shock_ppv",
+    "ib_11_le_duc_interior_ballistics",
+    "eb_18_dynamic_stability_factor",
+    "ea_12_fay_riddell_stagnation_heating",
 ]

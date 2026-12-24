@@ -39,11 +39,11 @@ ROOT_APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 
 def test_v28_convergence_gum_error_budget_and_rvm() -> None:
     """Verify MC convergence diagnostics, GUM Type A/B error budget, RVM release gates & VV-09/10."""
-    assert ammo_mc.__version__ == "3.0.0"
+    assert ammo_mc.__version__ == "3.1.0"
     kb = get_kb()
-    assert len(kb.formulas) == 166
+    assert len(kb.formulas) == 177
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
-    assert len(EQUATION_SANDBOX_SPECS) == 79
+    assert len(EQUATION_SANDBOX_SPECS) == 115
 
     ev9 = evaluate_sandbox_equation("VV-09")
     ev10 = evaluate_sandbox_equation("VV-10")
@@ -166,7 +166,7 @@ def test_v28_pdf_html_latex_excel_and_sha256_bundle() -> None:
 def test_v28_api_cli_and_report_studio_ui(tmp_path: Path) -> None:
     """Verify FastAPI /reports/* routes, Typer `report-dossier` CLI, and Streamlit `?wb=reports` Studio."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "3.0.0"
+    assert client.get("/health").json()["version"] == "3.1.0"
 
     payload = {"document_id": "DOC-API-01", "n_mc_samples": 40, "seed": 42}
     assert client.post("/reports/dossier", json=payload).status_code == 200

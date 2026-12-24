@@ -1343,3 +1343,37 @@ def compute_aerodynamic_jump_mrad(
         "vertical_aerodynamic_jump_mrad": float(vert_jump_mrad),
         "vertical_aerodynamic_jump_moa": float(vert_jump_mrad * 3.43775),
     }
+
+
+@register_formula("EB-18")
+def eb_18_dynamic_stability_factor(
+    cl_alpha: float = 2.2,
+    cd: float = 0.28,
+    cm_p_alpha: float = -0.25,
+    cm_q_plus_cm_adot: float = -12.0,
+    k_a_sq: float = 0.135,
+    k_t_sq: float = 1.45,
+    sg: float = 1.80,
+) -> dict[str, float | bool]:
+    """EB-18: Dynamic stability factor Sd & spin-damping boundary Sg > 1 / [Sd * (2 - Sd)]."""
+    h_damp = max(1e-6, float(cl_alpha) - float(cd) - (float(cm_q_plus_cm_adot) / max(float(k_t_sq), 1e-4)))
+    t_num = float(cl_alpha) - (float(cm_p_alpha) / max(float(k_a_sq), 1e-4))
+    sd = 2.0 * t_num / h_damp
+
+    sg_val = float(sg)
+    if 0.0 < sd < 2.0:
+        sg_min = 1.0 / (sd * (2.0 - sd))
+        is_stable = bool(sg_val > sg_min)
+        sg_margin = sg_val - sg_min
+    else:
+        sg_min = 999.0
+        is_stable = False
+        sg_margin = -999.0
+
+    return {
+        "dynamic_stability_sd": float(sd),
+        "sg_min_required": float(sg_min),
+        "sg_margin": float(sg_margin),
+        "damping_sum_h": float(h_damp),
+        "is_dynamically_stable": bool(is_stable),
+    }

@@ -32,17 +32,17 @@ from ammo_mc.literature import (
 
 def test_v25_registry_140_formulas_and_120_sources_traceability() -> None:
     """Verify 140 governed formulas with LaTeX and 120 CrossRef/DOI-linked sources at 100% coverage."""
-    assert ammo_mc.__version__ == "3.0.0"
+    assert ammo_mc.__version__ == "3.1.0"
 
     kb = get_kb()
-    assert len(kb.formulas) == 166
-    assert len(FORMULA_REGISTRY) == 166
-    assert len(FORMULA_META) == 166
+    assert len(kb.formulas) == 177
+    assert len(FORMULA_REGISTRY) == 177
+    assert len(FORMULA_META) == 177
     assert set(kb.formulas_by_id.keys()) == set(FORMULA_REGISTRY.keys())
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
 
     sids = set(kb.sources_by_id.keys())
-    assert len(sids) == 138
+    assert len(sids) == 150
 
     for row in kb.formulas:
         assert str(row.get("equation_latex", "")).strip(), f"Missing equation_latex on {row['formula_id']}"
@@ -57,12 +57,12 @@ def test_v25_registry_140_formulas_and_120_sources_traceability() -> None:
         assert kb.sources_by_id[sid]["verification_status"] == "VERIFIED-DOI"
 
     audit = get_citation_audit_summary()
-    assert audit["total_sources"] == 138
-    assert len(audit["entries"]) == 138
+    assert audit["total_sources"] == 150
+    assert len(audit["entries"]) == 150
 
     summary = build_literature_audit_summary()
-    assert summary["total_sources"] == 138
-    assert summary["total_formulas"] == 166
+    assert summary["total_sources"] == 150
+    assert summary["total_formulas"] == 177
     assert summary["linked_source_coverage_pct"] == 100.0
     assert len(get_provenance_map()) >= 54
 
@@ -183,7 +183,7 @@ def test_v25_interactive_sandbox_sweep_and_markdown_compendium() -> None:
         assert all(math.isfinite(y) for y in sw["y_values"])
 
     cat_ea = get_equation_catalog(domain="Compressible aero & shock physics")
-    assert len(cat_ea) == 11
+    assert len(cat_ea) == 12
 
     md_text = export_equations_markdown()
     csv_text = export_equations_csv()
@@ -202,11 +202,11 @@ def test_v25_interactive_sandbox_sweep_and_markdown_compendium() -> None:
 def test_v25_api_and_cli_equations_endpoints() -> None:
     """Verify FastAPI /formulas/* routes and Typer `ammo-mc equations` CLI commands."""
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "3.0.0"
+    assert client.get("/health").json()["version"] == "3.1.0"
 
     r_all = client.get("/formulas")
     assert r_all.status_code == 200
-    assert len(r_all.json()) == 166
+    assert len(r_all.json()) == 177
 
     r_sb_list = client.get("/formulas/sandbox/list")
     assert r_sb_list.status_code == 200

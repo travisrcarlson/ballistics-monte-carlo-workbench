@@ -39,7 +39,7 @@ from ammo_mc.validation import run_extended_vv_benchmarks
 
 def test_singh_2020_sphere_drag_and_rk4_wiring() -> None:
     """Verify Singh et al. (2020) generalized Cd correlation, vectorized array, and RK4 integration."""
-    assert ammo_mc.__version__ == "3.0.0"
+    assert ammo_mc.__version__ == "3.1.0"
 
     cd_sup = sphere_drag_singh_2020(1000.0, 2.0)
     assert math.isclose(cd_sup, 1.1006, abs_tol=2e-3)
@@ -138,8 +138,8 @@ def test_physics_explainers_plotly_html_and_gif_exporters() -> None:
 def test_v23_vv_benchmarks_briefings_api_and_cli() -> None:
     """Verify B-23..B-25 benchmarks, briefing provenance slide, REST API, and Typer CLI."""
     report = run_extended_vv_benchmarks(seed=42, n_mc_v08=2_000)
-    assert report["summary"]["physics_total"] == 25
-    assert report["summary"]["physics_passed"] == 25
+    assert report["summary"]["physics_total"] == 30
+    assert report["summary"]["physics_passed"] == 30
     b_ids = {b["benchmark_id"] for b in report["physics_benchmarks"]}
     assert {"B-23", "B-24", "B-25"}.issubset(b_ids)
 
@@ -149,7 +149,7 @@ def test_v23_vv_benchmarks_briefings_api_and_cli() -> None:
     assert len(pptx_b) > 10_000
 
     client = TestClient(fastapi_app)
-    assert client.get("/health").json()["version"] == "3.0.0"
+    assert client.get("/health").json()["version"] == "3.1.0"
     assert client.get("/aero/sphere-drag-compare?re=5000").status_code == 200
     pp = client.get("/cuas/paper-presets")
     assert pp.status_code == 200

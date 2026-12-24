@@ -236,6 +236,77 @@ def apply_paper_grounded_sensor_preset(preset_key: str) -> dict[str, Any]:
     }
 
 
+def evaluate_sensor_physics_diagnostics(
+    presented_area_cm2: float = 250.0,
+    weather: str = "clear_day",
+    approach_altitude_m: float = 25.0,
+    range_m: float = 250.0,
+    asset_type: str = "fixed_site",
+) -> dict[str, Any]:
+    """Evaluate physics-backed EO/IR TTP (SE-17/18), Swerling radar (SE-19/20) & 2-ray multipath (SE-21)."""
+    from ammo_mc.equations_library import (
+        se_17_johnson_ttp_acquisition,
+        se_18_eoir_thermal_snr_range,
+        se_20_swerling_fluctuating_pd,
+        se_21_two_ray_multipath_factor,
+    )
+
+    ext_map = {
+        "clear_day": 0.12,
+        "overcast_dusk": 0.35,
+        "night_clear": 0.22,
+        "heavy_fog_rain": 2.60,
+    }
+    beta_km = ext_map.get(str(weather), 0.25)
+    a_m2 = max(0.02, float(presented_area_cm2) * 1e-4)
+    delta_t = 5.5 if str(weather) == "clear_day" else (7.0 if str(weather) == "night_clear" else 4.5)
+
+    ttp = se_17_johnson_ttp_acquisition(
+        target_area_m2=a_m2,
+        range_m=float(range_m),
+        ifov_mrad=0.28,
+        delta_t_k=delta_t,
+        netd_mk=50.0,
+        extinction_km_inv=beta_km,
+    )
+    eoir_snr = se_18_eoir_thermal_snr_range(
+        delta_t_k=delta_t,
+        target_area_m2=a_m2,
+        range_m=float(range_m),
+        ifov_mrad=0.28,
+        netd_mk=50.0,
+        extinction_km_inv=beta_km,
+    )
+    refl = -0.96 if str(asset_type) == "maritime_vessel" else -0.65
+    mp = se_21_two_ray_multipath_factor(
+        radar_height_m=4.0 if str(asset_type) != "maritime_vessel" else 9.0,
+        target_height_m=max(1.5, float(approach_altitude_m)),
+        range_m=float(range_m),
+        freq_ghz=15.0,
+        reflection_coeff=refl,
+    )
+    # Representative Ku-band drone SNR scaling with presented area & range^-4
+    base_snr_db = 16.0 + 10.0 * math.log10((a_m2 / 0.025) * ((250.0 / max(20.0, float(range_m))) ** 4))
+    mp_shift_db = max(-6.0, min(6.0, float(mp["f4_db"]) * 0.25)) if float(approach_altitude_m) <= 10.0 else 0.0
+    sw1 = se_20_swerling_fluctuating_pd(snr_db=base_snr_db + mp_shift_db, p_fa=1.0e-6, swerling_case=1, n_pulses=1)
+    sw3 = se_20_swerling_fluctuating_pd(snr_db=base_snr_db + mp_shift_db, p_fa=1.0e-6, swerling_case=3, n_pulses=1)
+
+    return {
+        "weather": str(weather),
+        "extinction_km_inv": beta_km,
+        "eoir_p_detect": round(float(ttp["p_detect"]), 4),
+        "eoir_p_recognize": round(float(ttp["p_recognize"]), 4),
+        "eoir_r50_detect_m": round(float(ttp["detect_range_50pct_m"]), 1),
+        "eoir_snr_db": round(float(eoir_snr["snr_db"]), 2),
+        "radar_snr_db": round(float(base_snr_db + mp_shift_db), 2),
+        "radar_swerling1_pd": round(float(sw1["pd"]), 4),
+        "radar_swerling3_pd": round(float(sw3["pd"]), 4),
+        "radar_marcum0_pd": round(float(sw1["pd_marcum_case0"]), 4),
+        "multipath_f4_db": round(float(mp["f4_db"]), 2),
+        "multipath_active": bool(float(approach_altitude_m) <= 10.0),
+    }
+
+
 def _compute_sensor_nominal_range(
     sensor_key: str,
     spec: dict[str, Any],
@@ -243,8 +314,9 @@ def _compute_sensor_nominal_range(
     weather: str,
     ambient_wind_mps: float,
     fiber_optic_autonomous: bool,
+    approach_altitude_m: float = 25.0,
 ) -> float:
-    """Compute effective mean detection range for one sensor modality."""
+    """Compute effective mean detection range for one sensor modality (physics-informed SE-17..SE-21)."""
     if fiber_optic_autonomous and bool(spec.get("fiber_optic_immune", False)):
         return 0.0
     ref_r = float(spec["ref_range_m"])
@@ -252,12 +324,31 @@ def _compute_sensor_nominal_range(
     w_fac = float(spec["weather_factors"].get(weather, 1.0))
 
     if sensor_key == "micro_doppler_radar":
-        # Radar range scales roughly with sigma^(1/4); small floor prevents collapse on nose-on micro quads
         area_scale = (max(presented_area_cm2, 30.0) / ref_a) ** 0.25
-        return max(15.0, ref_r * area_scale * w_fac)
+        diag = evaluate_sensor_physics_diagnostics(
+            presented_area_cm2=presented_area_cm2,
+            weather=weather,
+            approach_altitude_m=approach_altitude_m,
+            range_m=ref_r,
+        )
+        # Mild bounded Swerling/multipath factor preserves existing calibrated ranges while capturing physics
+        sw_fac = 0.90 + 0.14 * float(diag["radar_swerling1_pd"])
+        if float(approach_altitude_m) <= 10.0:
+            mp_lin = 10.0 ** (max(-4.0, min(4.0, float(diag["multipath_f4_db"]))) / 40.0)
+            sw_fac *= max(0.88, min(1.08, mp_lin))
+        return max(15.0, ref_r * area_scale * w_fac * sw_fac)
     if sensor_key == "eoir_thermal_optical":
         area_scale = (max(presented_area_cm2, 30.0) / ref_a) ** 0.28
-        return max(10.0, ref_r * area_scale * w_fac)
+        base_r = ref_r * area_scale * w_fac
+        diag = evaluate_sensor_physics_diagnostics(
+            presented_area_cm2=presented_area_cm2,
+            weather=weather,
+            approach_altitude_m=approach_altitude_m,
+            range_m=max(20.0, base_r),
+        )
+        # Blend NVTherm TTP R_50 with calibrated weather-scaled range
+        r50_clamped = max(15.0, min(900.0, float(diag["eoir_r50_detect_m"])))
+        return max(10.0, 0.80 * base_r + 0.20 * r50_clamped)
     if sensor_key == "acoustic_array":
         wind_atten = 1.0 / (1.0 + 0.045 * max(ambient_wind_mps, 0.0) ** 1.35)
         return max(12.0, ref_r * w_fac * wind_atten)
@@ -336,7 +427,7 @@ def simulate_cuas_kill_chain_mc(
         if k in active_keys:
             eff_spec = {**spec, **overrides.get(k, {})}
             rng_val = _compute_sensor_nominal_range(
-                k, eff_spec, pres_area_cm2, weather, ambient_wind_mps, fiber_optic_autonomous
+                k, eff_spec, pres_area_cm2, weather, ambient_wind_mps, fiber_optic_autonomous, approach_altitude_m
             )
             if k == "micro_doppler_radar" and micro_doppler_sig is not None:
                 rng_val *= float(micro_doppler_sig["radar_range_multiplier"])
@@ -571,6 +662,12 @@ def simulate_cuas_kill_chain_mc(
         "trial_cum_pks": [round(float(x), 4) for x in cum_pks],
         "trial_killed": trial_killed_flags,
         "micro_doppler_signature": micro_doppler_sig,
+        "sensor_physics_diagnostics": evaluate_sensor_physics_diagnostics(
+            presented_area_cm2=pres_area_cm2,
+            weather=weather,
+            approach_altitude_m=approach_altitude_m,
+            range_m=max(25.0, mean_det if mean_det > 0.0 else 250.0),
+        ),
     }
 
 

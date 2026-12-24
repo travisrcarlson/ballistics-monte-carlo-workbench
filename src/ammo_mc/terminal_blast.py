@@ -475,6 +475,8 @@ def evaluate_blast_field(
     p_sl_Pa: float = 101325.0,
     f_p_override: float | None = None,
     f_i_override: float | None = None,
+    barrier_height_m: float = 0.0,
+    barrier_distance_m: float = 0.0,
 ) -> dict[str, float | np.ndarray]:
     """Full blast field pipeline per App_Spec R18:
 
@@ -538,16 +540,36 @@ def evaluate_blast_field(
     if np.ndim(R_m) == 0 and np.ndim(w_fill_kg) == 0:
         from ammo_mc.equations_library import tb_17_friedlander_decay_inversion
 
-        fr_b = float(tb_17_friedlander_decay_inversion(float(ps_kpa), float(is_kpa_ms), float(td_ms))["decay_b"])
-        return {
+        ps_out = float(ps_kpa)
+        is_out = float(is_kpa_ms)
+        barrier_info: dict[str, float | bool] | None = None
+        if float(barrier_height_m) > 0.0 and 0.0 < float(barrier_distance_m) < float(r_arr):
+            barrier_info = tb_18_blast_wall_diffraction(
+                charge_mass_tnt_kg=float(wp_hemi),
+                charge_to_wall_m=float(barrier_distance_m),
+                wall_height_m=float(barrier_height_m),
+                wall_to_target_m=float(r_arr) - float(barrier_distance_m),
+                target_height_m=1.5,
+            )
+            ps_out *= float(barrier_info["pressure_attenuation_factor"])
+            is_out *= float(barrier_info["impulse_attenuation_factor"])
+        fr_b = float(tb_17_friedlander_decay_inversion(ps_out, is_out, float(td_ms))["decay_b"])
+        gs = tb_20_ground_shock_ppv(charge_mass_tnt_kg=float(wp_hemi), range_m=float(r_arr))
+        res_scalar: dict[str, float | np.ndarray] = {
             "Z_eff": float(zp),
-            "Ps_kPa": float(ps_kpa),
-            "Is_kPa_ms": float(is_kpa_ms),
+            "Ps_kPa": ps_out,
+            "Is_kPa_ms": is_out,
             "Pr_kPa": float(pr_kpa),
             "q_kPa": float(q_kpa),
             "td_ms": float(td_ms),
             "friedlander_b": fr_b,
+            "ground_shock_ppv_mm_s": float(gs["ppv_mm_s"]),
         }
+        if barrier_info is not None:
+            res_scalar["barrier_kp"] = float(barrier_info["pressure_attenuation_factor"])
+            res_scalar["barrier_ki"] = float(barrier_info["impulse_attenuation_factor"])
+            res_scalar["in_shadow_zone"] = float(1.0 if barrier_info["in_shadow_zone"] else 0.0)
+        return res_scalar
     return {
         "Z_eff": zp,
         "Ps_kPa": ps_kpa,
@@ -671,3 +693,102 @@ def tno_thermal_lethality_probit(tdu_kw43_s: float | np.ndarray) -> dict[str, fl
     if np.ndim(d) == 0:
         return {"probit": float(pr), "probability": float(prob)}
     return {"probit": pr, "probability": prob}
+
+
+@register_formula("TB-18")
+def tb_18_blast_wall_diffraction(
+    charge_mass_tnt_kg: float = 10.0,
+    charge_to_wall_m: float = 4.0,
+    wall_height_m: float = 3.5,
+    wall_to_target_m: float = 8.0,
+    target_height_m: float = 1.5,
+) -> dict[str, float | bool]:
+    """TB-18: Rose-Smith-Mays (1995) & Zhou-Hao (2008) blast-wall diffraction & shielding."""
+    w = max(1e-4, float(charge_mass_tnt_kg))
+    r1 = max(0.25, float(charge_to_wall_m))
+    hw = max(0.0, float(wall_height_m))
+    r2 = max(0.25, float(wall_to_target_m))
+    ht = max(0.0, float(target_height_m))
+
+    r_tot = r1 + r2
+    z_ff = max(0.0675, min(40.0, r_tot / (w ** (1.0 / 3.0))))
+    ps_ff = float(tb_03_kingery_bulmash(z_ff, w, "Ps"))
+    is_ff = float(tb_03_kingery_bulmash(z_ff, w, "Is"))
+
+    r_diff = math.hypot(r1, hw) + math.hypot(r2, max(0.0, hw - ht))
+    h_los = hw * r_tot / r1 if hw > 0.0 else -1.0
+    in_shadow = (hw > 0.0) and (ht < h_los)
+
+    if in_shadow:
+        hw_sc = hw / (w ** (1.0 / 3.0))
+        decay = math.exp(-0.55 * hw_sc / (1.0 + 0.35 * r2 / max(hw, 0.2)))
+        k_p = max(0.18, min(1.0, ((r_tot / max(r_diff, r_tot)) ** 1.8) * decay))
+        k_i = max(0.32, min(1.0, 0.25 + 0.75 * k_p))
+    else:
+        k_p = 1.0
+        k_i = 1.0
+
+    return {
+        "ps_shielded_kpa": float(ps_ff * k_p),
+        "ps_freefield_kpa": float(ps_ff),
+        "pressure_attenuation_factor": float(k_p),
+        "is_shielded_kpa_ms": float(is_ff * k_i),
+        "is_freefield_kpa_ms": float(is_ff),
+        "impulse_attenuation_factor": float(k_i),
+        "diffracted_path_m": float(r_diff),
+        "in_shadow_zone": bool(in_shadow),
+    }
+
+
+@register_formula("TB-19")
+def tb_19_confined_quasistatic_pressure(
+    charge_mass_tnt_kg: float = 2.0,
+    chamber_volume_m3: float = 80.0,
+    vent_area_m2: float = 0.0,
+    afterburn_factor: float = 1.0,
+) -> dict[str, float]:
+    """TB-19: Confined & partially vented quasi-static gas overpressure (Edri 2011; Feldgun 2016; UFC 3-340-02)."""
+    w = max(1e-5, float(charge_mass_tnt_kg))
+    vol = max(0.1, float(chamber_volume_m3))
+    a_v = max(0.0, float(vent_area_m2))
+    f_ab = max(0.5, float(afterburn_factor))
+
+    w_v = w / vol
+    p_qs_sealed_kpa = 0.28 * 4520.0 * f_ab * w_v
+    alpha_v = a_v / (vol ** (2.0 / 3.0))
+    p_qs_kpa = p_qs_sealed_kpa / (1.0 + 1.8 * alpha_v)
+    blowdown_ms = (vol / (0.65 * a_v * 450.0)) * 1000.0 if a_v > 1e-6 else 9999.0
+
+    return {
+        "p_qs_kpa": float(p_qs_kpa),
+        "p_qs_sealed_kpa": float(p_qs_sealed_kpa),
+        "loading_density_kg_m3": float(w_v),
+        "scaled_vent_ratio": float(alpha_v),
+        "blowdown_time_ms": float(blowdown_ms),
+    }
+
+
+@register_formula("TB-20")
+def tb_20_ground_shock_ppv(
+    charge_mass_tnt_kg: float = 25.0,
+    range_m: float = 15.0,
+    coupling_factor: float = 0.14,
+    attenuation_n: float = 2.5,
+    soil_k_mps: float = 48.77,
+) -> dict[str, float]:
+    """TB-20: Wu & Hao (2005) / TM 5-855-1 ground-shock peak particle velocity (PPV)."""
+    w = max(1e-5, float(charge_mass_tnt_kg))
+    r = max(0.25, float(range_m))
+    z = r / (w ** (1.0 / 3.0))
+    f_c = max(0.01, float(coupling_factor))
+    n_att = max(0.5, float(attenuation_n))
+    k_soil = max(1.0, float(soil_k_mps))
+
+    ppv_mps = f_c * k_soil * ((2.52 * max(z, 0.1)) ** (-n_att))
+    ppv_mm_s = 1000.0 * ppv_mps
+    return {
+        "ppv_mm_s": float(ppv_mm_s),
+        "ppv_mps": float(ppv_mps),
+        "scaled_distance_m_kg13": float(z),
+        "damage_ratio_vs_50mms": float(ppv_mm_s / 50.0),
+    }

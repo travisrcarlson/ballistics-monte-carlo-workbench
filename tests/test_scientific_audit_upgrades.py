@@ -197,23 +197,23 @@ def test_small_arms_terrain_and_calibration_fixes() -> None:
 
 
 def test_extended_vv_benchmarks_certificates_api_and_cli(tmp_path: Path) -> None:
-    assert ammo_mc.__version__ == "3.0.0"
+    assert ammo_mc.__version__ == "3.1.0"
 
     kb = get_kb()
-    assert len(kb.formulas_by_id) == 166
-    assert len(kb.sources) == 138
+    assert len(kb.formulas_by_id) == 177
+    assert len(kb.sources) == 150
     assert {f["formula_id"] for f in kb.formulas if f.get("is_flagged")} == {"TB-12", "TF-12", "TP-01"}
 
     lit = build_literature_audit_summary()
-    assert lit["total_sources"] == 138
+    assert lit["total_sources"] == 150
     assert lit["linked_source_coverage_pct"] == 100.0
     assert sorted(lit["flagged_formula_ids"]) == ["TB-12", "TF-12", "TP-01"]
 
     report = run_extended_vv_benchmarks(seed=42, n_mc_v08=25_000)
     summary = report["summary"]
-    assert summary["total_checks"] == 47
-    assert summary["physics_total"] == 25
-    assert summary["physics_passed"] == 25
+    assert summary["total_checks"] == 52
+    assert summary["physics_total"] == 30
+    assert summary["physics_passed"] == 30
     assert summary["workbook_excel_passed"] == 22
 
     md = generate_vv_certificate_markdown(report)
@@ -224,12 +224,12 @@ def test_extended_vv_benchmarks_certificates_api_and_cli(tmp_path: Path) -> None
     client = TestClient(app)
     res_h = client.get("/health")
     assert res_h.status_code == 200
-    assert res_h.json()["version"] == "3.0.0"
+    assert res_h.json()["version"] == "3.1.0"
 
     res_b = client.get("/validate/benchmarks?seed=42&n_mc=20000")
     assert res_b.status_code == 200
     b_data = res_b.json()
-    assert b_data["summary"]["physics_passed"] == 25
+    assert b_data["summary"]["physics_passed"] == 30
     assert len(b_data["workbook_cases"]) == 22
 
     res_html = client.get("/validate/certificate?format=html&n_mc=20000")
@@ -242,7 +242,7 @@ def test_extended_vv_benchmarks_certificates_api_and_cli(tmp_path: Path) -> None
 
     res_json = client.get("/validate/certificate?format=json&n_mc=20000")
     assert res_json.status_code == 200
-    assert res_json.json()["summary"]["total_checks"] == 47
+    assert res_json.json()["summary"]["total_checks"] == 52
 
     assert client.get("/validate/certificate?format=xml").status_code == 400
 
